@@ -6,34 +6,52 @@ import { useRouter } from "next/navigation";
 import { MfaPanel } from "../mfa-panel";
 import { BullMark } from "../bull-mark";
 import { ThemeToggle } from "../theme-toggle";
+import { clearAdminApiCache } from "../../lib/admin-api";
+
+const panelLoaders = {
+  courses: () => import("./course-manager"),
+  overview: () => import("./overview-panel"),
+  students: () => import("./students-panel"),
+  orders: () => import("./orders-panel"),
+  payments: () => import("./upi-payments-panel"),
+  refunds: () => import("./refunds-panel"),
+  settings: () => import("./settings-panel"),
+  coupons: () => import("./coupons-panel"),
+  announcements: () => import("./announcements-panel"),
+  profile: () => import("./admin-profile-panel"),
+  team: () => import("./team-panel"),
+  content: () => import("./content-panel"),
+  operations: () => import("./operations-panel"),
+} as const;
+
 const CourseManager = dynamic(() =>
-  import("./course-manager").then((module) => module.CourseManager),
+  panelLoaders.courses().then((module) => module.CourseManager),
 );
 const OverviewPanel = dynamic(() =>
-  import("./overview-panel").then((module) => module.OverviewPanel),
+  panelLoaders.overview().then((module) => module.OverviewPanel),
 );
 const StudentsPanel = dynamic(() =>
-  import("./students-panel").then((module) => module.StudentsPanel),
+  panelLoaders.students().then((module) => module.StudentsPanel),
 );
-const OrdersPanel = dynamic(() => import("./orders-panel").then((module) => module.OrdersPanel));
+const OrdersPanel = dynamic(() => panelLoaders.orders().then((module) => module.OrdersPanel));
 const UpiPaymentsPanel = dynamic(() =>
-  import("./upi-payments-panel").then((module) => module.UpiPaymentsPanel),
+  panelLoaders.payments().then((module) => module.UpiPaymentsPanel),
 );
-const RefundsPanel = dynamic(() => import("./refunds-panel").then((module) => module.RefundsPanel));
+const RefundsPanel = dynamic(() => panelLoaders.refunds().then((module) => module.RefundsPanel));
 const SettingsPanel = dynamic(() =>
-  import("./settings-panel").then((module) => module.SettingsPanel),
+  panelLoaders.settings().then((module) => module.SettingsPanel),
 );
-const CouponsPanel = dynamic(() => import("./coupons-panel").then((module) => module.CouponsPanel));
+const CouponsPanel = dynamic(() => panelLoaders.coupons().then((module) => module.CouponsPanel));
 const AnnouncementsPanel = dynamic(() =>
-  import("./announcements-panel").then((module) => module.AnnouncementsPanel),
+  panelLoaders.announcements().then((module) => module.AnnouncementsPanel),
 );
 const AdminProfilePanel = dynamic(() =>
-  import("./admin-profile-panel").then((module) => module.AdminProfilePanel),
+  panelLoaders.profile().then((module) => module.AdminProfilePanel),
 );
-const TeamPanel = dynamic(() => import("./team-panel").then((module) => module.TeamPanel));
-const ContentPanel = dynamic(() => import("./content-panel").then((module) => module.ContentPanel));
+const TeamPanel = dynamic(() => panelLoaders.team().then((module) => module.TeamPanel));
+const ContentPanel = dynamic(() => panelLoaders.content().then((module) => module.ContentPanel));
 const OperationsPanel = dynamic(() =>
-  import("./operations-panel").then((module) => module.OperationsPanel),
+  panelLoaders.operations().then((module) => module.OperationsPanel),
 );
 import {
   ChartBar,
@@ -90,6 +108,7 @@ export function AdminWorkspace() {
     }
     return "courses";
   });
+  const [visitedViews, setVisitedViews] = useState<Set<string>>(() => new Set([view]));
   const [error, setError] = useState("");
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
@@ -100,6 +119,7 @@ export function AdminWorkspace() {
 
   const handleSelectView = (nextView: string) => {
     setView(nextView);
+    setVisitedViews((prev) => (prev.has(nextView) ? prev : new Set(prev).add(nextView)));
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
       url.searchParams.set("view", nextView);
@@ -107,11 +127,17 @@ export function AdminWorkspace() {
     }
   };
 
+  const preloadView = (id: string) => {
+    const loader = panelLoaders[id as keyof typeof panelLoaders];
+    if (loader) void loader();
+  };
+
   useEffect(() => {
     const onPopState = () => {
       const p = new URLSearchParams(window.location.search).get("view") || "courses";
       if (allViews.some((v) => v.id === p)) {
         setView(p);
+        setVisitedViews((prev) => (prev.has(p) ? prev : new Set(prev).add(p)));
       }
     };
     window.addEventListener("popstate", onPopState);
@@ -220,6 +246,7 @@ export function AdminWorkspace() {
         setLoggingOut(false);
         return;
       }
+      clearAdminApiCache();
       router.push("/login");
       router.refresh();
     } catch {
@@ -242,7 +269,11 @@ export function AdminWorkspace() {
           return;
         }
         if (d.user.role === "support") {
-          setView((prev) => (prev === "courses" ? "overview" : prev));
+          setView((prev) => {
+            const next = prev === "courses" ? "overview" : prev;
+            setVisitedViews((visited) => (visited.has(next) ? visited : new Set(visited).add(next)));
+            return next;
+          });
         }
         setUser(d.user);
       })
@@ -301,6 +332,8 @@ export function AdminWorkspace() {
         type="button"
         className={view === id ? "is-active" : ""}
         aria-current={view === id ? "page" : undefined}
+        onMouseEnter={() => preloadView(id)}
+        onFocus={() => preloadView(id)}
         onClick={(e) => {
           handleSelectView(id);
           onSelect?.();
@@ -585,25 +618,75 @@ export function AdminWorkspace() {
           </div>
         </header>
         <div className="admin-main">
-          {view === "overview" && <OverviewPanel />}
-          {view === "courses" && user.role === "admin" && <CourseManager />}
-          {view === "students" && <StudentsPanel role={user.role as "admin" | "support"} />}
-          {view === "orders" && <OrdersPanel role={user.role as "admin" | "support"} />}
-          {view === "payments" && user.role === "admin" && <UpiPaymentsPanel />}
-          {view === "refunds" && <RefundsPanel role={user.role as "admin" | "support"} />}
-          {view === "coupons" && user.role === "admin" && <CouponsPanel />}
-          {view === "announcements" && user.role === "admin" && <AnnouncementsPanel />}
-          {view === "content" && user.role === "admin" && <ContentPanel />}
-          {view === "operations" && user.role === "admin" && <OperationsPanel view="operations" />}
-          {view === "team" && user.role === "admin" && <TeamPanel currentUserId={user.id} />}
-          {view === "settings" && user.role === "admin" && <SettingsPanel />}
-          {view === "profile" && (
-            <AdminProfilePanel
-              user={user}
-              onProfileUpdated={(updated) => {
-                setUser((prev) => (prev ? { ...prev, ...updated } : prev));
-              }}
-            />
+          {visitedViews.has("overview") && (
+            <div hidden={view !== "overview"} aria-hidden={view !== "overview"}>
+              <OverviewPanel />
+            </div>
+          )}
+          {visitedViews.has("courses") && user.role === "admin" && (
+            <div hidden={view !== "courses"} aria-hidden={view !== "courses"}>
+              <CourseManager />
+            </div>
+          )}
+          {visitedViews.has("students") && (
+            <div hidden={view !== "students"} aria-hidden={view !== "students"}>
+              <StudentsPanel role={user.role as "admin" | "support"} />
+            </div>
+          )}
+          {visitedViews.has("orders") && (
+            <div hidden={view !== "orders"} aria-hidden={view !== "orders"}>
+              <OrdersPanel role={user.role as "admin" | "support"} />
+            </div>
+          )}
+          {visitedViews.has("payments") && user.role === "admin" && (
+            <div hidden={view !== "payments"} aria-hidden={view !== "payments"}>
+              <UpiPaymentsPanel />
+            </div>
+          )}
+          {visitedViews.has("refunds") && (
+            <div hidden={view !== "refunds"} aria-hidden={view !== "refunds"}>
+              <RefundsPanel role={user.role as "admin" | "support"} />
+            </div>
+          )}
+          {visitedViews.has("coupons") && user.role === "admin" && (
+            <div hidden={view !== "coupons"} aria-hidden={view !== "coupons"}>
+              <CouponsPanel />
+            </div>
+          )}
+          {visitedViews.has("announcements") && user.role === "admin" && (
+            <div hidden={view !== "announcements"} aria-hidden={view !== "announcements"}>
+              <AnnouncementsPanel />
+            </div>
+          )}
+          {visitedViews.has("content") && user.role === "admin" && (
+            <div hidden={view !== "content"} aria-hidden={view !== "content"}>
+              <ContentPanel />
+            </div>
+          )}
+          {visitedViews.has("operations") && user.role === "admin" && (
+            <div hidden={view !== "operations"} aria-hidden={view !== "operations"}>
+              <OperationsPanel view="operations" />
+            </div>
+          )}
+          {visitedViews.has("team") && user.role === "admin" && (
+            <div hidden={view !== "team"} aria-hidden={view !== "team"}>
+              <TeamPanel currentUserId={user.id} />
+            </div>
+          )}
+          {visitedViews.has("settings") && user.role === "admin" && (
+            <div hidden={view !== "settings"} aria-hidden={view !== "settings"}>
+              <SettingsPanel />
+            </div>
+          )}
+          {visitedViews.has("profile") && (
+            <div hidden={view !== "profile"} aria-hidden={view !== "profile"}>
+              <AdminProfilePanel
+                user={user}
+                onProfileUpdated={(updated) => {
+                  setUser((prev) => (prev ? { ...prev, ...updated } : prev));
+                }}
+              />
+            </div>
           )}
         </div>
       </div>

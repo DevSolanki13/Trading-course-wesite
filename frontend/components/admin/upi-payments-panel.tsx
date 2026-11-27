@@ -139,6 +139,8 @@ export function UpiPaymentsPanel() {
     let live = true;
     adminApi<AdminUpiPayments>(
       `upi-payments?${new URLSearchParams({ tab, q: search, page: String(page) })}`,
+      undefined,
+      { fresh: true },
     )
       .then((result) => {
         if (live) {

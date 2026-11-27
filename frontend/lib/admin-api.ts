@@ -7,18 +7,73 @@ export class AdminError extends Error {
     this.code = code;
   }
 }
-export async function adminApi<T>(path: string, payload?: unknown): Promise<T> {
-  const r = await fetch(`/api/admin/${path}`, {
-    method: payload ? "POST" : "GET",
-    headers: payload ? { "Content-Type": "application/json" } : undefined,
-    body: payload ? JSON.stringify(payload) : undefined,
-    cache: "no-store",
-  });
-  const d = await r.json();
-  if (!r.ok)
-    throw new AdminError(d.error ?? "This operation could not be completed.", r.status, d.code);
-  return d;
+
+const ADMIN_CACHE_TTL_MS = 60_000;
+const adminGetCache = new Map<string, { data: unknown; expiresAt: number }>();
+const adminInFlight = new Map<string, Promise<unknown>>();
+
+export function clearAdminApiCache(prefix?: string) {
+  if (!prefix) {
+    adminGetCache.clear();
+    adminInFlight.clear();
+    return;
+  }
+  for (const key of adminGetCache.keys()) {
+    if (key.startsWith(prefix)) adminGetCache.delete(key);
+  }
+  for (const key of adminInFlight.keys()) {
+    if (key.startsWith(prefix)) adminInFlight.delete(key);
+  }
 }
+
+export async function adminApi<T>(
+  path: string,
+  payload?: unknown,
+  options?: { fresh?: boolean },
+): Promise<T> {
+  if (payload !== undefined) {
+    const r = await fetch(`/api/admin/${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      cache: "no-store",
+    });
+    const d = await r.json();
+    if (!r.ok)
+      throw new AdminError(d.error ?? "This operation could not be completed.", r.status, d.code);
+    clearAdminApiCache();
+    return d;
+  }
+
+  const cached = !options?.fresh ? adminGetCache.get(path) : undefined;
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.data as T;
+  }
+
+  const existing = adminInFlight.get(path);
+  if (existing) {
+    return existing as Promise<T>;
+  }
+
+  const request = fetch(`/api/admin/${path}`, {
+    method: "GET",
+    cache: "no-store",
+  })
+    .then(async (r) => {
+      const d = await r.json();
+      if (!r.ok)
+        throw new AdminError(d.error ?? "This operation could not be completed.", r.status, d.code);
+      adminGetCache.set(path, { data: d, expiresAt: Date.now() + ADMIN_CACHE_TTL_MS });
+      return d as T;
+    })
+    .finally(() => {
+      adminInFlight.delete(path);
+    });
+
+  adminInFlight.set(path, request);
+  return request;
+}
+
 export async function operation<T = { id?: string; courseId?: string; message: string }>(
   action: string,
   data: unknown,

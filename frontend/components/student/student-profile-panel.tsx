@@ -20,7 +20,40 @@ type RegisteredDevice = {
   current: boolean;
 };
 
+const PROFILE_CACHE_TTL_MS = 60_000;
+const profileGetCache = new Map<string, { data: unknown; expiresAt: number }>();
+const profileInFlight = new Map<string, Promise<unknown>>();
+
 async function api(path: string, method = "GET", payload?: unknown) {
+  if (method === "GET") {
+    const cached = profileGetCache.get(path);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.data;
+    }
+    const existing = profileInFlight.get(path);
+    if (existing) return existing;
+    const request = fetch(path, { method: "GET", cache: "no-store" })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) {
+          const error = new Error(data.error || "Please try again.") as Error & {
+            code?: string;
+            status?: number;
+          };
+          error.code = data.code;
+          error.status = response.status;
+          throw error;
+        }
+        profileGetCache.set(path, { data, expiresAt: Date.now() + PROFILE_CACHE_TTL_MS });
+        return data;
+      })
+      .finally(() => {
+        profileInFlight.delete(path);
+      });
+    profileInFlight.set(path, request);
+    return request;
+  }
+
   const response = await fetch(path, {
     method,
     headers: payload ? { "Content-Type": "application/json" } : undefined,
@@ -37,6 +70,7 @@ async function api(path: string, method = "GET", payload?: unknown) {
     error.status = response.status;
     throw error;
   }
+  profileGetCache.clear();
   return data;
 }
 

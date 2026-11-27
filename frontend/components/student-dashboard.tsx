@@ -67,6 +67,13 @@ export function StudentDashboard({
   const [view, setView] = useState<"courses" | "explore" | "billing" | "account">(
     ordersOnly ? "billing" : initialView,
   );
+  const [visitedViews, setVisitedViews] = useState<
+    Set<"courses" | "explore" | "billing" | "account">
+  >(() => new Set([ordersOnly ? "billing" : initialView]));
+  const activateView = (targetView: "courses" | "explore" | "billing" | "account") => {
+    setView(targetView);
+    setVisitedViews((prev) => (prev.has(targetView) ? prev : new Set(prev).add(targetView)));
+  };
   const [courseFilter, setCourseFilter] = useState<"all" | "in_progress" | "completed">("all");
   const {
     orders,
@@ -109,7 +116,7 @@ export function StudentDashboard({
     targetView: "courses" | "explore" | "billing" | "account",
     event?: React.MouseEvent<HTMLButtonElement>,
   ) => {
-    setView(targetView);
+    activateView(targetView);
     if (targetView === "courses") {
       handleCloseCourse();
     } else {
@@ -136,9 +143,9 @@ export function StudentDashboard({
         urlView === "account" ||
         urlView === "courses"
       ) {
-        setView(urlView);
+        activateView(urlView);
       } else if (!urlCourse) {
-        setView("courses");
+        activateView("courses");
       }
       if (urlCourse) {
         setActiveCourseSlug(urlCourse);
@@ -160,7 +167,7 @@ export function StudentDashboard({
     if (view === "explore") {
       setLastExploreSlug(slug);
     }
-    setView("courses");
+    activateView("courses");
     setActiveCourseSlug(slug);
     setActiveLessonId(lessonId || null);
     setActiveLessonContent(null);
@@ -182,12 +189,12 @@ export function StudentDashboard({
     setLessonState("idle");
     setLessonErrorMessage(null);
     if (origin === "explore") {
-      setView("explore");
+      activateView("explore");
       if (typeof window !== "undefined") {
         window.history.pushState(null, "", "/dashboard?view=explore");
       }
     } else {
-      setView("courses");
+      activateView("courses");
       if (typeof window !== "undefined") {
         window.history.pushState(null, "", "/dashboard");
       }
@@ -540,8 +547,9 @@ export function StudentDashboard({
           {/* =====================================================================
               VIEW: MY COURSES (Combined Overview + Courses)
               ===================================================================== */}
-          {view === "courses" &&
-            (activeCourse ? (
+          {visitedViews.has("courses") && (
+            <div hidden={view !== "courses"} aria-hidden={view !== "courses"}>
+              {activeCourse ? (
               activeLessonContent ? (
                 <div className="student-active-player-wrap">
                   <PurchasePlayer
@@ -967,49 +975,57 @@ export function StudentDashboard({
                   </div>
                 </aside>
               </div>
-            ))}
+              )}
+            </div>
+          )}
 
           {/* =====================================================================
               VIEW: EXPLORE COURSES
               ===================================================================== */}
-          {view === "explore" && (
-            <StudentExplorePanel
-              exploreQuery={exploreQuery}
-              setExploreQuery={setExploreQuery}
-              exploreLevel={exploreLevel}
-              setExploreLevel={setExploreLevel}
-              availableLevels={availableLevels}
-              filteredExploreCourses={filteredExploreCourses}
-              onSelectCoursesView={() => handleSelectView("courses")}
-              onOpenCourse={handleOpenCourse}
-              initialSelectedCourseSlug={lastExploreSlug || initialCourseSlug}
-            />
+          {visitedViews.has("explore") && (
+            <div hidden={view !== "explore"} aria-hidden={view !== "explore"}>
+              <StudentExplorePanel
+                exploreQuery={exploreQuery}
+                setExploreQuery={setExploreQuery}
+                exploreLevel={exploreLevel}
+                setExploreLevel={setExploreLevel}
+                availableLevels={availableLevels}
+                filteredExploreCourses={filteredExploreCourses}
+                onSelectCoursesView={() => handleSelectView("courses")}
+                onOpenCourse={handleOpenCourse}
+                initialSelectedCourseSlug={lastExploreSlug || initialCourseSlug}
+              />
+            </div>
           )}
 
           {/* =====================================================================
               VIEW: BILLING & RECEIPTS
               ===================================================================== */}
-          {view === "billing" && (
-            <StudentBillingPanel
-              orders={orders}
-              syncing={billingSyncing}
-              error={billingError}
-              onRefresh={refreshBilling}
-              onBrowseCourses={() => handleSelectView("explore")}
-            />
+          {visitedViews.has("billing") && (
+            <div hidden={view !== "billing"} aria-hidden={view !== "billing"}>
+              <StudentBillingPanel
+                orders={orders}
+                syncing={billingSyncing}
+                error={billingError}
+                onRefresh={refreshBilling}
+                onBrowseCourses={() => handleSelectView("explore")}
+              />
+            </div>
           )}
 
           {/* =====================================================================
               VIEW: PROFILE & SETTINGS
               ===================================================================== */}
-          {view === "account" && (
-            <StudentProfilePanel
-              user={user}
-              local={local}
-              loggingOut={loggingOut}
-              onLogout={() => void logout()}
-              onSelectCoursesView={() => handleSelectView("courses")}
-            />
+          {visitedViews.has("account") && (
+            <div hidden={view !== "account"} aria-hidden={view !== "account"}>
+              <StudentProfilePanel
+                user={user}
+                local={local}
+                loggingOut={loggingOut}
+                onLogout={() => void logout()}
+                onSelectCoursesView={() => handleSelectView("courses")}
+              />
+            </div>
           )}
         </div>
       </div>
