@@ -50,6 +50,7 @@ export default defineConfig([
     ".next-demo/**",
     ".local-data/**",
     ".agents/**",
+    ".worktrees/**",
     "out/**",
     "dist/**",
     "next-env.d.ts",

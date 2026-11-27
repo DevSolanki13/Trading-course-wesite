@@ -20,6 +20,7 @@ playwright-report/
 .DS_Store
 # Local agent installations and onboarding screen recordings are not site assets.
 .agents/
+.worktrees/
 /Recording *.mp4
 certs/
 *.crt

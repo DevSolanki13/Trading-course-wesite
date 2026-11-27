@@ -1,0 +1,27 @@
+# Local caches, databases, worktrees, and artifacts
+node_modules/
+.next/
+.next-demo/
+.local-data/
+.worktrees/
+artifacts/
+test-results/
+playwright-report/
+coverage/
+.impeccable/
+.agents/
+certs/
+*.tsbuildinfo
+*.log
+
+# Non-runtime documentation, tests, mobile relay app, and design assets
+docs/
+tests/
+LOGO/
+apps/
+*.md
+playwright.config.ts
+playwright.purchase.config.ts
+playwright.release.config.ts
+vitest.config.ts
+vitest.relay.config.ts

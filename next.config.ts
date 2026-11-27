@@ -10,13 +10,14 @@ const nextConfig: NextConfig = {
     ALLOW_TEST_PAYMENTS: process.env.ALLOW_TEST_PAYMENTS ?? "true",
   },
   turbopack: {},
-  webpack(config) {
-    if (process.env.LOCAL_DEMO === "true")
+  webpack(config, { dev }) {
+    if (dev || process.env.LOCAL_DEMO === "true") {
       config.watchOptions = {
         ...config.watchOptions,
         ignored:
-          /[\\/](?:node_modules|\.next(?:-demo)?|\.local-data)[\\/]|[\\/](?:next-env\.d\.ts|tsconfig\.json)$/,
+          /[\\/](?:node_modules|\.next(?:-demo)?|\.local-data|\.worktrees|artifacts|test-results|playwright-report|\.impeccable)[\\/]|[\\/](?:next-env\.d\.ts|tsconfig\.json)$/,
       };
+    }
     return config;
   },
   poweredByHeader: false,
@@ -25,7 +26,20 @@ const nextConfig: NextConfig = {
     "/*": ["./public/brand/indianxtrade-logo-light.jpg"],
     "/api/orders/*/document": ["./backend/assets/fonts/*.ttf"],
   },
-  outputFileTracingExcludes: { "/*": ["./.local-data/**/*", "./.next-demo/**/*"] },
+  outputFileTracingExcludes: {
+    "/*": [
+      "./.local-data/**/*",
+      "./.next-demo/**/*",
+      "./.worktrees/**/*",
+      "./artifacts/**/*",
+      "./test-results/**/*",
+      "./playwright-report/**/*",
+      "./.impeccable/**/*",
+      "./tests/**/*",
+      "./docs/**/*",
+      "./LOGO/**/*",
+    ],
+  },
   async headers() {
     return [
       {
