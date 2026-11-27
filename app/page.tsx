@@ -18,9 +18,14 @@ export async function generateMetadata() {
   return pageMetadata(title, description, "/");
 }
 
-export default async function Home() {
+export default async function Home({
+  searchParams,
+}: {
+  searchParams?: Promise<{ preview?: string }>;
+}) {
+  const query = searchParams ? await searchParams : {};
   const [data, user] = await Promise.all([publicCatalog(), purchaseUser(false).catch(() => null)]);
-  if (user?.role === "admin") {
+  if (user?.role === "admin" && query.preview !== "1") {
     redirect("/admin");
   }
   return (

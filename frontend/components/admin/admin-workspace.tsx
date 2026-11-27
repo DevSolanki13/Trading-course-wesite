@@ -322,7 +322,7 @@ export function AdminWorkspace() {
     ["orders", "payments", "refunds", "coupons"].includes(item.id),
   );
   const manageItems = views.filter((item) =>
-    ["announcements", "team", "settings"].includes(item.id),
+    ["announcements", "content", "operations", "team", "settings"].includes(item.id),
   );
   const drawerManageItems = views.filter((item) => ["announcements", "settings"].includes(item.id));
   const renderNavItems = (items: typeof views, onSelect?: () => void) =>
@@ -442,7 +442,7 @@ export function AdminWorkspace() {
 
       {/* Desktop sidebar */}
       <aside className="admin-sidebar" aria-label="Admin sections">
-        <Link href="/" className="admin-brand" aria-label="indianXtrade storefront">
+        <Link href="/?preview=1" className="admin-brand" aria-label="indianXtrade storefront">
           <BullMark className="admin-brand-mark" height={54} />
         </Link>
         <div
@@ -472,7 +472,7 @@ export function AdminWorkspace() {
           {renderNavItems(manageItems)}
         </div>
         <div className="admin-sidebar-bottom">
-          <Link href="/">
+          <Link href="/?preview=1">
             <ArrowUUpLeft size={18} /> View storefront
           </Link>
           <div className="admin-user-menu-container" ref={profileMenuRef}>
@@ -604,7 +604,11 @@ export function AdminWorkspace() {
             >
               <List size={22} weight="bold" />
             </button>
-            <Link href="/" className="admin-brand-mobile" aria-label="indianXtrade storefront">
+            <Link
+              href="/?preview=1"
+              className="admin-brand-mobile"
+              aria-label="indianXtrade storefront"
+            >
               <BullMark className="admin-brand-mark" height={32} />
             </Link>
             <div className="admin-breadcrumb">

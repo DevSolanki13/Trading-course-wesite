@@ -120,7 +120,13 @@ export function SiteHeader() {
 
   useEffect(() => {
     if (signedIn && role === "admin") {
-      if (pathname === "/" || pathname === "/courses" || pathname.startsWith("/courses/")) {
+      const isPreview =
+        typeof window !== "undefined" &&
+        new URLSearchParams(window.location.search).get("preview") === "1";
+      if (
+        !isPreview &&
+        (pathname === "/" || pathname === "/courses" || pathname.startsWith("/courses/"))
+      ) {
         router.replace("/admin");
       }
     }
@@ -147,7 +153,11 @@ export function SiteHeader() {
       ? [{ href: "/admin", label: "Admin workspace" }]
       : signedIn
         ? [{ href: "/dashboard", label: "My classroom" }]
-        : [];
+        : [
+            { href: "/courses", label: "Courses" },
+            { href: "/about", label: "About" },
+            { href: "/contact", label: "Contact" },
+          ];
 
   const isWorkspace = isWorkspacePath(pathname);
 
@@ -165,7 +175,7 @@ export function SiteHeader() {
       >
         <div className="container header-inner">
           <Brand isLanding={isLanding} compact />
-          {!isLanding && !isCheckout && navLinks.length > 0 && (
+          {!isCheckout && navLinks.length > 0 && (
             <nav className="desktop-nav" aria-label="Main navigation">
               {navLinks.map((link) => (
                 <Link
@@ -180,6 +190,11 @@ export function SiteHeader() {
           )}
           <div className="header-actions">
             <ThemeToggle />
+            {!isCheckout && !signedIn && (
+              <Link href="/login" className="button button-secondary button-sm">
+                Sign in
+              </Link>
+            )}
             {!isLanding && (
               <>
                 {signedIn && user ? (
@@ -268,7 +283,7 @@ export function SiteHeader() {
                     )}
                   </div>
                 ) : null}
-                {signedIn && !isCheckout && (
+                {!isCheckout && navLinks.length > 0 && (
                   <Dialog.Root open={open} onOpenChange={setOpen}>
                     <Dialog.Trigger asChild>
                       <button

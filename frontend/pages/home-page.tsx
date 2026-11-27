@@ -308,11 +308,7 @@ export default function HomePage({
         </p>
         <Link
           className="button button-primary"
-          href={
-            user
-              ? "/dashboard?view=explore"
-              : `/login?next=${encodeURIComponent("/dashboard?view=explore")}`
-          }
+          href={user ? "/dashboard?view=explore" : "/courses"}
         >
           Find your starting point <ArrowUpRight size={19} />
         </Link>
