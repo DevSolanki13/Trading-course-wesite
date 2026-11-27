@@ -123,6 +123,7 @@ export default function HomePage({
   published = false,
   unavailable = false,
   user = false,
+  diwaliThemeActive = true,
 }: {
   courses?: Course[];
   content?: SiteDocument | null;
@@ -131,6 +132,7 @@ export default function HomePage({
   published?: boolean;
   unavailable?: boolean;
   user?: boolean;
+  diwaliThemeActive?: boolean;
 }) {
   return (
     <main id="main-content" className="landing-page">
@@ -155,11 +157,13 @@ export default function HomePage({
         <span className="sr-only">Illustrative values for education only. Not live prices.</span>
       </div>
       <section
-        className="hero-modern hero-modern--diwali container"
+        className={
+          diwaliThemeActive ? "hero-modern hero-modern--diwali container" : "hero-modern container"
+        }
         aria-labelledby="landing-title"
       >
-        <DiwaliDecor />
-        <DiwaliGreeting />
+        {diwaliThemeActive && <DiwaliDecor />}
+        {diwaliThemeActive && <DiwaliGreeting />}
         {unavailable && (
           <p role="alert" className="auth-error">
             Course information is temporarily unavailable. Please try again later.

@@ -1,16 +1,39 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { adminApi, operation, formNumber, formText } from "../../lib/admin-api";
 import type { SettingsView } from "../../../shared/admin";
+import { isDiwaliThemeActive } from "../../../shared/theme";
 import { SettingsSkeleton } from "./admin-skeletons";
+
+function toDateTimeLocal(iso: string | null | undefined) {
+  if (!iso) return "";
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return "";
+  return new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
 export function SettingsPanel() {
+  const router = useRouter();
   const [data, setData] = useState<SettingsView | null>(null);
+  const [diwaliEnabled, setDiwaliEnabled] = useState(true);
+  const [diwaliStartsAt, setDiwaliStartsAt] = useState("");
+  const [diwaliEndsAt, setDiwaliEndsAt] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
+
+  function syncDiwaliFields(settings: SettingsView) {
+    setDiwaliEnabled(settings.diwali_theme_enabled ?? true);
+    setDiwaliStartsAt(toDateTimeLocal(settings.diwali_theme_starts_at));
+    setDiwaliEndsAt(toDateTimeLocal(settings.diwali_theme_ends_at));
+  }
+
   useEffect(() => {
     adminApi<SettingsView>("settings")
-      .then(setData)
+      .then((settings) => {
+        setData(settings);
+        syncDiwaliFields(settings);
+      })
       .catch((e) => setError(e.message));
   }, []);
   async function save(e: React.FormEvent<HTMLFormElement>) {
@@ -20,6 +43,20 @@ export function SettingsPanel() {
     setPending(true);
     setError("");
     setMessage("");
+    if (diwaliEnabled && (!diwaliStartsAt || !diwaliEndsAt)) {
+      setError("Set both a start date and an end date when turning on the Diwali theme.");
+      setPending(false);
+      return;
+    }
+    if (
+      diwaliStartsAt &&
+      diwaliEndsAt &&
+      new Date(diwaliEndsAt).getTime() <= new Date(diwaliStartsAt).getTime()
+    ) {
+      setError("Diwali theme end time must be after start time.");
+      setPending(false);
+      return;
+    }
     try {
       await operation("settings", {
         version: data.version,
@@ -38,8 +75,20 @@ export function SettingsPanel() {
         private_invite_expires_at: formText(f, "inviteExpiry")
           ? new Date(formText(f, "inviteExpiry")).toISOString()
           : null,
+        diwali_theme_enabled: diwaliEnabled,
+        diwali_theme_starts_at: diwaliStartsAt ? new Date(diwaliStartsAt).toISOString() : null,
+        diwali_theme_ends_at: diwaliEndsAt ? new Date(diwaliEndsAt).toISOString() : null,
       });
-      setData(await adminApi<SettingsView>("settings"));
+      const updated = await adminApi<SettingsView>("settings");
+      setData(updated);
+      if (typeof updated.diwali_theme_enabled !== "boolean") {
+        setError(
+          "Diwali theme columns are missing in the database. Run backend/database/migrations/202611270032_diwali_theme_settings.sql in Supabase SQL Editor.",
+        );
+        return;
+      }
+      syncDiwaliFields(updated);
+      router.refresh();
       setMessage(
         "Settings saved and audited. Changes affect new orders; paid-order snapshots stay unchanged.",
       );
@@ -189,16 +238,7 @@ export function SettingsPanel() {
                 <input
                   name="inviteExpiry"
                   type="datetime-local"
-                  defaultValue={
-                    data.private_invite_expires_at
-                      ? new Date(
-                          Date.parse(data.private_invite_expires_at) -
-                            new Date(data.private_invite_expires_at).getTimezoneOffset() * 60000,
-                        )
-                          .toISOString()
-                          .slice(0, 16)
-                      : ""
-                  }
+                  defaultValue={toDateTimeLocal(data.private_invite_expires_at)}
                 />
               </label>
             </div>
@@ -206,6 +246,98 @@ export function SettingsPanel() {
               Only qualifying buyers see a current invite. The database expiry does not invalidate
               copied Telegram links.
             </p>
+          </div>
+          <div className="admin-panel">
+            <h3>Seasonal theme (Diwali)</h3>
+            <p className="admin-help">
+              Controls the Diwali header lights, hanging diyas, and greeting video across the
+              entire website. Status:{" "}
+              <strong>
+                {isDiwaliThemeActive({
+                  enabled: diwaliEnabled,
+                  startsAt: diwaliStartsAt ? new Date(diwaliStartsAt).toISOString() : null,
+                  endsAt: diwaliEndsAt ? new Date(diwaliEndsAt).toISOString() : null,
+                })
+                  ? "Active now"
+                  : !diwaliEnabled
+                    ? "Off"
+                    : "Outside scheduled window"}
+              </strong>
+              .
+            </p>
+            <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
+              <button
+                type="button"
+                className={`button ${diwaliEnabled ? "button-primary" : "button-secondary"}`}
+                aria-pressed={diwaliEnabled}
+                onClick={() => setDiwaliEnabled(true)}
+              >
+                Diwali theme: On
+              </button>
+              <button
+                type="button"
+                className={`button ${!diwaliEnabled ? "button-primary" : "button-secondary"}`}
+                aria-pressed={!diwaliEnabled}
+                onClick={() => setDiwaliEnabled(false)}
+              >
+                Diwali theme: Off
+              </button>
+            </div>
+            <div className="admin-form-grid">
+              <label>
+                Start date &amp; time {diwaliEnabled ? "(required)" : "(optional)"}
+                <input
+                  name="diwaliStartsAt"
+                  type="datetime-local"
+                  required={diwaliEnabled}
+                  value={diwaliStartsAt}
+                  onChange={(event) => setDiwaliStartsAt(event.target.value)}
+                />
+              </label>
+              <label>
+                End date &amp; time {diwaliEnabled ? "(required)" : "(optional)"}
+                <input
+                  name="diwaliEndsAt"
+                  type="datetime-local"
+                  required={diwaliEnabled}
+                  value={diwaliEndsAt}
+                  onChange={(event) => setDiwaliEndsAt(event.target.value)}
+                />
+              </label>
+            </div>
+            <p className="admin-help">
+              {diwaliEnabled
+                ? "Start and end dates are required while Diwali theme is On and can be edited anytime."
+                : "Diwali theme stays Off across the entire website until you turn it On again."}
+            </p>
+            <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
+              <button type="submit" className="button button-primary" disabled={pending}>
+                {pending ? "Saving..." : "Save Diwali theme"}
+              </button>
+              {(diwaliStartsAt || diwaliEndsAt) && (
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  disabled={pending}
+                  onClick={() => {
+                    setDiwaliStartsAt("");
+                    setDiwaliEndsAt("");
+                  }}
+                >
+                  Clear dates
+                </button>
+              )}
+            </div>
+            {error && (
+              <p role="alert" className="auth-error">
+                {error}
+              </p>
+            )}
+            {message && (
+              <p role="status" className="auth-message">
+                {message}
+              </p>
+            )}
           </div>
           <button className="button button-primary" disabled={pending}>
             Save settings

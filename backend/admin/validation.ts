@@ -80,13 +80,27 @@ export const settingsSchema = z
     public_instagram_url: social(["instagram.com", "www.instagram.com"]),
     private_telegram_url: social(["t.me", "telegram.me"]),
     private_invite_expires_at: z.iso.datetime().nullable(),
+    diwali_theme_enabled: z.boolean(),
+    diwali_theme_starts_at: z.iso.datetime().nullable(),
+    diwali_theme_ends_at: z.iso.datetime().nullable(),
   })
   .strict()
   .refine(
     (v) => !v.private_telegram_url || !!v.private_invite_expires_at,
     "Set an expiry for the private invitation.",
   )
-  .refine((v) => !v.gst_enabled || !!v.gstin, "Add a GSTIN before enabling GST.");
+  .refine((v) => !v.gst_enabled || !!v.gstin, "Add a GSTIN before enabling GST.")
+  .refine(
+    (v) => !v.diwali_theme_enabled || (!!v.diwali_theme_starts_at && !!v.diwali_theme_ends_at),
+    "Set both start and end dates when turning on the Diwali theme.",
+  )
+  .refine(
+    (v) =>
+      !v.diwali_theme_starts_at ||
+      !v.diwali_theme_ends_at ||
+      Date.parse(v.diwali_theme_ends_at) > Date.parse(v.diwali_theme_starts_at),
+    "Diwali theme end time must be after start time.",
+  );
 export const contentSchema = z
   .object({
     version,

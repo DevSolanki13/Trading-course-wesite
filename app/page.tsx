@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import HomePage from "@/frontend/pages/home-page";
 import { publicCatalog } from "@/backend/public/catalogue";
 import { purchaseUser } from "@/backend/purchase/session";
+import { isDiwaliThemeActive } from "@/shared/theme";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,7 @@ export default async function Home() {
       instagramUrl={data.instagramUrl}
       published={!data.failed && !!data.courses.length}
       user={!!user}
+      diwaliThemeActive={isDiwaliThemeActive(data.diwaliTheme)}
     />
   );
 }

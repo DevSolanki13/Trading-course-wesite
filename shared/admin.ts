@@ -162,6 +162,9 @@ export type SettingsView = {
   public_instagram_url: string | null;
   private_telegram_url: string | null;
   private_invite_expires_at: string | null;
+  diwali_theme_enabled: boolean;
+  diwali_theme_starts_at: string | null;
+  diwali_theme_ends_at: string | null;
 };
 export type SiteDocument = {
   instructorName: string;

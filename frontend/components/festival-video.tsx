@@ -86,13 +86,20 @@ function FestivalVideo() {
   );
 }
 
-export function FestivalVideoProvider({ children }: { children: ReactNode }) {
+export function FestivalVideoProvider({
+  children,
+  enabled = true,
+}: {
+  children: ReactNode;
+  enabled?: boolean;
+}) {
   // The shared layout persists during navigation. Show the greeting once per browser, then let
   // the replay button open it again on demand.
   const [open, setOpen] = useState(false);
   const previousFocus = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
+    if (!enabled) return;
     if (document.querySelector(".ix-checkout")) return;
     try {
       if (window.localStorage.getItem(FESTIVAL_VIDEO_SEEN_KEY) === "1") return;
@@ -108,7 +115,7 @@ export function FestivalVideoProvider({ children }: { children: ReactNode }) {
       setOpen(true);
     });
     return () => window.cancelAnimationFrame(frame);
-  }, []);
+  }, [enabled]);
   const replay = useCallback(() => {
     previousFocus.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;

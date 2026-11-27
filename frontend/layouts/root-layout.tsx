@@ -13,12 +13,18 @@ import "../styles/payment-gateway.css";
 import "../styles/brand.css";
 import "../styles/header-lights.css";
 import "../styles/festival-video.css";
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default function RootLayout({
+  children,
+  diwaliThemeActive = true,
+}: {
+  children: React.ReactNode;
+  diwaliThemeActive?: boolean;
+}) {
   return (
     <AuthProvider>
-      <FestivalVideoProvider>
+      <FestivalVideoProvider enabled={diwaliThemeActive}>
         <div className="app-shell">
-          <HeaderLights />
+          {diwaliThemeActive && <HeaderLights />}
           <SiteHeader />
           <div className="app-main-viewport">
             <div className="site-header-spacer" aria-hidden="true" />

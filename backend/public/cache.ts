@@ -18,6 +18,7 @@ const contentActions = new Set([
 export function invalidatePublicCatalog(action: string) {
   if (!contentActions.has(action)) return;
   revalidateTag(PUBLIC_CATALOG_TAG, { expire: 0 });
+  revalidatePath("/", "layout");
   for (const path of ["/", "/courses", "/about", "/contact", "/sitemap.xml"]) revalidatePath(path);
   revalidatePath("/courses/[slug]", "page");
 }

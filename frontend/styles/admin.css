@@ -1092,6 +1092,12 @@ body:has(.admin-page) .site-footer {
   min-width: 0 !important;
 }
 
+.admin-form label.admin-checkbox {
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 10px !important;
+}
+
 .admin-editor-card input:not([type="checkbox"]):not([type="file"]),
 .admin-editor-card select,
 .admin-editor-card textarea,

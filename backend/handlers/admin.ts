@@ -277,6 +277,42 @@ async function localAdminOperation(
     await db.query("delete from courses where id=$1", [data.courseId]);
     return { deletedCourseId: data.courseId };
   }
+  if (action === "settings") {
+    const current = await db.query<{ version: number }>(
+      "select version from site_settings where id=true",
+    );
+    if (!current.rows[0] || current.rows[0].version !== data.version)
+      throw new AuthError(409, "Reload settings before saving.", "STALE_RECORD");
+    await db.query(
+      `update site_settings set gst_enabled=$1,gst_rate_bps=$2,gstin=nullif($3,''),
+        device_limit=$4,refund_window_days=$5,refund_watch_limit_percent=$6,
+        public_telegram_url=nullif($7,''),public_instagram_url=nullif($8,''),
+        private_telegram_url=nullif($9,''),private_invite_expires_at=$10,
+        business_name=$11,business_address=$12,support_email=nullif($13,''),
+        diwali_theme_enabled=$14,diwali_theme_starts_at=$15,diwali_theme_ends_at=$16,
+        version=version+1,updated_at=now()
+       where id=true`,
+      [
+        data.gst_enabled,
+        data.gst_rate_bps,
+        data.gstin ?? "",
+        data.device_limit,
+        data.refund_window_days,
+        data.refund_watch_limit_percent,
+        data.public_telegram_url ?? "",
+        data.public_instagram_url ?? "",
+        data.private_telegram_url ?? "",
+        data.private_invite_expires_at ?? null,
+        data.business_name,
+        data.business_address,
+        data.support_email ?? "",
+        data.diwali_theme_enabled,
+        data.diwali_theme_starts_at ?? null,
+        data.diwali_theme_ends_at ?? null,
+      ],
+    );
+    return { saved: true };
+  }
   throw new AuthError(400, "This operation is not available in the local demo.");
 }
 const uuid = z.string().uuid();
@@ -457,6 +493,7 @@ export async function adminRequest(request: Request) {
                 "course_state",
                 "course_delete",
                 "lesson_delete",
+                "settings",
               ]),
               data: z.unknown(),
             })
@@ -471,11 +508,13 @@ export async function adminRequest(request: Request) {
           const result = await (
             await localDatabase()
           ).transaction((tx) => localAdminOperation(tx, envelope.action, data));
+          invalidatePublicCatalog(envelope.action);
           return json({ message: "Deleted successfully.", ...result });
         }
         const result = await (
           await localDatabase()
         ).transaction((tx) => localAdminOperation(tx, envelope.action, data));
+        invalidatePublicCatalog(envelope.action);
         return json({ message: "Saved successfully.", ...result });
       }
       // Never fall through into Supabase: the demo launcher disables its credentials.

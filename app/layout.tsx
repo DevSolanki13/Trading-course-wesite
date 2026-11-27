@@ -3,6 +3,8 @@ import { headers } from "next/headers";
 import RootLayout from "@/frontend/layouts/root-layout";
 import { site } from "@/frontend/content/site";
 import { siteOrigin } from "@/frontend/lib/metadata";
+import { publicCatalog } from "@/backend/public/catalogue";
+import { isDiwaliThemeActive } from "@/shared/theme";
 export const metadata: Metadata = {
   metadataBase: siteOrigin(),
   title: {
@@ -43,7 +45,9 @@ export const metadata: Metadata = {
       : { index: false, follow: false },
 };
 export default async function Layout({ children }: { children: React.ReactNode }) {
-  const nonce = (await headers()).get("x-nonce") ?? undefined;
+  const [headerList, catalog] = await Promise.all([headers(), publicCatalog().catch(() => null)]);
+  const nonce = headerList.get("x-nonce") ?? undefined;
+  const diwaliThemeActive = isDiwaliThemeActive(catalog?.diwaliTheme);
   return (
     <html lang="en" data-theme="dark" suppressHydrationWarning>
       <head>
@@ -56,7 +60,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
         />
       </head>
       <body>
-        <RootLayout>{children}</RootLayout>
+        <RootLayout diwaliThemeActive={diwaliThemeActive}>{children}</RootLayout>
       </body>
     </html>
   );

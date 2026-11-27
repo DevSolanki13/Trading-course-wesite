@@ -5,6 +5,7 @@ import { PUBLIC_CATALOG_TAG } from "./cache";
 import { requireEnv } from "../config/env";
 import { createAdminClient } from "../database/supabase";
 import type { SiteDocument } from "../../shared/admin";
+import { defaultDiwaliThemeSettings, type DiwaliThemeSettings } from "../../shared/theme";
 import { localDemoEnabled } from "../purchase/mode";
 import { purchaseCatalog } from "../purchase/repository";
 class PartialCatalogue<T> extends Error {
@@ -63,13 +64,34 @@ export const publicCatalog = cache(async function publicCatalog() {
     const list = await purchaseCatalog();
     const { localDatabase } = await import("../local/database");
     const db = await localDatabase();
-    const courseMeta = await db.query<{
-      id: string;
-      created_at: string;
-      version: number;
-      status: string;
-    }>("select id,created_at,version,status from courses");
+    const [courseMeta, siteSettings] = await Promise.all([
+      db.query<{
+        id: string;
+        created_at: string;
+        version: number;
+        status: string;
+      }>("select id,created_at,version,status from courses"),
+      db
+        .query<{
+          diwali_theme_enabled: boolean | null;
+          diwali_theme_starts_at: string | null;
+          diwali_theme_ends_at: string | null;
+        }>(
+          "select diwali_theme_enabled,diwali_theme_starts_at,diwali_theme_ends_at from site_settings where id=true",
+        )
+        .catch(() => ({ rows: [] })),
+    ]);
     const metaMap = new Map(courseMeta.rows.map((r) => [r.id, r]));
+    const localSettings = siteSettings.rows[0];
+    const diwaliTheme: DiwaliThemeSettings = {
+      enabled: localSettings?.diwali_theme_enabled ?? defaultDiwaliThemeSettings.enabled,
+      startsAt: localSettings?.diwali_theme_starts_at
+        ? new Date(localSettings.diwali_theme_starts_at).toISOString()
+        : null,
+      endsAt: localSettings?.diwali_theme_ends_at
+        ? new Date(localSettings.diwali_theme_ends_at).toISOString()
+        : null,
+    };
     return {
       courses: list.map((c) => {
         const meta = metaMap.get(c.id);
@@ -111,6 +133,7 @@ export const publicCatalog = cache(async function publicCatalog() {
       telegramUrl: null,
       instagramUrl: null,
       supportEmail: null,
+      diwaliTheme,
       failed: false,
     };
   }
@@ -127,6 +150,7 @@ export const publicCatalog = cache(async function publicCatalog() {
       telegramUrl: null,
       instagramUrl: null,
       supportEmail: null,
+      diwaliTheme: defaultDiwaliThemeSettings,
       failed: true,
     };
   }
@@ -147,7 +171,9 @@ async function loadPublicCatalog() {
     admin.from("site_content").select("document").eq("id", true).maybeSingle(),
     admin
       .from("site_settings")
-      .select("public_telegram_url,public_instagram_url,support_email")
+      .select(
+        "public_telegram_url,public_instagram_url,support_email,diwali_theme_enabled,diwali_theme_starts_at,diwali_theme_ends_at",
+      )
       .eq("id", true)
       .maybeSingle(),
   ]);
@@ -216,6 +242,20 @@ async function loadPublicCatalog() {
       /^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(settings.data.support_email)
         ? settings.data.support_email
         : null,
+    diwaliTheme: {
+      enabled:
+        typeof settings.data?.diwali_theme_enabled === "boolean"
+          ? settings.data.diwali_theme_enabled
+          : defaultDiwaliThemeSettings.enabled,
+      startsAt:
+        typeof settings.data?.diwali_theme_starts_at === "string"
+          ? settings.data.diwali_theme_starts_at
+          : null,
+      endsAt:
+        typeof settings.data?.diwali_theme_ends_at === "string"
+          ? settings.data.diwali_theme_ends_at
+          : null,
+    },
     failed: false,
   };
   if (content.error || settings.error) throw new PartialCatalogue(catalogue);
