@@ -2,22 +2,23 @@
 export function contentSecurityPolicy(
   nonce: string,
   development = false,
-  sandboxPayments = false,
+  _sandboxPayments = false,
   razorpayPayments = false,
   localDemo = false,
 ) {
+  void _sandboxPayments;
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${development ? " 'unsafe-eval'" : ""} https://player.vdocipher.com${sandboxPayments ? " https://sdk.cashfree.com" : ""}`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${development ? " 'unsafe-eval'" : ""} https://player.vdocipher.com${razorpayPayments ? " https://checkout.razorpay.com" : ""}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "font-src 'self'",
-    `connect-src 'self'${razorpayPayments ? " https://api.razorpay.com https://checkout.razorpay.com https://lumberjack.razorpay.com" : ""}${sandboxPayments ? " https://sandbox.cashfree.com https://sdk.cashfree.com https://api.cashfree.com" : ""}${development ? " ws: wss:" : ""}`,
-    `frame-src https://player.vdocipher.com${razorpayPayments ? " https://api.razorpay.com https://checkout.razorpay.com" : ""}${sandboxPayments ? " https://sandbox.cashfree.com https://sdk.cashfree.com" : ""}`,
+    `connect-src 'self'${razorpayPayments ? " https://api.razorpay.com https://checkout.razorpay.com https://lumberjack.razorpay.com" : ""}${development ? " ws: wss:" : ""}`,
+    `frame-src https://player.vdocipher.com${razorpayPayments ? " https://api.razorpay.com https://checkout.razorpay.com" : ""}`,
     `media-src 'self' blob:${localDemo ? " https://interactive-examples.mdn.mozilla.net" : ""}`,
     "object-src 'none'",
     "base-uri 'self'",
-    `form-action 'self'${sandboxPayments ? " https://sandbox.cashfree.com https://sdk.cashfree.com" : ""}`,
+    "form-action 'self'",
     "frame-ancestors 'none'",
   ].join("; ");
 }

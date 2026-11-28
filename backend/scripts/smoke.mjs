@@ -13,13 +13,13 @@ assert.equal(health.status, 200);
 assert.equal((await health.json()).checkoutEnabled, false);
 assert.equal(health.headers.get("cache-control"), "no-store");
 
-const webhook = await fetch(`${origin}/api/webhooks/cashfree`, {
+const webhook = await fetch(`${origin}/api/bank-feed/sms`, {
   method: "POST",
   headers: { "Content-Type": "application/json" },
   body: "{}",
   signal: AbortSignal.timeout(10000),
 });
-assert.ok([401, 503].includes(webhook.status), "Unsigned webhook must fail closed");
+assert.ok([401, 404, 503].includes(webhook.status), "Unsigned relay must fail closed");
 console.log(`PASS home=200, health=200, unsigned-webhook=${webhook.status}; checkout disabled`);
 
 for (const path of [

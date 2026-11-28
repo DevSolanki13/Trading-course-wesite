@@ -1,7 +1,7 @@
 import "./load-env.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
-import { checkConfiguration, isHttpsUrl } from "../config/environment.ts";
+import { checkConfiguration } from "../config/environment.ts";
 
 const env = process.env;
 const selection = process.argv[2] ?? "read-only";
@@ -10,7 +10,7 @@ const record = (service, status, detail) => {
   results.push({ service, status, detail });
   console.log(`${status} ${service}: ${detail}`);
 };
-class ProviderError extends Error {}
+class ProviderError extends Error { }
 async function api(url, init = {}) {
   const response = await fetch(url, {
     ...init,
@@ -93,53 +93,12 @@ if (selection === "read-only") {
         : "Sender domain absent/unverified (or outside the first API page)",
     );
   });
-  for (const service of ["cashfree", "video"]) {
-    if (ready(service))
-      record(
-        service,
-        "PARTIAL",
-        `Configuration present; run the explicit ${service} probe to create a sandbox artifact`,
-      );
-  }
-} else if (selection === "cashfree") {
-  await probe("cashfree", async () => {
-    if (!isHttpsUrl(env.INTEGRATION_PUBLIC_URL))
-      throw new ProviderError("Set INTEGRATION_PUBLIC_URL to the staging HTTPS origin");
-    const origin = new URL(env.INTEGRATION_PUBLIC_URL).origin;
-    const orderId = `phase0_${randomUUID().replaceAll("-", "").slice(0, 24)}`;
-    const order = await api("https://sandbox.cashfree.com/pg/orders", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-version": env.CASHFREE_API_VERSION,
-        "x-client-id": env.CASHFREE_CLIENT_ID,
-        "x-client-secret": env.CASHFREE_CLIENT_SECRET,
-        "x-idempotency-key": randomUUID(),
-      },
-      body: JSON.stringify({
-        order_id: orderId,
-        order_amount: 1,
-        order_currency: "INR",
-        customer_details: { customer_id: "phase0_sandbox_test", customer_phone: "9999999999" },
-        order_meta: {
-          return_url: `${origin}/?sandbox_order=${orderId}`,
-          notify_url: `${origin}/api/webhooks/cashfree`,
-        },
-        order_note: "Phase 0 sandbox connectivity test; no real customer",
-      }),
-    });
-    if (!order.payment_session_id || order.order_id !== orderId)
-      throw new ProviderError("Order response missing expected identifiers");
-    mkdirSync("artifacts", { recursive: true });
-    writeFileSync("artifacts/cashfree-sandbox-order.json", JSON.stringify(order, null, 2), {
-      mode: 0o600,
-    });
+  if (ready("video"))
     record(
-      "cashfree",
+      "video",
       "PARTIAL",
-      "Sandbox order created; private response saved under ignored artifacts/. Complete sandbox payment and confirm webhook inbox separately",
+      "Configuration present; run the explicit video probe to create a sandbox artifact",
     );
-  });
 } else if (selection === "video") {
   await probe("video", async () => {
     const playback = await api(
@@ -206,7 +165,7 @@ if (selection === "read-only") {
   });
 } else {
   console.error(
-    "Unknown probe. Use providers:check, providers:cashfree, providers:video or providers:email.",
+    "Unknown probe. Use providers:check, providers:video or providers:email.",
   );
   process.exit(1);
 }

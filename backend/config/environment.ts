@@ -14,7 +14,6 @@ const required = {
     "SUPABASE_SERVICE_ROLE_KEY",
   ],
   database: ["DATABASE_URL"],
-  cashfree: ["CASHFREE_CLIENT_ID", "CASHFREE_CLIENT_SECRET", "CASHFREE_API_VERSION"],
   video: ["VDOCIPHER_API_SECRET", "VDOCIPHER_TEST_VIDEO_ID"],
   email: ["RESEND_API_KEY", "RESEND_FROM_EMAIL", "PROVIDER_TEST_EMAIL"],
   google: [
@@ -59,14 +58,6 @@ export function checkConfiguration(service: Service, env: Environment): Configur
       invalid.push("DATABASE_URL must be a PostgreSQL URL");
     }
   }
-  if (service === "cashfree" && env.CASHFREE_ENV !== "sandbox")
-    invalid.push("CASHFREE_ENV must remain sandbox until live acceptance is implemented");
-  if (
-    service === "cashfree" &&
-    env.CASHFREE_API_VERSION &&
-    env.CASHFREE_API_VERSION !== "2026-01-01"
-  )
-    invalid.push("CASHFREE_API_VERSION must be 2026-01-01 for this adapter");
   if (service === "email") {
     for (const key of ["RESEND_FROM_EMAIL", "PROVIDER_TEST_EMAIL"]) {
       if (env[key] && !/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(env[key]!))

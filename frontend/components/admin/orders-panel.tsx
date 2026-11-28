@@ -19,6 +19,7 @@ type Detail = {
 };
 export function OrdersPanel({ role }: { role: "admin" | "support" }) {
   const [status, setStatus] = useState("");
+  const [provider, setProvider] = useState("");
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
   const [from, setFrom] = useState("");
@@ -31,23 +32,10 @@ export function OrdersPanel({ role }: { role: "admin" | "support" }) {
   const [detail, setDetail] = useState<Detail | null>(null);
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const [providerBusy, setProviderBusy] = useState(false);
-  async function reconcile() {
-    if (!detail || providerBusy) return;
-    setProviderBusy(true);
-    setError("");
-    try {
-      await adminApi("cashfree-reconcile", { id: detail.order.id });
-      setDetail(await adminApi<Detail>(`order?id=${detail.order.id}`));
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Provider check failed.");
-    } finally {
-      setProviderBusy(false);
-    }
-  }
   const params = new URLSearchParams({
     page: String(page),
     status,
+    provider,
     q: search,
     from,
     to,
@@ -62,7 +50,7 @@ export function OrdersPanel({ role }: { role: "admin" | "support" }) {
   useEffect(() => {
     let live = true;
     adminApi<{ items: AdminOrder[]; total: number }>(
-      `orders?${new URLSearchParams({ page: String(page), status, q: search, from, to, courseId, userId: studentId })}`,
+      `orders?${new URLSearchParams({ page: String(page), status, provider, q: search, from, to, courseId, userId: studentId })}`,
     )
       .then((d) => {
         if (live) setData(d);
@@ -73,7 +61,7 @@ export function OrdersPanel({ role }: { role: "admin" | "support" }) {
     return () => {
       live = false;
     };
-  }, [page, status, search, from, to, courseId, studentId]);
+  }, [page, status, provider, search, from, to, courseId, studentId]);
   async function open(id: string) {
     setLoadingId(id);
     setError("");
@@ -134,6 +122,16 @@ export function OrdersPanel({ role }: { role: "admin" | "support" }) {
             <dd>
               <span className="admin-badge">{detail.order.status}</span>
             </dd>
+            <dt>Payment method</dt>
+            <dd>
+              <span className="admin-badge">
+                {detail.order.purchase_provider === "razorpay"
+                  ? "Razorpay"
+                  : detail.order.purchase_provider === "upi"
+                    ? "UPI"
+                    : detail.order.purchase_provider || "Legacy"}
+              </span>
+            </dd>
             <dt>Provider order</dt>
             <dd className="admin-break">{detail.order.provider_order_id || "Not created"}</dd>
             <dt>Base</dt>
@@ -159,11 +157,6 @@ export function OrdersPanel({ role }: { role: "admin" | "support" }) {
           )}
           <h4>Refund eligibility</h4>
           <p>{detail.evidence.reason}</p>
-          {detail.providerActionsAvailable && role === "admin" && (
-            <button className="button button-secondary" onClick={reconcile} disabled={providerBusy}>
-              {providerBusy ? "Checking provider…" : "Reconcile sandbox payment"}
-            </button>
-          )}
           <p className="admin-help">
             Billing documents are generated with confirmed payment. Provider actions require sandbox
             configuration and verified Admin MFA.
@@ -262,6 +255,20 @@ export function OrdersPanel({ role }: { role: "admin" | "support" }) {
             ))}
           </select>
         </label>
+        <label>
+          Payment method
+          <select
+            value={provider}
+            onChange={(e) => {
+              setPage(0);
+              setProvider(e.target.value);
+            }}
+          >
+            <option value="">All methods</option>
+            <option value="upi">UPI</option>
+            <option value="razorpay">Razorpay</option>
+          </select>
+        </label>
         <form
           className="admin-inline-form"
           onSubmit={(e) => {
@@ -283,16 +290,18 @@ export function OrdersPanel({ role }: { role: "admin" | "support" }) {
             <table>
               <caption className="sr-only">All orders</caption>
               <colgroup>
-                <col style={{ width: "36%" }} />
-                <col style={{ width: "16%" }} />
+                <col style={{ width: "30%" }} />
                 <col style={{ width: "14%" }} />
-                <col style={{ width: "22%" }} />
+                <col style={{ width: "12%" }} />
+                <col style={{ width: "12%" }} />
+                <col style={{ width: "20%" }} />
                 <col style={{ width: "12%" }} />
               </colgroup>
               <thead>
                 <tr>
                   <th>Course</th>
                   <th>Amount</th>
+                  <th>Method</th>
                   <th>State</th>
                   <th>Date</th>
                   <th className="admin-col-action">Action</th>
@@ -303,6 +312,15 @@ export function OrdersPanel({ role }: { role: "admin" | "support" }) {
                   <tr key={o.id}>
                     <td data-label="Course">{o.course_snapshot?.title || o.course_id}</td>
                     <td data-label="Amount">{money(o.total_paise)}</td>
+                    <td data-label="Method">
+                      <span className="admin-badge">
+                        {o.purchase_provider === "razorpay"
+                          ? "Razorpay"
+                          : o.purchase_provider === "upi"
+                            ? "UPI"
+                            : o.purchase_provider || "Legacy"}
+                      </span>
+                    </td>
                     <td data-label="State">
                       <span className="admin-badge">{o.status}</span>
                     </td>
@@ -332,7 +350,7 @@ export function OrdersPanel({ role }: { role: "admin" | "support" }) {
           </div>
         </>
       ) : (
-        <TableSkeleton columns={["36%", "16%", "14%", "22%", "12%"]} rows={6} />
+        <TableSkeleton columns={["30%", "14%", "12%", "12%", "20%", "12%"]} rows={6} />
       )}
     </section>
   );

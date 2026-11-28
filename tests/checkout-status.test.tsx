@@ -99,27 +99,22 @@ describe("payment confirmation recovery", () => {
     );
   });
 
-  it("shows verified Cashfree failure immediately and retries the same saved checkout", async () => {
+  it("shows verified failure immediately and recovers when Check again succeeds", async () => {
     fetchOrder.mockResolvedValue(
-      response("pending", { sandbox: true, paymentStatus: "failed", canRetry: true }),
+      response("pending", { paymentStatus: "failed", canRetry: true }),
     );
     await mount();
     expect(screen.getByRole("heading", { name: "Payment failed" })).toBeVisible();
-    expect(screen.getByRole("link", { name: "Try payment again" })).toHaveAttribute(
-      "href",
-      `/pay/cashfree/${orderId}`,
-    );
     expect(screen.getByRole("link", { name: "View billing & receipts" })).toBeVisible();
     await act(async () => {
       await vi.advanceTimersByTimeAsync(120000);
     });
     expect(fetchOrder).toHaveBeenCalledTimes(1);
-    fetchOrder.mockResolvedValue(response("paid", { sandbox: true }));
+    fetchOrder.mockResolvedValue(response("paid"));
     fireEvent.click(screen.getByRole("button", { name: "Check again" }));
     await act(async () => {});
     expect(screen.getByRole("heading", { name: "Payment confirmed" })).toBeVisible();
     expect(screen.getByRole("link", { name: "Start learning" })).toBeVisible();
-    expect(screen.queryByRole("link", { name: "Try payment again" })).not.toBeInTheDocument();
   });
   it("shows a cancelled attempt without presenting it as processing indefinitely", async () => {
     fetchOrder.mockResolvedValue(

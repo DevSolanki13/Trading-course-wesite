@@ -34,13 +34,15 @@ export async function orderQuery(context: Identity, url: URL, exporting = false)
   let q = context.admin
     .from("orders")
     .select(
-      "id,user_id,course_id,provider_order_id,status,currency,base_paise,discount_paise,tax_paise,total_paise,course_snapshot,billing_snapshot,created_at,paid_at",
+      "id,user_id,course_id,provider_order_id,purchase_provider,status,currency,base_paise,discount_paise,tax_paise,total_paise,course_snapshot,billing_snapshot,created_at,paid_at",
       { count: "exact" },
     )
     .order("created_at", { ascending: false });
   const status = url.searchParams.get("status");
   if (status && ["pending", "paid", "failed", "cancelled", "refunded"].includes(status))
     q = q.eq("status", status);
+  const provider = url.searchParams.get("provider");
+  if (provider && ["upi", "razorpay"].includes(provider)) q = q.eq("purchase_provider", provider);
   const user = url.searchParams.get("userId");
   if (user && /^[a-f0-9-]{36}$/.test(user)) q = q.eq("user_id", user);
   const course = url.searchParams.get("courseId");

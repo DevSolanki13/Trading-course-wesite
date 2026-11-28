@@ -449,7 +449,7 @@ export function StudentExplorePanel({
 
                 <div className="student-enroll-trust-badge">
                   <LockSimple size={14} color="var(--muted, #8b949e)" />
-                  <span>256-bit encrypted checkout via Cashfree</span>
+                  <span>Secure checkout via UPI</span>
                 </div>
               </div>
             </div>

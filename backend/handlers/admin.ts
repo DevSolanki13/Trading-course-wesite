@@ -10,9 +10,7 @@ import { databaseError, getCourse, orderQuery, overview } from "../admin/data";
 import { pageNumber, csvRows } from "../admin/policy";
 import { videoStatus, videoUpload } from "../admin/video";
 import { requireEnv } from "../config/env";
-import { CashfreeClient, cashfreeSandboxEnabled } from "../payments/cashfree";
-import { commerceStore } from "../payments/data";
-import { reconcilePayment, reconcileRefund } from "../payments/workflow";
+import { configuredValue } from "../config/environment";
 import { cookies } from "next/headers";
 import { localDemoEnabled } from "../purchase/mode";
 import { LOCAL_SESSION_COOKIE, localSession } from "../local/auth";
@@ -161,11 +159,11 @@ async function localAdminOperation(
     const position = data.id
       ? null
       : (
-          await db.query<{ position: number }>(
-            "select coalesce(max(position)+1,0)::integer as position from lessons where module_id=$1",
-            [data.moduleId],
-          )
-        ).rows[0].position;
+        await db.query<{ position: number }>(
+          "select coalesce(max(position)+1,0)::integer as position from lessons where module_id=$1",
+          [data.moduleId],
+        )
+      ).rows[0].position;
     if (data.id) {
       await db.query(
         "update lessons set title=$2,duration_seconds=$3,is_preview=$4,published=$5 where id=$1 and module_id=$6",
@@ -290,6 +288,7 @@ async function localAdminOperation(
         private_telegram_url=nullif($9,''),private_invite_expires_at=$10,
         business_name=$11,business_address=$12,support_email=nullif($13,''),
         diwali_theme_enabled=$14,diwali_theme_starts_at=$15,diwali_theme_ends_at=$16,
+        payment_provider=$17,
         version=version+1,updated_at=now()
        where id=true`,
       [
@@ -309,6 +308,7 @@ async function localAdminOperation(
         data.diwali_theme_enabled,
         data.diwali_theme_starts_at ?? null,
         data.diwali_theme_ends_at ?? null,
+        data.payment_provider ?? "upi",
       ],
     );
     return { saved: true };
@@ -683,9 +683,7 @@ export async function adminRequest(request: Request) {
           order: order.data,
           payments: payments.data,
           evidence: refund.data,
-          providerActionsAvailable:
-            cashfreeSandboxEnabled() &&
-            order.data?.provider_order_id?.startsWith("cf_sbx_") === true,
+          providerActionsAvailable: false,
         });
       }
       if (action === "export") {
@@ -747,7 +745,7 @@ export async function adminRequest(request: Request) {
         return json({
           items,
           total: result.count,
-          providerActionsAvailable: cashfreeSandboxEnabled(),
+          providerActionsAvailable: false,
         });
       }
       if (action === "settings") {
@@ -801,10 +799,10 @@ export async function adminRequest(request: Request) {
           .filter((id): id is string => !!id);
         const orders = orderIds.length
           ? await context.admin
-              .from("orders")
-              .select("id,user_id,course_id,status")
-              .in("id", orderIds)
-              .eq("status", "paid")
+            .from("orders")
+            .select("id,user_id,course_id,status")
+            .in("id", orderIds)
+            .eq("status", "paid")
           : { data: [], error: null };
         databaseError(orders.error);
         const buyers = new Set(
@@ -873,49 +871,6 @@ export async function adminRequest(request: Request) {
       return json(result);
     }
     if (action === "thumbnail-upload") return await uploadCourseThumbnail(request);
-    if (action === "cashfree-reconcile" || action === "refund-process") {
-      if (!cashfreeSandboxEnabled())
-        throw new AuthError(404, "Sandbox provider actions are disabled.");
-      const input = parse(z.object({ id: uuid }).strict(), await body(request));
-      const store = commerceStore(context.admin);
-      const client = new CashfreeClient();
-      let state;
-      if (action === "cashfree-reconcile") {
-        const order = await context.admin
-          .from("orders")
-          .select("provider_order_id")
-          .eq("id", input.id)
-          .single();
-        databaseError(order.error);
-        if (!order.data?.provider_order_id?.startsWith("cf_sbx_"))
-          throw new AuthError(400, "Not a sandbox Cashfree order.");
-        state = await reconcilePayment(client, store, order.data.provider_order_id);
-      } else {
-        const requestRow = await context.admin
-          .from("refund_requests")
-          .select("provider_reference,order_id")
-          .eq("id", input.id)
-          .single();
-        databaseError(requestRow.error);
-        const order = await context.admin
-          .from("orders")
-          .select("provider_order_id")
-          .eq("id", requestRow.data!.order_id)
-          .single();
-        databaseError(order.error);
-        if (!order.data?.provider_order_id?.startsWith("cf_sbx_"))
-          throw new AuthError(400, "Not a sandbox Cashfree order.");
-        state = await reconcileRefund(
-          client,
-          store,
-          order.data.provider_order_id,
-          requestRow.data!.provider_reference,
-          true,
-        );
-      }
-      await audit(context, action, input.id);
-      return json({ state, message: `Sandbox provider state: ${state}.` });
-    }
     if (action === "video-status") {
       const input = parse(
         z.object({ videoId: z.string().regex(/^[A-Za-z0-9_-]{8,128}$/) }).strict(),
@@ -960,19 +915,19 @@ export async function adminRequest(request: Request) {
         envelope.action === "course_delete" ? "admin_delete_course" : "admin_delete_lesson",
         envelope.action === "course_delete"
           ? {
-              p_actor: context.user.id,
-              p_session: context.sessionId,
-              p_course: data.courseId,
-              p_version: data.version,
-            }
+            p_actor: context.user.id,
+            p_session: context.sessionId,
+            p_course: data.courseId,
+            p_version: data.version,
+          }
           : {
-              p_actor: context.user.id,
-              p_session: context.sessionId,
-              p_course: data.courseId,
-              p_module: data.moduleId,
-              p_lesson: data.lessonId,
-              p_version: data.version,
-            },
+            p_actor: context.user.id,
+            p_session: context.sessionId,
+            p_course: data.courseId,
+            p_module: data.moduleId,
+            p_lesson: data.lessonId,
+            p_version: data.version,
+          },
       );
       databaseError(deleted.error);
       invalidatePublicCatalog(envelope.action);
@@ -1030,6 +985,17 @@ export async function adminRequest(request: Request) {
           }),
         );
       }
+    }
+    if (
+      envelope.action === "settings" &&
+      data.payment_provider === "razorpay" &&
+      (!configuredValue(process.env.RAZORPAY_KEY_ID) ||
+        !configuredValue(process.env.RAZORPAY_KEY_SECRET))
+    ) {
+      throw new AuthError(
+        400,
+        "Configure RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET before enabling Razorpay.",
+      );
     }
     const result = await context.admin.rpc("admin_mutate", {
       p_actor: context.user.id,

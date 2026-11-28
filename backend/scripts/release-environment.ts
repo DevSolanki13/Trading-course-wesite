@@ -16,8 +16,6 @@ export function releaseEnvironment(origin: string): Record<string, string> {
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "release-check-public-key",
     SUPABASE_SERVICE_ROLE_KEY: "",
     DATABASE_URL: "",
-    CASHFREE_CLIENT_ID: "",
-    CASHFREE_CLIENT_SECRET: "",
     VDOCIPHER_API_SECRET: "",
     RESEND_API_KEY: "",
     GOOGLE_OAUTH_CONFIGURED: "false",

@@ -63,7 +63,7 @@ export class DemoProvider implements LegacyDemoPaymentProvider {
 }
 export function paymentProvider(): LegacyDemoPaymentProvider {
   if (!isDemoPaymentEnabled())
-    throw new Error("Demo checkout is disabled. Cashfree uses its API-confirmed workflow.");
+    throw new Error("Demo checkout is disabled.");
   return new DemoProvider();
 }
 export function idempotencyKey(userId: string, courseId: string) {

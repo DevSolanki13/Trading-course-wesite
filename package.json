@@ -37,7 +37,6 @@
     "check": "npm run lint && npm run typecheck && npm test",
     "env:check": "node backend/scripts/preflight.mjs",
     "providers:check": "node backend/scripts/providers.mjs",
-    "providers:cashfree": "node backend/scripts/providers.mjs cashfree",
     "providers:video": "node backend/scripts/providers.mjs video",
     "providers:email": "node backend/scripts/providers.mjs email",
     "smoke": "node backend/scripts/smoke.mjs",

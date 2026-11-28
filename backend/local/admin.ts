@@ -57,6 +57,8 @@ export async function localAdminRead(
     const status = url.searchParams.get("status");
     if (status && ["pending", "paid", "failed", "cancelled", "refunded"].includes(status))
       add("status=?", status);
+    const provider = url.searchParams.get("provider");
+    if (provider && ["upi", "razorpay"].includes(provider)) add("purchase_provider=?", provider);
     for (const [key, column] of [
       ["userId", "user_id"],
       ["courseId", "course_id"],

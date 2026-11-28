@@ -83,6 +83,7 @@ export const settingsSchema = z
     diwali_theme_enabled: z.boolean(),
     diwali_theme_starts_at: z.iso.datetime().nullable(),
     diwali_theme_ends_at: z.iso.datetime().nullable(),
+    payment_provider: z.enum(["upi", "razorpay"]).default("upi"),
   })
   .strict()
   .refine(

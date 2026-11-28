@@ -38,7 +38,7 @@ export function useBillingOrders(initialOrders: PurchaseOrder[], active: boolean
         let orders = await readOrders();
         if (!alive) return;
         const pending = orders.filter(
-          (order) => order.status === "pending" && ["cashfree", "demo"].includes(order.provider),
+          (order) => order.status === "pending" && order.provider === "demo",
         );
         // Rotate a bounded batch so older pending orders also receive confirmation checks.
         const batch = Array.from(

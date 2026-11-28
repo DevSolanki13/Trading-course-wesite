@@ -18,6 +18,7 @@ export function SettingsPanel() {
   const [diwaliEnabled, setDiwaliEnabled] = useState(true);
   const [diwaliStartsAt, setDiwaliStartsAt] = useState("");
   const [diwaliEndsAt, setDiwaliEndsAt] = useState("");
+  const [paymentProvider, setPaymentProvider] = useState<"upi" | "razorpay">("upi");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
@@ -26,6 +27,7 @@ export function SettingsPanel() {
     setDiwaliEnabled(settings.diwali_theme_enabled ?? true);
     setDiwaliStartsAt(toDateTimeLocal(settings.diwali_theme_starts_at));
     setDiwaliEndsAt(toDateTimeLocal(settings.diwali_theme_ends_at));
+    setPaymentProvider(settings.payment_provider === "razorpay" ? "razorpay" : "upi");
   }
 
   useEffect(() => {
@@ -78,6 +80,7 @@ export function SettingsPanel() {
         diwali_theme_enabled: diwaliEnabled,
         diwali_theme_starts_at: diwaliStartsAt ? new Date(diwaliStartsAt).toISOString() : null,
         diwali_theme_ends_at: diwaliEndsAt ? new Date(diwaliEndsAt).toISOString() : null,
+        payment_provider: paymentProvider,
       });
       const updated = await adminApi<SettingsView>("settings");
       setData(updated);
@@ -338,6 +341,34 @@ export function SettingsPanel() {
                 {message}
               </p>
             )}
+          </div>
+          <div className="admin-panel">
+            <h3>Checkout payment method</h3>
+            <p className="admin-help">
+              Choose which payment method is active for new student checkouts. Active:{" "}
+              <strong>{paymentProvider === "razorpay" ? "Razorpay" : "UPI"}</strong>.
+            </p>
+            <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
+              <button
+                type="button"
+                className={`button ${paymentProvider === "upi" ? "button-primary" : "button-secondary"}`}
+                aria-pressed={paymentProvider === "upi"}
+                onClick={() => setPaymentProvider("upi")}
+              >
+                UPI
+              </button>
+              <button
+                type="button"
+                className={`button ${paymentProvider === "razorpay" ? "button-primary" : "button-secondary"}`}
+                aria-pressed={paymentProvider === "razorpay"}
+                onClick={() => setPaymentProvider("razorpay")}
+              >
+                Razorpay
+              </button>
+            </div>
+            <p className="admin-help">
+              Existing pending orders continue using the method they were created with.
+            </p>
           </div>
           <button className="button button-primary" disabled={pending}>
             Save settings

@@ -85,7 +85,7 @@ export const legalPages = {
       },
       {
         title: "Service providers",
-        body: "Staging accounts use Supabase for database and authentication, Resend for account messages when the sender is authorised, and VdoCipher for protected lessons. Google sign-in uses the configured identity provider. Cashfree payments remain a future integration; Vercel is the planned host. Final processor arrangements, retention periods, international transfers and lawful processing grounds require owner review before public release.",
+        body: "Staging accounts use Supabase for database and authentication, Resend for account messages when the sender is authorised, and VdoCipher for protected lessons. Google sign-in uses the configured identity provider. UPI is used for course checkout; Vercel is the planned host. Final processor arrangements, retention periods, international transfers and lawful processing grounds require owner review before public release.",
       },
       {
         title: "Video protection",

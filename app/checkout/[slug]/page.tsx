@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { activeCheckoutProviderName } from "@/backend/payments/active-provider";
 import { getCheckoutProvider } from "@/backend/payments/providers";
 import { requirePurchaseUser } from "@/backend/purchase/pages";
 import { purchaseCourse, purchaseRpc } from "@/backend/purchase/repository";
@@ -13,12 +14,14 @@ export default async function CheckoutPage({ params }: { params: Promise<{ slug:
   if (!course) notFound();
   if (isUuid && course.slug) redirect(`/checkout/${course.slug}`);
   if (course.owned) redirect(`/learn/${course.slug}`);
+  const activeProvider = await activeCheckoutProviderName();
   let available = true;
   try {
-    getCheckoutProvider(process.env, user.id);
+    if (activeProvider === "razorpay") getCheckoutProvider(process.env, user.id, "razorpay");
+    else getCheckoutProvider(process.env, user.id);
   } catch {
     available = false;
   }
   const tax = await purchaseRpc<number>("purchase_tax", { p_base: course.price });
-  return <PurchaseCheckout course={course} provider="upi" available={available} tax={tax} />;
+  return <PurchaseCheckout course={course} provider={activeProvider} available={available} tax={tax} />;
 }

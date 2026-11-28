@@ -1,6 +1,8 @@
+import { randomUUID } from "node:crypto";
 import { sharedUpiGateway } from "../payments/indianxtrade.ts";
 import { bindGatewayPurchase, reconcileGatewayPurchase } from "./upi-gateway.ts";
 import { upiConfig } from "../payments/upi-config.ts";
+import { activeCheckoutProviderName } from "../payments/active-provider.ts";
 import { getCheckoutProvider, type VerifiedPayment } from "../payments/providers.ts";
 import {
   purchaseOrder,
@@ -16,8 +18,12 @@ export async function createPurchase(
   origin: string,
   coupon?: string,
 ): Promise<PurchaseOrder> {
-  const provider = getCheckoutProvider(process.env, user.id);
-  if (sharedUpiGateway()) {
+  const activeProvider = await activeCheckoutProviderName();
+  const provider =
+    activeProvider === "razorpay"
+      ? getCheckoutProvider(process.env, user.id, "razorpay")
+      : getCheckoutProvider(process.env, user.id);
+  if (provider.name === "upi" && sharedUpiGateway()) {
     const existing = (await purchaseOrders(user.id)).find(
       (order) =>
         (order.courseId === course || order.slug === course) &&
@@ -32,7 +38,7 @@ export async function createPurchase(
       if (reconciled.status === "pending") return bindGatewayPurchase(existing.id, user.id);
     }
   }
-  if (sharedUpiGateway()) {
+  if (provider.name === "upi" && sharedUpiGateway()) {
     const quote = coupon ? await purchaseQuoteCoupon(course, coupon, user.id) : null;
     const catalogCourse = quote ? null : await purchaseCourse(course, user.id);
     const total = quote?.total ?? catalogCourse?.price;
@@ -48,7 +54,7 @@ export async function createPurchase(
     p_origin: origin,
     ...(coupon ? { p_coupon: coupon } : {}),
   });
-  if (sharedUpiGateway()) return bindGatewayPurchase(id, user.id);
+  if (provider.name === "upi" && sharedUpiGateway()) return bindGatewayPurchase(id, user.id);
   if (provider.name === "upi") {
     const config = upiConfig();
     await purchaseRpc("purchase_upi_reserve", {
@@ -59,7 +65,34 @@ export async function createPurchase(
     });
     return (await purchaseOrder(id, user.id))!;
   }
-  throw new Error("Only UPI checkout is available.");
+  if (provider.name === "razorpay") {
+    const saved = (await purchaseOrder(id, user.id))!;
+    if (!saved.providerOrderId) {
+      const claim = randomUUID();
+      const claimed = await purchaseRpc<boolean>("purchase_claim_creation", {
+        p_user: user.id,
+        p_order: id,
+        p_claim: claim,
+      });
+      if (claimed) {
+        const created = await provider.createOrder({
+          userId: user.id,
+          courseId: saved.courseId,
+          amount: saved.amount,
+          currency: "INR",
+          receiptId: saved.id,
+        });
+        await purchaseRpc("purchase_bind_order", {
+          p_user: user.id,
+          p_order: id,
+          p_claim: claim,
+          p_provider_id: created.providerOrderId,
+        });
+      }
+    }
+    return (await purchaseOrder(id, user.id))!;
+  }
+  throw new Error("Unsupported checkout provider.");
 }
 
 export async function settlePurchase(event: VerifiedPayment) {

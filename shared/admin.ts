@@ -113,6 +113,7 @@ export type AdminOrder = {
   user_id: string;
   course_id: string;
   provider_order_id: string | null;
+  purchase_provider?: string | null;
   status: string;
   currency: string;
   total_paise: number;
@@ -165,6 +166,7 @@ export type SettingsView = {
   diwali_theme_enabled: boolean;
   diwali_theme_starts_at: string | null;
   diwali_theme_ends_at: string | null;
+  payment_provider?: "upi" | "razorpay";
 };
 export type SiteDocument = {
   instructorName: string;

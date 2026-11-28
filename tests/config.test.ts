@@ -16,20 +16,6 @@ test("empty and placeholder credentials are not configuration", () => {
   );
 });
 
-test("Phase 0 refuses production Cashfree configuration", () => {
-  const env = {
-    CASHFREE_ENV: "production",
-    CASHFREE_CLIENT_ID: "test-id",
-    CASHFREE_CLIENT_SECRET: "test-secret",
-    CASHFREE_API_VERSION: "2026-01-01",
-  };
-  assert.equal(checkConfiguration("cashfree", env).configured, false);
-  assert.equal(
-    checkConfiguration("cashfree", { ...env, CASHFREE_ENV: "sandbox" }).configured,
-    true,
-  );
-});
-
 test("readiness reports key names and never their values", () => {
   const result = readiness({ VDOCIPHER_API_SECRET: "private-value-for-test" });
   assert.equal(JSON.stringify(result).includes("private-value-for-test"), false);

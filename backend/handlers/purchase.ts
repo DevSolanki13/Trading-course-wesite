@@ -19,6 +19,7 @@ import {
   purchaseRpc,
   purchaseQuoteCoupon,
 } from "../purchase/repository";
+import { activeCheckoutProviderName } from "../payments/active-provider";
 import {
   getCheckoutProvider,
   PaymentsUnavailableError,
@@ -108,7 +109,11 @@ export async function purchaseRequest(request: Request) {
         })
         .strict()
         .parse(await body(request));
-      const provider = getCheckoutProvider(process.env, user.id);
+      const activeProvider = await activeCheckoutProviderName();
+      const provider =
+        activeProvider === "razorpay"
+          ? getCheckoutProvider(process.env, user.id, "razorpay")
+          : getCheckoutProvider(process.env, user.id);
       const origin = process.env.NEXT_PUBLIC_APP_URL
         ? new URL(process.env.NEXT_PUBLIC_APP_URL).origin
         : url.origin;
@@ -137,7 +142,11 @@ export async function purchaseRequest(request: Request) {
         .parse(await body(request));
       const order = await purchaseOrder(input.orderId, user.id);
       if (!order) throw new AuthError(404, "Order not found.");
-      const provider = getCheckoutProvider(process.env, user.id);
+      const activeProvider = await activeCheckoutProviderName();
+      const provider =
+        activeProvider === "razorpay"
+          ? getCheckoutProvider(process.env, user.id, "razorpay")
+          : getCheckoutProvider(process.env, user.id);
       if (order.provider !== provider.name)
         throw new AuthError(409, "This order uses a different provider. Check its saved status.");
       if (action === "mock" && provider.name !== "mock") return json({ error: "Not found" }, 404);
@@ -146,11 +155,11 @@ export async function purchaseRequest(request: Request) {
       const verified = await provider.verifyPayment(
         provider.name === "mock"
           ? {
-              providerOrderId: order.providerOrderId,
-              amount: order.amount,
-              currency: order.currency,
-              outcome: input.outcome,
-            }
+            providerOrderId: order.providerOrderId,
+            amount: order.amount,
+            currency: order.currency,
+            outcome: input.outcome,
+          }
           : input.payment,
       );
       if (

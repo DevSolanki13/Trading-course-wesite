@@ -29,8 +29,8 @@ const pending: PurchaseOrder = {
   base: 199900,
   currency: "INR",
   status: "pending",
-  provider: "cashfree",
-  providerOrderId: "cf_sbx_fixture",
+  provider: "demo",
+  providerOrderId: "demo_fixture",
   createdAt: "2026-11-06T09:00:00Z",
   paidAt: null,
   accessPeriod: 1,
@@ -56,13 +56,13 @@ function Harness({
       syncing={state.syncing}
       error={state.error}
       onRefresh={state.refresh}
-      onBrowseCourses={() => {}}
+      onBrowseCourses={() => { }}
     />
   );
 }
 async function mount(props: { orders?: PurchaseOrder[]; active?: boolean } = {}) {
   const view = render(<Harness {...props} />);
-  await act(async () => {});
+  await act(async () => { });
   return view;
 }
 beforeEach(() => {
@@ -108,7 +108,7 @@ describe("owner-scoped billing history", () => {
     expect(db.eq).toHaveBeenCalledWith("user_id", paid.userId);
     expect(db.is).toHaveBeenCalledWith("purchase_provider", null);
     expect(orders[0]).toMatchObject({
-      provider: "cashfree",
+      provider: "demo",
       status: "paid",
       amount: 199900,
       courseTitle: "Purchased course title",
@@ -206,7 +206,7 @@ describe("billing refresh and reconciliation", () => {
     expect(screen.getByRole("link", { name: "View receipt" })).toBeVisible();
     request.mockResolvedValue(response({ orders: [paid] }));
     fireEvent.click(screen.getByRole("button", { name: "Refresh payments" }));
-    await act(async () => {});
+    await act(async () => { });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
   it("does not display success until the refreshed database order is paid", async () => {
@@ -223,7 +223,7 @@ describe("billing refresh and reconciliation", () => {
     const view = await mount({ active: false });
     expect(request).not.toHaveBeenCalled();
     view.rerender(<Harness active />);
-    await act(async () => {});
+    await act(async () => { });
     expect(screen.getByRole("link", { name: "View receipt" })).toBeVisible();
   });
   it("aborts requests and stops polling after the tab closes", async () => {

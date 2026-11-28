@@ -64,11 +64,7 @@ export function CheckoutForm({
     <CheckoutLayout
       course={course}
       {...totals}
-      notice={
-        sandbox
-          ? "Cashfree sandbox · Test payment only. No money will be collected."
-          : "Demo mode · No real payment. No money will be collected."
-      }
+      notice="Demo mode · No real payment. No money will be collected."
       policy={
         <>
           <strong>{refundDays}-day refund window</strong>
@@ -88,9 +84,7 @@ export function CheckoutForm({
       >
         <h2 id="checkout-payment-title">Payment details</h2>
         <p className="checkout-section-description">
-          {sandbox
-            ? "Add your mobile number to continue with Cashfree."
-            : "Confirm your order to continue to demo payment."}
+          Confirm your order to continue to demo payment.
         </p>
         {sandbox && (
           <div className="checkout-field">
@@ -124,18 +118,16 @@ export function CheckoutForm({
             <small id="checkout-phone-help" className="checkout-field-help">
               {phone.length > 0 && !validPhone
                 ? "Enter a 10-digit Indian number starting with 6, 7, 8, or 9."
-                : "10-digit Indian mobile number. Required by Cashfree."}
+                : "10-digit Indian mobile number."}
             </small>
           </div>
         )}
         <div className="checkout-provider">
           <LockSimple size={22} aria-hidden="true" />
           <div>
-            <strong>{sandbox ? "Pay with Cashfree" : "Demo payment"}</strong>
+            <strong>Demo payment</strong>
             <p>
-              {sandbox
-                ? "Choose your payment method on the next screen."
-                : "Review the saved order before confirming a simulated outcome."}
+              Review the saved order before confirming a simulated outcome.
             </p>
           </div>
         </div>
