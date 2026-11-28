@@ -1,9 +1,10 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { PUBLIC_CATALOG_TAG } from "./cache";
 import { requireEnv } from "../config/env";
-import { createAdminClient } from "../database/supabase";
+import { createPgAdminClient } from "../database/postgres";
 import type { SiteDocument } from "../../shared/admin";
 import { defaultDiwaliThemeSettings, type DiwaliThemeSettings } from "../../shared/theme";
 import { localDemoEnabled } from "../purchase/mode";
@@ -158,7 +159,7 @@ export const publicCatalog = cache(async function publicCatalog() {
 
 // This function has no session/cookie inputs. Errors escape so failures are never cached.
 async function loadPublicCatalog() {
-  const admin = createAdminClient();
+  const admin = createPgAdminClient();
   const [courses, content, settings] = await Promise.all([
     admin
       .from("courses")
@@ -262,12 +263,15 @@ async function loadPublicCatalog() {
   return catalogue;
 }
 
+function catalogueCacheScope(): string {
+  const scopeSource = process.env.DATABASE_URL?.trim() || requireEnv("NEXT_PUBLIC_SUPABASE_URL");
+  return createHash("sha256").update(scopeSource).digest("hex").slice(0, 16);
+}
+
 function cachedPublicCatalog() {
-  // Read dynamically: NEXT_PUBLIC_* property accesses may be inlined at build time.
-  // Preview/test processes using the same build must not share another project's data.
-  return unstable_cache(
-    loadPublicCatalog,
-    ["public-catalogue-v2", requireEnv("NEXT_PUBLIC_SUPABASE_URL")],
-    { revalidate: 300, tags: [PUBLIC_CATALOG_TAG] },
-  )();
+  // Read dynamically so preview/test/VPS processes never share another database's cache.
+  return unstable_cache(loadPublicCatalog, ["public-catalogue-v2", catalogueCacheScope()], {
+    revalidate: 300,
+    tags: [PUBLIC_CATALOG_TAG],
+  })();
 }

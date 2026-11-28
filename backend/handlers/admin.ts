@@ -18,6 +18,7 @@ import { localCourseLearners } from "../admin/data";
 import { localDatabase } from "../local/database";
 import { localAdminRead } from "../local/admin";
 import { uploadCourseThumbnail } from "../admin/thumbnails";
+import { createPgAdminClient } from "../database/postgres";
 import {
   upiPaymentParams,
   checkAcademyUpiPayment,
@@ -865,7 +866,7 @@ export async function adminRequest(request: Request) {
         await body(request),
       );
       const result = await approveAcademyUpiPayment(context.user.id, input, {
-        adminClient: context.admin,
+        adminClient: createPgAdminClient(),
       });
       await audit(context, "upi_payment_manually_approved", input.id);
       return json(result);

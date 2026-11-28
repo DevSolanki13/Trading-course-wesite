@@ -47,3 +47,14 @@ test("reject insecure project URL, wrong database URL and invalid sender address
     false,
   );
 });
+
+test("direct Google OAuth configuration satisfies google readiness without Supabase", () => {
+  assert.equal(
+    checkConfiguration("google", {
+      GOOGLE_OAUTH_CONFIGURED: "true",
+      GOOGLE_CLIENT_ID: "google-client-id",
+      GOOGLE_CLIENT_SECRET: "google-client-secret",
+    }).configured,
+    true,
+  );
+});

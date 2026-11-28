@@ -4,8 +4,10 @@ const nextConfig: NextConfig = {
   distDir: process.env.LOCAL_DEMO === "true" ? ".next-demo" : ".next",
   env: {
     PAYMENT_MODE: process.env.PAYMENT_MODE || "upi",
-    ALLOW_MOCK_PAYMENTS: process.env.ALLOW_MOCK_PAYMENTS ?? "true",
-    ALLOW_TEST_PAYMENTS: process.env.ALLOW_TEST_PAYMENTS ?? "true",
+    ALLOW_MOCK_PAYMENTS:
+      process.env.ALLOW_MOCK_PAYMENTS ?? (process.env.NODE_ENV === "production" ? "false" : "true"),
+    ALLOW_TEST_PAYMENTS:
+      process.env.ALLOW_TEST_PAYMENTS ?? (process.env.NODE_ENV === "production" ? "false" : "true"),
   },
   turbopack: {},
   webpack(config, { dev }) {

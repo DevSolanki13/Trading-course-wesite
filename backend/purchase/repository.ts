@@ -17,8 +17,8 @@ export async function purchaseRpc<T>(name: string, args: Record<string, unknown>
     );
     return result.rows[0].result;
   }
-  const { createAdminClient } = await import("../database/supabase");
-  const result = await createAdminClient().rpc(name, args);
+  const { createPgAdminClient } = await import("../database/postgres");
+  const result = await createPgAdminClient().rpc(name, args);
   if (result.error)
     throw Object.assign(
       new Error(

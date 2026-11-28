@@ -1,8 +1,8 @@
 import "server-only";
-import { createAdminClient } from "../database/supabase";
+import { createPgAdminClient } from "../database/postgres";
 import type { CommerceStore, PaymentConfirmation, Purchase, RefundRequest } from "./workflow";
 
-export function commerceStore(admin = createAdminClient()): CommerceStore {
+export function commerceStore(admin = createPgAdminClient()): CommerceStore {
   const rpc = async (name: string, args: Record<string, unknown>) => {
     const result = await admin.rpc(name, args);
     if (result.error) throw new Error("COMMERCE_WRITE_FAILED");

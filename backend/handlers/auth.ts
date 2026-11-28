@@ -3,10 +3,13 @@ import "server-only";
 import { z } from "zod";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { randomBytes } from "node:crypto";
-import { createClient } from "@supabase/supabase-js";
-import { createAdminClient, createRequestClient } from "../database/supabase";
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import bcrypt from "bcryptjs";
+import { Secret, TOTP } from "otpauth";
+import QRCode from "qrcode";
+import { createPgAdminClient, getPostgresPool } from "../database/postgres";
 import { requireEnv } from "../config/env";
+import { configuredValue } from "../config/environment";
 import { AuthError, appOrigin, body, failure, json, limit, sameOrigin } from "../auth/http";
 import {
   identity,
@@ -16,11 +19,21 @@ import {
   destination,
   setRemember,
   audit,
+  type Identity,
 } from "../auth/session";
 import { isPrivileged, safeNext } from "../auth/policy";
 import { deliverAuthEmail } from "../auth/email";
-import { openToken, tokenDigest } from "../auth/crypto";
+import { openToken, sealToken, tokenDigest } from "../auth/crypto";
 import { cookiePolicy } from "../auth/cookies";
+import {
+  authTokenSecret,
+  clearAuthSessionCookies,
+  createUserSession,
+  revokeRefreshSessions,
+  setAuthSessionCookies,
+  signAccessToken,
+  upgradeSessionAal,
+} from "../auth/standalone";
 import { localDemoEnabled } from "../purchase/mode";
 import { localAuthRequest } from "../local/http";
 
@@ -45,17 +58,16 @@ const genericEmail = {
   message:
     "If this address is eligible, an email will arrive shortly. Check your inbox and spam folder.",
 };
+
+// Constant bcrypt dummy hash (~2b$10) so unknown-email login checks take similar time.
+const DUMMY_BCRYPT_HASH = "$2b$10$CwTycUXWue0Thq9StjUM0uJ8uX2Z6H8lS3N5Q7L1q9P0e2Z5V5eS.";
+
 async function options() {
-  let google = false;
-  try {
-    const response = await fetch(`${requireEnv("NEXT_PUBLIC_SUPABASE_URL")}/auth/v1/settings`, {
-      headers: { apikey: requireEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY") },
-      signal: AbortSignal.timeout(10000),
-      cache: "no-store",
-    });
-    if (response.ok) google = (await response.json()).external?.google === true;
-  } catch {}
-  return { googleEnabled: google && process.env.GOOGLE_OAUTH_CONFIGURED === "true" };
+  const google =
+    process.env.GOOGLE_OAUTH_CONFIGURED === "true" &&
+    configuredValue(process.env.GOOGLE_CLIENT_ID) &&
+    configuredValue(process.env.GOOGLE_CLIENT_SECRET);
+  return { googleEnabled: google };
 }
 
 function isValidAdminSecretKey(providedKey: string): boolean {
@@ -63,6 +75,8 @@ function isValidAdminSecretKey(providedKey: string): boolean {
   const configuredKey = process.env.ADMIN_SECRET_KEY;
   const isProd =
     process.env.NODE_ENV === "production" ||
+    process.env.PROJECT_STAGE === "production" ||
+    process.env.PROJECT_STAGE === "vps" ||
     process.env.VERCEL === "1" ||
     process.env.VERCEL_ENV === "production";
   const insecureSampleKeys = new Set([
@@ -85,6 +99,112 @@ function isValidAdminSecretKey(providedKey: string): boolean {
 
   const expected = configuredKey || "indianxtrade-admin";
   return providedKey === expected;
+}
+
+type AuthAccountRow = {
+  id: string;
+  email: string;
+  email_confirmed_at: string | Date | null;
+  raw_user_meta_data: Record<string, unknown>;
+  password_hash: string | null;
+  google_sub: string | null;
+  totp_secret_encrypted: string | null;
+  totp_enabled: boolean | null;
+  role: string;
+  full_name: string | null;
+  phone: string | null;
+  blocked: boolean;
+};
+
+async function findAccountByEmail(emailAddress: string): Promise<AuthAccountRow | null> {
+  const pool = getPostgresPool();
+  const res = await pool.query<AuthAccountRow>(
+    `SELECT u.id, u.email, u.email_confirmed_at, u.raw_user_meta_data,
+            c.password_hash, c.google_sub, c.totp_secret_encrypted, c.totp_enabled,
+            p.role, p.full_name, p.phone, p.blocked
+     FROM auth.users u
+     LEFT JOIN public.auth_credentials c ON c.user_id = u.id
+     LEFT JOIN public.profiles p ON p.id = u.id
+     WHERE lower(u.email) = $1
+     LIMIT 1`,
+    [emailAddress.toLowerCase()],
+  );
+  return res.rows[0] ?? null;
+}
+
+async function createStandaloneUser(input: {
+  email: string;
+  confirmed: boolean;
+  fullName: string;
+  passwordHash?: string | null;
+  googleSub?: string | null;
+  phone?: string | null;
+}): Promise<string> {
+  const pool = getPostgresPool();
+  const client = await pool.connect();
+  const userId = randomUUID();
+  try {
+    await client.query("BEGIN");
+    await client.query(
+      `INSERT INTO auth.users(id, email, email_confirmed_at, raw_user_meta_data)
+       VALUES ($1, $2, $3, $4)`,
+      [
+        userId,
+        input.email.toLowerCase(),
+        input.confirmed ? new Date().toISOString() : null,
+        JSON.stringify({ full_name: input.fullName }),
+      ],
+    );
+    await client.query(
+      `INSERT INTO public.auth_credentials(user_id, password_hash, google_sub)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (user_id) DO UPDATE SET
+         password_hash = coalesce(EXCLUDED.password_hash, public.auth_credentials.password_hash),
+         google_sub = coalesce(EXCLUDED.google_sub, public.auth_credentials.google_sub),
+         updated_at = now()`,
+      [userId, input.passwordHash ?? null, input.googleSub ?? null],
+    );
+    if (input.phone) {
+      await client.query("UPDATE public.profiles SET phone = $2 WHERE id = $1", [
+        userId,
+        input.phone,
+      ]);
+    }
+    await client.query("COMMIT");
+    return userId;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function buildIdentityFromSession(
+  userId: string,
+  userEmail: string,
+  sessionId: string,
+  accessToken: string,
+  aal: "aal1" | "aal2",
+): Promise<Identity> {
+  const admin = createPgAdminClient();
+  const { data: profile, error } = await admin
+    .from<Identity["profile"]>("profiles")
+    .select("id,full_name,phone,role,blocked")
+    .eq("id", userId)
+    .single();
+  if (error || !profile)
+    throw new AuthError(503, "Account information is temporarily unavailable.");
+  if (profile.blocked)
+    throw new AuthError(403, "This account is unavailable. Contact support.", "ACCOUNT_BLOCKED");
+  return {
+    admin,
+    user: { id: userId, email: userEmail, email_confirmed_at: new Date().toISOString() },
+    profile,
+    sessionId,
+    aal,
+    accessToken,
+  };
 }
 
 export async function authRequest(request: Request) {
@@ -139,38 +259,41 @@ export async function authRequest(request: Request) {
         });
         if (error) throw new AuthError(503, "Devices could not be loaded.");
         return json({
-          devices: data.map(
-            (device: {
+          devices: (
+            data as {
               id: string;
               device_name: string;
               last_active_at: string;
               expires_at: string;
               auth_session_id: string;
-            }) => ({
-              id: device.id,
-              name: device.device_name,
-              lastActive: device.last_active_at,
-              expiresAt: device.expires_at,
-              current: device.auth_session_id === context.sessionId,
-            }),
-          ),
+            }[]
+          ).map((device) => ({
+            id: device.id,
+            name: device.device_name,
+            lastActive: device.last_active_at,
+            expiresAt: device.expires_at,
+            current: device.auth_session_id === context.sessionId,
+          })),
         });
       }
       if (action === "mfa") {
         const context = await admitted();
         if (!isPrivileged(context.profile.role))
           throw new AuthError(403, "Staff access is required.");
-        const { data, error } = await context.client.auth.mfa.listFactors();
+        const { data, error } = await context.admin
+          .from<{ totp_enabled: boolean }>("auth_credentials")
+          .select("totp_enabled")
+          .eq("user_id", context.user.id)
+          .maybeSingle();
         if (error) throw new AuthError(503, "Authenticator information is unavailable.");
         return json({
           aal: context.aal,
-          factors: data.totp
-            .filter((factor) => factor.status === "verified")
-            .map((factor) => ({ id: factor.id, name: factor.friendly_name ?? "Authenticator" })),
+          factors: data?.totp_enabled ? [{ id: context.user.id, name: "Authenticator" }] : [],
         });
       }
       return json({ error: "Not found" }, 404);
     }
+
     if (request.method === "PATCH" && action === "profile") {
       const context = await admitted();
       const input = parse(
@@ -195,6 +318,7 @@ export async function authRequest(request: Request) {
       await audit(context, "profile_updated", context.user.id);
       return json({ message: "Profile updated." });
     }
+
     if (request.method === "DELETE" && action === "devices") {
       const context = await admitted();
       const input = parse(z.object({ deviceId: z.string().uuid() }).strict(), await body(request));
@@ -207,7 +331,9 @@ export async function authRequest(request: Request) {
       if (error) throw new AuthError(503, "Device could not be signed out.");
       return json({ message: "Device signed out." });
     }
+
     if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+
     if (action === "admin-direct-login") {
       const input = parse(
         z
@@ -224,13 +350,15 @@ export async function authRequest(request: Request) {
       }
       await setRemember(input.remember);
 
-      const admin = createAdminClient();
+      const admin = createPgAdminClient();
       let targetEmail = input.email?.toLowerCase();
 
       if (!targetEmail) {
         try {
           const { data: staffList } = await admin.rpc("auth_list_staff");
-          const adminMember = staffList?.find((s: { role: string }) => s.role === "admin");
+          const adminMember = (staffList as { role: string; email?: string }[] | null)?.find(
+            (s) => s.role === "admin",
+          );
           if (adminMember?.email) {
             targetEmail = adminMember.email.toLowerCase();
           }
@@ -243,56 +371,57 @@ export async function authRequest(request: Request) {
         ).toLowerCase();
       }
 
-      const { data: usersData } = await admin.auth.admin.listUsers();
-      let targetUser = usersData?.users.find((u) => u.email?.toLowerCase() === targetEmail);
+      const account = await findAccountByEmail(targetEmail);
+      let userId = account?.id;
+      let fullName =
+        account?.full_name ||
+        (account?.raw_user_meta_data?.full_name as string | undefined) ||
+        "Master Admin";
 
-      if (!targetUser) {
-        const { data: newUser, error: createError } = await admin.auth.admin.createUser({
+      if (!userId) {
+        userId = await createStandaloneUser({
           email: targetEmail,
-          email_confirm: true,
-          user_metadata: { full_name: "Master Admin" },
+          confirmed: true,
+          fullName: "Master Admin",
         });
-        if (createError || !newUser.user) {
-          throw new AuthError(503, "Could not initialize administrator account.");
-        }
-        targetUser = newUser.user;
+        fullName = "Master Admin";
+      } else if (!account?.email_confirmed_at) {
+        await getPostgresPool().query(
+          "UPDATE auth.users SET email_confirmed_at = now() WHERE id = $1",
+          [userId],
+        );
       }
 
-      // Ensure profile role is admin
       await admin.from("profiles").upsert(
         {
-          id: targetUser.id,
+          id: userId,
           role: "admin",
-          full_name: targetUser.user_metadata?.full_name || "Administrator",
+          full_name: fullName || "Administrator",
         },
         { onConflict: "id" },
       );
 
-      // Generate instant magic link OTP token
-      const { data: linkData, error: linkError } = await admin.auth.admin.generateLink({
-        type: "magiclink",
+      const session = await createUserSession({
+        userId,
         email: targetEmail,
+        remember: input.remember,
+        aal: "aal2",
       });
-      if (linkError || !linkData.properties?.hashed_token) {
-        throw new AuthError(503, "Could not create administrative session token.");
-      }
-
-      const client = await createRequestClient();
-      const { error: verifyError } = await client.auth.verifyOtp({
-        token_hash: linkData.properties.hashed_token,
-        type: "magiclink",
-      });
-      if (verifyError) {
-        throw new AuthError(401, "Could not authenticate administrative session.");
-      }
 
       const store = await cookies();
+      setAuthSessionCookies(store, session.accessToken, session.refreshToken, input.remember);
       store.set("mm_admin_key_verified", "1", {
         ...cookiePolicy(input.remember),
         maxAge: input.remember ? 60 * 60 * 24 * 30 : undefined,
       });
 
-      const context = await identity();
+      const context = await buildIdentityFromSession(
+        userId,
+        targetEmail,
+        session.sessionId,
+        session.accessToken,
+        "aal2",
+      );
       await admission(context, request);
 
       return json({
@@ -300,6 +429,7 @@ export async function authRequest(request: Request) {
         message: "Admin access granted. Entering workspace…",
       });
     }
+
     if (action === "verify-admin-key") {
       const input = parse(z.object({ secretKey: z.string().min(1) }).strict(), await body(request));
       if (!isValidAdminSecretKey(input.secretKey)) {
@@ -307,6 +437,7 @@ export async function authRequest(request: Request) {
       }
       return json({ valid: true, message: "Admin Secret Key verified." });
     }
+
     if (action === "login") {
       const input = parse(
         z
@@ -332,36 +463,67 @@ export async function authRequest(request: Request) {
       }
       await limit(request, "login-ip", "", 60);
       await limit(request, "login-account", input.email, 10);
-      await setRemember(input.remember);
-      const client = await createRequestClient();
-      const { error } = await client.auth.signInWithPassword({
-        email: input.email,
-        password: input.password,
-      });
-      if (error)
+
+      const account = await findAccountByEmail(input.email);
+      const validPassword = await bcrypt.compare(
+        input.password,
+        account?.password_hash ?? DUMMY_BCRYPT_HASH,
+      );
+      if (!account || !account.password_hash || !validPassword || !account.email_confirmed_at) {
         throw new AuthError(
           401,
           "Email or password was not accepted. Verify your email or try again.",
           "INVALID_CREDENTIALS",
         );
-      const context = await identity();
-      if (!input.admin && isPrivileged(context.profile.role)) {
-        await client.auth.signOut({ scope: "local" });
+      }
+      if (account.blocked) {
+        throw new AuthError(
+          403,
+          "This account is unavailable. Contact support.",
+          "ACCOUNT_BLOCKED",
+        );
+      }
+      if (!input.admin && isPrivileged(account.role)) {
         throw new AuthError(
           403,
           "Administrator and staff accounts must sign in through the Admin Portal at /admin/login.",
           "ADMIN_LOGIN_REQUIRED",
         );
       }
-      if (input.admin && !isPrivileged(context.profile.role)) {
-        await client.auth.signOut({ scope: "local" });
+      if (input.admin && !isPrivileged(account.role)) {
         throw new AuthError(403, "Administrator or support access is required.", "FORBIDDEN");
       }
+
+      await setRemember(input.remember);
+      const session = await createUserSession({
+        userId: account.id,
+        email: account.email,
+        remember: input.remember,
+        aal: input.admin ? "aal2" : "aal1",
+      });
+
+      const store = await cookies();
+      setAuthSessionCookies(store, session.accessToken, session.refreshToken, input.remember);
+      if (input.admin) {
+        store.set("mm_admin_key_verified", "1", {
+          ...cookiePolicy(input.remember),
+          maxAge: input.remember ? 60 * 60 * 24 * 30 : undefined,
+        });
+      }
+
+      const context = await buildIdentityFromSession(
+        account.id,
+        account.email,
+        session.sessionId,
+        session.accessToken,
+        session.aal,
+      );
       const state = await admission(context, request);
       return json({
         redirect: destination(state, input.next ?? (input.admin ? "/admin" : undefined), context),
       });
     }
+
     if (action === "signup") {
       const input = parse(
         z
@@ -381,48 +543,56 @@ export async function authRequest(request: Request) {
       );
       await limit(request, "signup-ip", "", 20, 3600);
       await limit(request, "signup-email", input.email, 3, 3600);
-      requireEnv("RESEND_API_KEY");
-      requireEnv("RESEND_FROM_EMAIL");
-      const admin = createAdminClient();
-      const { data, error } = await admin.auth.admin.generateLink({
-        type: "signup",
-        email: input.email,
-        password: input.password,
-        options: { data: { full_name: input.name } },
-      });
-      if (!error && data.user && data.properties?.hashed_token) {
-        if (input.phone)
-          await admin.from("profiles").update({ phone: input.phone }).eq("id", data.user.id);
+
+      const passwordHash = await bcrypt.hash(input.password, 12);
+      const existing = await findAccountByEmail(input.email);
+      let userId: string | null = null;
+      if (!existing) {
+        userId = await createStandaloneUser({
+          email: input.email,
+          confirmed: false,
+          fullName: input.name,
+          passwordHash,
+          phone: input.phone || null,
+        });
+      } else if (!existing.email_confirmed_at) {
+        await getPostgresPool().query(
+          `INSERT INTO public.auth_credentials(user_id, password_hash)
+           VALUES ($1, $2)
+           ON CONFLICT (user_id) DO UPDATE SET password_hash = EXCLUDED.password_hash, updated_at = now()`,
+          [existing.id, passwordHash],
+        );
+        userId = existing.id;
+      }
+
+      if (userId) {
         try {
           await deliverAuthEmail({
-            userId: data.user.id,
+            userId,
             email: input.email,
-            providerHash: data.properties.hashed_token,
+            providerHash: tokenDigest(`${userId}:${randomUUID()}`),
             purpose: "signup",
             next: input.next,
           });
         } catch {
-          /* Keep identical public responses for existing and new addresses; delivery failure is recorded. */
+          /* Keep identical public responses for existing and new addresses. */
         }
       }
       return json(genericEmail, 202);
     }
+
     if (action === "forgot-password") {
       const input = parse(z.object({ email }).strict(), await body(request));
       await limit(request, "reset-ip", "", 20, 3600);
       await limit(request, "reset-email", input.email, 3, 3600);
-      requireEnv("RESEND_API_KEY");
-      requireEnv("RESEND_FROM_EMAIL");
-      const { data, error } = await createAdminClient().auth.admin.generateLink({
-        type: "recovery",
-        email: input.email,
-      });
-      if (!error && data.user && data.properties?.hashed_token) {
+
+      const existing = await findAccountByEmail(input.email);
+      if (existing && !existing.blocked) {
         try {
           await deliverAuthEmail({
-            userId: data.user.id,
-            email: input.email,
-            providerHash: data.properties.hashed_token,
+            userId: existing.id,
+            email: existing.email,
+            providerHash: tokenDigest(`${existing.id}:${randomUUID()}`),
             purpose: "recovery",
           });
         } catch {
@@ -431,6 +601,7 @@ export async function authRequest(request: Request) {
       }
       return json(genericEmail, 202);
     }
+
     if (action === "confirm") {
       const input = parse(
         z
@@ -442,9 +613,14 @@ export async function authRequest(request: Request) {
         await body(request),
       );
       await limit(request, "confirm", "", 30);
-      const admin = createAdminClient();
+      const admin = createPgAdminClient();
       const { data: actionRow, error } = await admin
-        .from("auth_email_actions")
+        .from<{
+          user_id: string;
+          token_ciphertext: string;
+          purpose: "signup" | "recovery" | "invite";
+          next_path: string;
+        }>("auth_email_actions")
         .update({ consumed_at: new Date().toISOString() })
         .eq("nonce_hash", tokenDigest(input.token))
         .is("consumed_at", null)
@@ -458,19 +634,48 @@ export async function authRequest(request: Request) {
           "This link expired or has already been used. Request a new email.",
           "LINK_EXPIRED",
         );
-      await setRemember(input.remember);
-      const client = await createRequestClient();
-      const { data: verified, error: verifyError } = await client.auth.verifyOtp({
-        token_hash: openToken(actionRow.token_ciphertext, requireEnv("SUPABASE_SERVICE_ROLE_KEY")),
-        type: actionRow.purpose,
-      });
-      if (verifyError || verified.user?.id !== actionRow.user_id)
+
+      try {
+        openToken(actionRow.token_ciphertext, authTokenSecret());
+      } catch {
         throw new AuthError(
           400,
           "This link could not be verified. Request a new email.",
           "LINK_EXPIRED",
         );
-      const context = await identity();
+      }
+
+      const pool = getPostgresPool();
+      const confirmedUser = await pool.query<{ email: string }>(
+        `UPDATE auth.users
+         SET email_confirmed_at = coalesce(email_confirmed_at, now())
+         WHERE id = $1
+         RETURNING email`,
+        [actionRow.user_id],
+      );
+      const userEmail = confirmedUser.rows[0]?.email;
+      if (!userEmail) {
+        throw new AuthError(400, "Account not found.", "LINK_EXPIRED");
+      }
+
+      await setRemember(input.remember);
+      const session = await createUserSession({
+        userId: actionRow.user_id,
+        email: userEmail,
+        remember: input.remember,
+        aal: "aal1",
+      });
+      const store = await cookies();
+      setAuthSessionCookies(store, session.accessToken, session.refreshToken, input.remember);
+
+      const context = await buildIdentityFromSession(
+        actionRow.user_id,
+        userEmail,
+        session.sessionId,
+        session.accessToken,
+        "aal1",
+      );
+
       if (actionRow.purpose === "recovery" || actionRow.purpose === "invite") {
         const grant = randomBytes(32).toString("base64url");
         const { error: grantError } = await admin.from("auth_recovery_grants").insert({
@@ -480,7 +685,7 @@ export async function authRequest(request: Request) {
           expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
         });
         if (grantError) throw new AuthError(503, "Password setup could not be started.");
-        (await cookies()).set("mm_recovery", grant, { ...cookiePolicy(), maxAge: 600 });
+        store.set("mm_recovery", grant, { ...cookiePolicy(), maxAge: 600 });
         return json({
           redirect: `/reset-password${actionRow.purpose === "invite" ? "?mode=invite" : ""}`,
         });
@@ -488,6 +693,7 @@ export async function authRequest(request: Request) {
       const state = await admission(context, request);
       return json({ redirect: destination(state, actionRow.next_path, context) });
     }
+
     if (action === "google") {
       const input = parse(
         z
@@ -508,30 +714,35 @@ export async function authRequest(request: Request) {
         );
       await setRemember(input.remember);
       const store = await cookies();
+      const state = randomBytes(24).toString("base64url");
+      const verifier = randomBytes(32).toString("base64url");
+      const challenge = createHash("sha256").update(verifier).digest("base64url");
+
+      store.set(
+        "mm_oauth_pkce",
+        sealToken(JSON.stringify({ state, verifier }), authTokenSecret()),
+        { ...cookiePolicy(), maxAge: 600 },
+      );
       store.set(
         "mm_oauth_next",
         safeNext(input.next, input.admin ? "/admin" : "/dashboard?view=explore"),
-        {
-          ...cookiePolicy(),
-          maxAge: 600,
-        },
+        { ...cookiePolicy(), maxAge: 600 },
       );
       store.set("mm_oauth_admin", input.admin ? "1" : "0", { ...cookiePolicy(), maxAge: 600 });
-      const client = await createRequestClient();
-      const { data, error } = await client.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: `${appOrigin(request)}/auth/callback`,
-          skipBrowserRedirect: true,
-          queryParams: { prompt: "select_account" },
-        },
-      });
-      if (error || !data.url) {
-        console.error("signInWithOAuth error:", error);
-        throw new AuthError(503, "Google sign-in could not be started.");
-      }
-      return json({ url: data.url });
+
+      const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+      authUrl.searchParams.set("client_id", requireEnv("GOOGLE_CLIENT_ID"));
+      authUrl.searchParams.set("redirect_uri", `${appOrigin(request)}/auth/callback`);
+      authUrl.searchParams.set("response_type", "code");
+      authUrl.searchParams.set("scope", "openid email profile");
+      authUrl.searchParams.set("state", state);
+      authUrl.searchParams.set("code_challenge", challenge);
+      authUrl.searchParams.set("code_challenge_method", "S256");
+      authUrl.searchParams.set("prompt", "select_account");
+
+      return json({ url: authUrl.toString() });
     }
+
     if (action === "admit") {
       const input = parse(
         z
@@ -547,9 +758,9 @@ export async function authRequest(request: Request) {
         admitted: state === "admitted",
       });
     }
+
     if (action === "logout" || action === "logout-all") {
-      const client = await createRequestClient();
-      let context;
+      let context: Identity | undefined;
       if (action === "logout-all") context = await admitted();
       else
         try {
@@ -565,14 +776,12 @@ export async function authRequest(request: Request) {
           p_all: action === "logout-all",
         });
         if (error) throw new AuthError(503, "Sign-out protection is unavailable. Please retry.");
+        await revokeRefreshSessions(context.user.id, context.sessionId, action === "logout-all");
       }
-      await client.auth.signOut({ scope: action === "logout-all" ? "global" : "local" });
-      const store = await cookies();
-      store.delete("mm_recovery");
-      store.delete("mm_remember");
-      store.delete("mm_admin_key_verified");
+      clearAuthSessionCookies(await cookies());
       return json({ redirect: "/login", message: "Signed out." });
     }
+
     if (action === "password") {
       const input = parse(
         z.object({ password, currentPassword: z.string().max(128).optional() }).strict(),
@@ -582,9 +791,9 @@ export async function authRequest(request: Request) {
       const store = await cookies();
       const recovery = store.get("mm_recovery")?.value;
       const context = recovery ? await identity() : await admitted();
-      let grantHash: string | undefined;
+
       if (recovery) {
-        grantHash = tokenDigest(recovery);
+        const grantHash = tokenDigest(recovery);
         const { data, error } = await context.admin.rpc("auth_claim_recovery", {
           p_hash: grantHash,
           p_user: context.user.id,
@@ -598,24 +807,35 @@ export async function authRequest(request: Request) {
           );
       } else {
         if (!input.currentPassword) throw new AuthError(400, "Enter your current password.");
-        const verifier = createClient(
-          requireEnv("NEXT_PUBLIC_SUPABASE_URL"),
-          requireEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"),
-          { auth: { persistSession: false, autoRefreshToken: false } },
+        const cred = await context.admin
+          .from<{ password_hash: string | null }>("auth_credentials")
+          .select("password_hash")
+          .eq("user_id", context.user.id)
+          .maybeSingle();
+        const ok = await bcrypt.compare(
+          input.currentPassword,
+          cred.data?.password_hash ?? DUMMY_BCRYPT_HASH,
         );
-        const { error } = await verifier.auth.signInWithPassword({
-          email: context.user.email!,
-          password: input.currentPassword,
-        });
-        if (error) throw new AuthError(400, "Your current password was not accepted.");
-        await verifier.auth.signOut({ scope: "local" });
+        if (!cred.data?.password_hash || !ok) {
+          throw new AuthError(400, "Your current password was not accepted.");
+        }
       }
-      const { error } = await context.client.auth.updateUser({ password: input.password });
-      if (error)
+
+      const nextHash = await bcrypt.hash(input.password, 12);
+      const { error: saveError } = await context.admin.from("auth_credentials").upsert(
+        {
+          user_id: context.user.id,
+          password_hash: nextHash,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "user_id" },
+      );
+      if (saveError)
         throw new AuthError(
           400,
           "The new password could not be saved. Use a different strong password.",
         );
+
       const { error: revokeError } = await context.admin.rpc("auth_revoke_devices", {
         p_user: context.user.id,
         p_current: context.sessionId,
@@ -627,33 +847,56 @@ export async function authRequest(request: Request) {
           503,
           "Password changed, but session cleanup needs a retry. Sign out and contact support.",
         );
-      await context.client.auth.signOut({ scope: "global" });
-      store.delete("mm_recovery");
+
+      await revokeRefreshSessions(context.user.id, context.sessionId, true);
+      clearAuthSessionCookies(store);
       return json({
         redirect: "/login?message=password-updated",
         message: "Password updated. Sign in again on your devices.",
       });
     }
+
     if (action === "mfa/enroll" || action === "mfa/verify") {
       const context = await admitted();
       if (!isPrivileged(context.profile.role))
         throw new AuthError(403, "Staff access is required.");
       await limit(request, "mfa", context.user.id, 10);
+
       if (action === "mfa/enroll") {
-        const { data: factors, error } = await context.client.auth.mfa.listFactors();
+        const { data: cred, error } = await context.admin
+          .from<{ totp_enabled: boolean }>("auth_credentials")
+          .select("totp_enabled")
+          .eq("user_id", context.user.id)
+          .maybeSingle();
         if (error) throw new AuthError(503, "Authenticator setup is unavailable.");
-        if (factors.totp.some((factor) => factor.status === "verified"))
+        if (cred?.totp_enabled)
           throw new AuthError(400, "Use your existing authenticator to verify this session.");
-        for (const factor of factors.all.filter((factor) => factor.status === "unverified"))
-          await context.client.auth.mfa.unenroll({ factorId: factor.id });
-        const { data, error: enrollError } = await context.client.auth.mfa.enroll({
-          factorType: "totp",
-          friendlyName: "indianXtrade staff",
+
+        const secret = new Secret({ size: 20 });
+        const totp = new TOTP({
+          issuer: "indianXtrade",
+          label: context.user.email || "Staff",
+          algorithm: "SHA1",
+          digits: 6,
+          period: 30,
+          secret,
         });
-        if (enrollError || !data)
-          throw new AuthError(503, "Authenticator setup could not be started.");
-        return json({ factorId: data.id, qrCode: data.totp.qr_code, secret: data.totp.secret });
+        const qrCode = await QRCode.toDataURL(totp.toString());
+        const encrypted = sealToken(secret.base32, authTokenSecret());
+
+        const { error: saveError } = await context.admin.from("auth_credentials").upsert(
+          {
+            user_id: context.user.id,
+            totp_secret_encrypted: encrypted,
+            totp_enabled: false,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "user_id" },
+        );
+        if (saveError) throw new AuthError(503, "Authenticator setup could not be started.");
+        return json({ factorId: context.user.id, qrCode, secret: secret.base32 });
       }
+
       const input = parse(
         z
           .object({
@@ -663,18 +906,62 @@ export async function authRequest(request: Request) {
           .strict(),
         await body(request),
       );
-      const { error } = await context.client.auth.mfa.challengeAndVerify({
-        factorId: input.factorId,
-        code: input.code,
+      if (input.factorId !== context.user.id) {
+        throw new AuthError(400, "Invalid authenticator factor.");
+      }
+
+      const { data: cred, error: credError } = await context.admin
+        .from<{ totp_secret_encrypted: string | null; totp_enabled: boolean }>("auth_credentials")
+        .select("totp_secret_encrypted,totp_enabled")
+        .eq("user_id", context.user.id)
+        .maybeSingle();
+      if (credError || !cred?.totp_secret_encrypted) {
+        throw new AuthError(400, "Set up an authenticator first.");
+      }
+
+      let base32Secret: string;
+      try {
+        base32Secret = openToken(cred.totp_secret_encrypted, authTokenSecret());
+      } catch {
+        throw new AuthError(503, "Authenticator secret could not be verified.");
+      }
+      const totp = new TOTP({
+        issuer: "indianXtrade",
+        label: context.user.email || "Staff",
+        algorithm: "SHA1",
+        digits: 6,
+        period: 30,
+        secret: Secret.fromBase32(base32Secret),
       });
-      if (error)
+      const delta = totp.validate({ token: input.code, window: 1 });
+      if (delta === null) {
         throw new AuthError(
           400,
           "That code was not accepted. Try the current code in your authenticator.",
         );
+      }
+
+      if (!cred.totp_enabled) {
+        await context.admin
+          .from("auth_credentials")
+          .update({ totp_enabled: true, updated_at: new Date().toISOString() })
+          .eq("user_id", context.user.id);
+      }
+
+      await upgradeSessionAal(context.user.id, context.sessionId);
+      const store = await cookies();
+      const remember = store.get("mm_remember")?.value === "1";
+      const upgradedJwt = signAccessToken({
+        sub: context.user.id,
+        session_id: context.sessionId,
+        email: context.user.email ?? "",
+        aal: "aal2",
+      });
+      setAuthSessionCookies(store, upgradedJwt, null, remember);
       await audit(context, "mfa_verified", context.user.id);
       return json({ message: "Authenticator verified.", redirect: "/admin" });
     }
+
     return json({ error: "Not found" }, 404);
   } catch (error) {
     return failure(error);
@@ -685,28 +972,137 @@ export async function oauthCallback(request: Request) {
   const store = await cookies();
   const next = safeNext(store.get("mm_oauth_next")?.value);
   const adminLogin = store.get("mm_oauth_admin")?.value === "1";
+  const remember = store.get("mm_remember")?.value === "1";
   try {
     const url = new URL(request.url);
     const code = url.searchParams.get("code");
+    const stateParam = url.searchParams.get("state");
     const errorParam = url.searchParams.get("error");
     const errorDescription = url.searchParams.get("error_description");
     if (errorParam || errorDescription) {
       console.error("OAuth provider returned error:", errorParam, errorDescription);
       throw new AuthError(400, errorDescription || "Sign-in was cancelled or denied.");
     }
-    if (!code) throw new AuthError(400, "Missing callback.");
-    const client = await createRequestClient();
-    const { error } = await client.auth.exchangeCodeForSession(code);
-    if (error) {
-      console.error("exchangeCodeForSession error:", error);
-      throw new AuthError(400, "Sign-in callback could not be verified.");
+    if (!code || !stateParam) throw new AuthError(400, "Missing callback.");
+
+    const sealedPkce = store.get("mm_oauth_pkce")?.value;
+    if (!sealedPkce) throw new AuthError(400, "Sign-in session expired.");
+    const pkce = JSON.parse(openToken(sealedPkce, authTokenSecret())) as {
+      state: string;
+      verifier: string;
+    };
+    const expectedState = Buffer.from(pkce.state);
+    const actualState = Buffer.from(stateParam);
+    if (
+      expectedState.length !== actualState.length ||
+      !timingSafeEqual(expectedState, actualState)
+    ) {
+      throw new AuthError(400, "OAuth state mismatch.");
     }
-    const context = await identity();
-    if (adminLogin && !isPrivileged(context.profile.role)) {
-      await client.auth.signOut({ scope: "local" });
+
+    const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        code,
+        client_id: requireEnv("GOOGLE_CLIENT_ID"),
+        client_secret: requireEnv("GOOGLE_CLIENT_SECRET"),
+        redirect_uri: `${appOrigin(request)}/auth/callback`,
+        grant_type: "authorization_code",
+        code_verifier: pkce.verifier,
+      }),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!tokenResponse.ok) throw new AuthError(400, "Sign-in callback could not be verified.");
+    const tokens = (await tokenResponse.json()) as { access_token?: string };
+    if (!tokens.access_token) throw new AuthError(400, "Missing provider token.");
+
+    const userInfoRes = await fetch("https://openidconnect.googleapis.com/v1/userinfo", {
+      headers: { Authorization: `Bearer ${tokens.access_token}` },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!userInfoRes.ok) throw new AuthError(400, "Google profile could not be loaded.");
+    const profileData = (await userInfoRes.json()) as {
+      sub?: string;
+      email?: string;
+      email_verified?: boolean;
+      name?: string;
+    };
+    if (!profileData.sub || !profileData.email || profileData.email_verified !== true) {
+      throw new AuthError(400, "Verified Google email address is required.");
+    }
+
+    const googleEmail = profileData.email.toLowerCase();
+    const pool = getPostgresPool();
+    const bySub = await pool.query<{ user_id: string; email: string }>(
+      `SELECT c.user_id, u.email
+       FROM public.auth_credentials c
+       JOIN auth.users u ON u.id = c.user_id
+       WHERE c.google_sub = $1
+       LIMIT 1`,
+      [profileData.sub],
+    );
+
+    let userId = bySub.rows[0]?.user_id;
+    let userEmail = bySub.rows[0]?.email?.toLowerCase() ?? googleEmail;
+
+    if (!userId) {
+      const byEmail = await findAccountByEmail(googleEmail);
+      if (byEmail) {
+        userId = byEmail.id;
+        userEmail = byEmail.email.toLowerCase();
+        await pool.query(
+          `UPDATE auth.users SET email_confirmed_at = coalesce(email_confirmed_at, now()) WHERE id = $1`,
+          [userId],
+        );
+        await pool.query(
+          `INSERT INTO public.auth_credentials(user_id, google_sub)
+           VALUES ($1, $2)
+           ON CONFLICT (user_id) DO UPDATE SET google_sub = EXCLUDED.google_sub, updated_at = now()`,
+          [userId, profileData.sub],
+        );
+      } else {
+        userId = await createStandaloneUser({
+          email: googleEmail,
+          confirmed: true,
+          fullName: profileData.name?.trim() || "Learner",
+          googleSub: profileData.sub,
+        });
+      }
+    }
+
+    const admin = createPgAdminClient();
+    const { data: profile } = await admin
+      .from<Identity["profile"]>("profiles")
+      .select("id,full_name,phone,role,blocked")
+      .eq("id", userId)
+      .single();
+    if (!profile || profile.blocked) {
+      throw new AuthError(403, "This account is unavailable. Contact support.", "ACCOUNT_BLOCKED");
+    }
+    if (adminLogin && !isPrivileged(profile.role)) {
       throw new AuthError(403, "Staff access required.");
     }
+
+    const session = await createUserSession({
+      userId,
+      email: userEmail,
+      remember,
+      aal: "aal1",
+    });
+    setAuthSessionCookies(store, session.accessToken, session.refreshToken, remember);
+
+    const context: Identity = {
+      admin,
+      user: { id: userId, email: userEmail, email_confirmed_at: new Date().toISOString() },
+      profile,
+      sessionId: session.sessionId,
+      aal: "aal1",
+      accessToken: session.accessToken,
+    };
+
     const state = await admission(context, request);
+    store.delete("mm_oauth_pkce");
     store.delete("mm_oauth_next");
     store.delete("mm_oauth_admin");
     return NextResponse.redirect(
@@ -715,6 +1111,7 @@ export async function oauthCallback(request: Request) {
     );
   } catch (error) {
     console.error("OAuth callback error:", error);
+    store.delete("mm_oauth_pkce");
     return NextResponse.redirect(new URL("/login?error=oauth", appOrigin(request)), 303);
   }
 }
@@ -740,26 +1137,15 @@ export async function adminStaffRequest(request: Request) {
           .strict(),
         await body(request),
       );
-      const { data: exists, error: lookupError } = await context.admin.rpc("auth_user_exists", {
-        p_email: input.email,
-      });
-      if (lookupError) throw new AuthError(503, "Invitation lookup is unavailable.");
-      if (exists) {
-        // Find existing user in auth.users by email to promote
-        const { data: usersData, error: listError } = await context.admin.auth.admin.listUsers();
-        if (listError) throw new AuthError(503, "User lookup failed.");
-        const existingUser = usersData?.users.find(
-          (u) => u.email?.toLowerCase() === input.email.toLowerCase(),
-        );
-        if (!existingUser) throw new AuthError(404, "User could not be found to promote.");
-
+      const existing = await findAccountByEmail(input.email);
+      if (existing) {
         const { error: promoteError } = await context.admin
           .from("profiles")
           .update({ role: input.role, full_name: input.name || undefined })
-          .eq("id", existingUser.id);
+          .eq("id", existing.id);
         if (promoteError) throw new AuthError(503, "Could not grant staff role to existing user.");
 
-        await audit(context, "staff_promoted", existingUser.id);
+        await audit(context, "staff_promoted", existing.id);
         return json(
           {
             message: `${input.role === "admin" ? "Admin" : "Support"} access granted to ${input.email}.`,
@@ -767,26 +1153,26 @@ export async function adminStaffRequest(request: Request) {
           200,
         );
       }
-      const { data, error } = await context.admin.auth.admin.generateLink({
-        type: "invite",
+
+      const invitedUserId = await createStandaloneUser({
         email: input.email,
-        options: { data: { full_name: input.name } },
+        confirmed: false,
+        fullName: input.name,
       });
-      if (error || !data.user || !data.properties?.hashed_token)
-        throw new AuthError(400, "This address could not be invited. Check the email address.");
       const { error: roleError } = await context.admin
         .from("profiles")
         .update({ role: input.role, full_name: input.name })
-        .eq("id", data.user.id)
+        .eq("id", invitedUserId)
         .eq("role", "student");
       if (roleError) throw new AuthError(503, "Staff role could not be assigned.");
+
       await deliverAuthEmail({
-        userId: data.user.id,
+        userId: invitedUserId,
         email: input.email,
-        providerHash: data.properties.hashed_token,
+        providerHash: tokenDigest(`${invitedUserId}:${randomUUID()}`),
         purpose: "invite",
       });
-      await audit(context, "staff_invited", data.user.id);
+      await audit(context, "staff_invited", invitedUserId);
       return json(
         {
           message: `${input.role === "admin" ? "Admin" : "Support"} invitation email sent to ${input.email}.`,
@@ -799,7 +1185,7 @@ export async function adminStaffRequest(request: Request) {
       if (input.userId === context.user.id)
         throw new AuthError(400, "You cannot remove your own access.");
       const { data, error } = await context.admin
-        .from("profiles")
+        .from<{ id: string }>("profiles")
         .update({ role: "student" })
         .eq("id", input.userId)
         .in("role", ["support", "admin"])
@@ -817,6 +1203,7 @@ export async function adminStaffRequest(request: Request) {
           503,
           "Staff access was removed, but ending all account sessions failed. Retry the session revocation from the operator console.",
         );
+      await revokeRefreshSessions(input.userId, null, true);
       await audit(context, "staff_access_removed", input.userId);
       return json({ message: "Staff access removed; user reverted to student." });
     }

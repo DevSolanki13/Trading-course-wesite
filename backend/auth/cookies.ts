@@ -1,4 +1,3 @@
-import "server-only";
 export function secureCookies() {
   return process.env.NEXT_PUBLIC_APP_URL?.startsWith("https://") === true;
 }

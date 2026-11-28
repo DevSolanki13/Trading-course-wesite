@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
   sendMail: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
-vi.mock("../backend/database/supabase", () => ({ createAdminClient: () => mocks }));
+vi.mock("../backend/database/postgres", () => ({ createPgAdminClient: () => mocks }));
 vi.mock("nodemailer", () => ({
   default: { createTransport: () => ({ sendMail: mocks.sendMail }) },
 }));

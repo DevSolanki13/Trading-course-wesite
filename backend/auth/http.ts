@@ -1,6 +1,6 @@
 import "server-only";
 import { createHmac } from "node:crypto";
-import { createAdminClient } from "../database/supabase";
+import { createPgAdminClient } from "../database/postgres";
 import { requireEnv } from "../config/env";
 
 export class AuthError extends Error {
@@ -13,10 +13,19 @@ export class AuthError extends Error {
   }
 }
 export function appOrigin(request?: Request) {
+  const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (configured) {
+    const url = new URL(configured);
+    if (url.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(url.hostname)) {
+      throw new AuthError(503, "Secure application URL is not configured.");
+    }
+    // Always trust the configured canonical origin so spoofed Host/X-Forwarded-Host headers cannot poison links.
+    return url.origin;
+  }
   if (request) {
     const forwardedHost = request.headers.get("x-forwarded-host");
     const forwardedProto = request.headers.get("x-forwarded-proto") || "https";
-    if (forwardedHost) {
+    if (forwardedHost && /^[a-z0-9.-]+(:\d+)?$/i.test(forwardedHost)) {
       return `${forwardedProto}://${forwardedHost}`;
     }
     const host = request.headers.get("host");
@@ -86,6 +95,22 @@ export function failure(error: unknown) {
     503,
   );
 }
+function rateLimitSecret(): string {
+  const value =
+    process.env.RATE_LIMIT_SECRET?.trim() ||
+    process.env.AUTH_JWT_SECRET?.trim() ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
+    process.env.ADMIN_SECRET_KEY?.trim();
+  if (process.env.NODE_ENV === "production") {
+    const prodSecret = process.env.RATE_LIMIT_SECRET?.trim() || process.env.AUTH_JWT_SECRET?.trim();
+    if (!prodSecret || prodSecret.length < 32) {
+      throw new AuthError(503, "Rate limiting secret is not configured.", "INSECURE_CONFIGURATION");
+    }
+    return prodSecret;
+  }
+  return value || "dev-only-rate-limit-secret";
+}
+
 export async function limit(
   request: Request,
   action: string,
@@ -95,11 +120,13 @@ export async function limit(
 ) {
   const address = process.env.VERCEL
     ? request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() || "unknown"
-    : "local";
-  const key = createHmac("sha256", requireEnv("SUPABASE_SERVICE_ROLE_KEY"))
+    : request.headers.get("x-real-ip")?.trim() ||
+      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      "local";
+  const key = createHmac("sha256", rateLimitSecret())
     .update(`${action}:${subject ? "account" : address}:${subject.toLowerCase()}`)
     .digest("hex");
-  const { data, error } = await createAdminClient().rpc("auth_consume_limit", {
+  const { data, error } = await createPgAdminClient().rpc("auth_consume_limit", {
     p_key: key,
     p_limit: maximum,
     p_seconds: seconds,

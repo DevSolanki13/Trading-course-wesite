@@ -3,7 +3,7 @@ import { purchaseOrder } from "../purchase/repository";
 import { reconcileGatewayPurchase } from "../purchase/upi-gateway";
 import { sendPurchaseReceipt } from "../purchase/mail";
 import type { PurchaseUser } from "../../shared/purchase";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { DbAdminClient } from "../database/postgres";
 import type { PGlite } from "@electric-sql/pglite";
 
 export function upiPaymentParams(url: URL) {
@@ -44,7 +44,7 @@ export async function approveAcademyUpiPayment(
   actorId: string,
   input: ManualApproveInput,
   options: {
-    adminClient?: SupabaseClient;
+    adminClient?: DbAdminClient;
     localDb?: PGlite;
   },
 ) {
@@ -156,7 +156,7 @@ export async function approveAcademyUpiPayment(
       }
     } else if (options.adminClient) {
       const orderRes = await options.adminClient
-        .from("orders")
+        .from<{ user_id: string; profiles: { id: string; full_name?: string } | null }>("orders")
         .select("user_id, profiles(id, full_name)")
         .eq("id", input.id)
         .single();

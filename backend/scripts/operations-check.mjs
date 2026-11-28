@@ -2,16 +2,16 @@ import "./load-env.mjs";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import pg from "pg";
-import { verifyStagingTarget, safeDatabaseError } from "./database-target.mjs";
+import { resolveDatabaseTarget, safeDatabaseError } from "./database-target.mjs";
 
-// Read-only on the verified staging project. Output includes counts and migration
+// Read-only on the configured PostgreSQL target. Output includes counts and migration
 // names only, never row contents, user identifiers, credentials or provider bodies.
 const checks = [];
 const report = (id, passed, details) =>
   checks.push({ id, status: passed ? "pass" : "blocked", details });
 let client;
 try {
-  client = new pg.Client(verifyStagingTarget());
+  client = new pg.Client(resolveDatabaseTarget());
   await client.connect();
   await client.query("begin isolation level repeatable read read only");
   await client.query("set local statement_timeout='15s'");

@@ -49,6 +49,42 @@ async function writeJsonStore(announcements: Announcement[]) {
   }
 }
 
+const ANNOUNCEMENTS_TAG = "announcements";
+
+async function invalidateAnnouncementsCache() {
+  try {
+    const { revalidateTag } = await import("next/cache");
+    revalidateTag(ANNOUNCEMENTS_TAG, { expire: 0 });
+  } catch {
+    /* ignore outside Next.js request context */
+  }
+}
+
+async function fetchAnnouncementsFromSupabase(onlyActive: boolean): Promise<Announcement[]> {
+  // Supabase / Production mode
+  const { createPgAdminClient } = await import("../database/postgres.ts");
+  const client = createPgAdminClient();
+  let query = client
+    .from("announcements")
+    .select(
+      "id, title, content, category, priority, pinned, active, author_name, created_at, updated_at",
+    )
+    .order("pinned", { ascending: false })
+    .order("created_at", { ascending: false });
+
+  if (onlyActive) {
+    query = query.eq("active", true);
+  }
+
+  const { data, error } = await query;
+  if (error || !data) {
+    const fallback = await readJsonStore();
+    return onlyActive ? fallback.filter((a) => a.active) : fallback;
+  }
+
+  return data as Announcement[];
+}
+
 export async function listAnnouncements(onlyActive = true): Promise<Announcement[]> {
   if (localDemoEnabled()) {
     try {
@@ -92,28 +128,16 @@ export async function listAnnouncements(onlyActive = true): Promise<Announcement
     }
   }
 
-  // Supabase / Production mode
-  const { createAdminClient } = await import("../database/supabase.ts");
-  const client = createAdminClient();
-  let query = client
-    .from("announcements")
-    .select(
-      "id, title, content, category, priority, pinned, active, author_name, created_at, updated_at",
-    )
-    .order("pinned", { ascending: false })
-    .order("created_at", { ascending: false });
-
-  if (onlyActive) {
-    query = query.eq("active", true);
+  try {
+    const { unstable_cache } = await import("next/cache");
+    return await unstable_cache(
+      () => fetchAnnouncementsFromSupabase(onlyActive),
+      ["announcements", String(onlyActive)],
+      { tags: [ANNOUNCEMENTS_TAG], revalidate: 300 },
+    )();
+  } catch {
+    return fetchAnnouncementsFromSupabase(onlyActive);
   }
-
-  const { data, error } = await query;
-  if (error || !data) {
-    const fallback = await readJsonStore();
-    return onlyActive ? fallback.filter((a) => a.active) : fallback;
-  }
-
-  return data as Announcement[];
 }
 
 export async function createAnnouncement(
@@ -158,8 +182,9 @@ export async function createAnnouncement(
     }
   } else {
     try {
-      const { createAdminClient } = await import("../database/supabase.ts");
-      await createAdminClient().from("announcements").insert(item);
+      const { createPgAdminClient } = await import("../database/postgres.ts");
+      await createPgAdminClient().from("announcements").insert(item);
+      await invalidateAnnouncementsCache();
     } catch {
       /* fallback */
     }
@@ -222,8 +247,8 @@ export async function updateAnnouncement(
     }
   } else {
     try {
-      const { createAdminClient } = await import("../database/supabase.ts");
-      const { data } = await createAdminClient()
+      const { createPgAdminClient } = await import("../database/postgres.ts");
+      const { data } = await createPgAdminClient()
         .from("announcements")
         .update({
           ...(input.title !== undefined && { title: input.title.trim() }),
@@ -238,6 +263,7 @@ export async function updateAnnouncement(
         .select()
         .single();
 
+      await invalidateAnnouncementsCache();
       if (data) return data as Announcement;
     } catch {
       /* fallback */
@@ -275,8 +301,9 @@ export async function deleteAnnouncement(id: string): Promise<boolean> {
     }
   } else {
     try {
-      const { createAdminClient } = await import("../database/supabase.ts");
-      await createAdminClient().from("announcements").delete().eq("id", id);
+      const { createPgAdminClient } = await import("../database/postgres.ts");
+      await createPgAdminClient().from("announcements").delete().eq("id", id);
+      await invalidateAnnouncementsCache();
     } catch {
       /* fallback */
     }

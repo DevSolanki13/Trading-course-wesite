@@ -2,7 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { AuthError, body, json } from "../auth/http";
-import { createAdminClient } from "../database/supabase";
+import { createPgAdminClient } from "../database/postgres";
 import { localDatabase } from "../local/database";
 import { localDemoEnabled } from "../purchase/mode";
 import { MAX_THUMBNAIL_BYTES, UPLOADED_THUMBNAIL } from "../../shared/course-thumbnail";
@@ -41,7 +41,7 @@ export async function uploadCourseThumbnail(request: Request) {
       await localDatabase()
     ).query("insert into course_thumbnails(id,content) values($1,$2)", [id, content]);
   } else {
-    const { error } = await createAdminClient().from("course_thumbnails").insert({ id, content });
+    const { error } = await createPgAdminClient().from("course_thumbnails").insert({ id, content });
     if (error) throw new AuthError(503, "Photo could not be uploaded. Please try again.");
   }
   return json({ thumbnailUrl: `/api/course-thumbnails/${id}` });
@@ -58,8 +58,8 @@ export async function courseThumbnail(id: string) {
       ).query<{ content: string }>("select content from course_thumbnails where id=$1", [id])
     ).rows[0]?.content;
   } else {
-    const { data, error } = await createAdminClient()
-      .from("course_thumbnails")
+    const { data, error } = await createPgAdminClient()
+      .from<{ content: string }>("course_thumbnails")
       .select("content")
       .eq("id", id)
       .maybeSingle();

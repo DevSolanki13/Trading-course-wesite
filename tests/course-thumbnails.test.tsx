@@ -25,7 +25,7 @@ vi.mock("../backend/local/auth", () => ({
   localSession: mocks.session,
 }));
 vi.mock("../backend/auth/session", () => ({ privileged: mocks.privileged, audit: vi.fn() }));
-vi.mock("../backend/database/supabase", () => ({ createAdminClient: mocks.createAdmin }));
+vi.mock("../backend/database/postgres", () => ({ createPgAdminClient: mocks.createAdmin }));
 
 const id = "11111111-1111-4111-8111-111111111111";
 const thumbnailUrl = `/api/course-thumbnails/${id}`;

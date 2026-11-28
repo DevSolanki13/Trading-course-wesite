@@ -1,10 +1,11 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
-import { createAdminClient } from "../database/supabase";
+import { createPgAdminClient } from "../database/postgres";
 import { requireEnv } from "../config/env";
 import { appOrigin, AuthError } from "./http";
 import { tokenDigest, sealToken } from "./crypto";
 import { safeNext } from "./policy";
+import { authTokenSecret } from "./standalone";
 import nodemailer from "nodemailer";
 import { buildAuthEmailHtml, buildAuthEmailText } from "./email-template";
 import { emailLogoAttachment } from "../email/logo";
@@ -16,13 +17,13 @@ export async function deliverAuthEmail(input: {
   purpose: "signup" | "recovery" | "invite";
   next?: string;
 }) {
-  const admin = createAdminClient();
+  const admin = createPgAdminClient();
   const nonce = randomBytes(32).toString("base64url");
   const hash = tokenDigest(nonce);
   const { error } = await admin.from("auth_email_actions").insert({
     nonce_hash: hash,
     user_id: input.userId,
-    token_ciphertext: sealToken(input.providerHash, requireEnv("SUPABASE_SERVICE_ROLE_KEY")),
+    token_ciphertext: sealToken(input.providerHash, authTokenSecret()),
     purpose: input.purpose,
     next_path: safeNext(input.next),
     expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),

@@ -1,11 +1,11 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import pg from "pg";
-import { verifyStagingTarget, safeDatabaseError } from "./database-target.mjs";
+import { resolveDatabaseTarget, safeDatabaseError } from "./database-target.mjs";
 
 let client;
 try {
-  client = new pg.Client(verifyStagingTarget());
+  client = new pg.Client(resolveDatabaseTarget());
   await client.connect();
   await client.query("begin read only");
   await client.query("set local statement_timeout = '15s'");
@@ -13,10 +13,8 @@ try {
     "select exists(select 1 from pg_namespace where nspname = 'auth') as auth_schema, exists(select 1 from pg_roles where rolname = 'service_role') as service_role",
   );
   if (!connection.rows[0].auth_schema || !connection.rows[0].service_role)
-    throw new Error("SUPABASE_AUTH_SCHEMA_MISSING");
-  console.log(
-    "PASS staging project target matches configured Supabase URL; database connection and auth schema verified.",
-  );
+    throw new Error("AUTH_SCHEMA_MISSING");
+  console.log("PASS PostgreSQL connection, standalone auth schema, and security roles verified.");
   if (!process.argv.includes("--connection-only")) {
     const migrations = readdirSync("backend/database/migrations")
       .filter((name) => name.endsWith(".sql"))
@@ -68,6 +66,8 @@ try {
       "purchase_access",
       "purchase_lesson_content",
       "purchase_events",
+      "auth_credentials",
+      "refresh_tokens",
     ];
     const schema = await client.query(
       "select relname, relrowsecurity from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' and c.relname = any($1::text[])",
@@ -93,6 +93,8 @@ try {
           "auth_rate_limits",
           "auth_email_actions",
           "auth_recovery_grants",
+          "auth_credentials",
+          "refresh_tokens",
           "learning_playbacks",
           "lesson_resources",
           "coupons",
@@ -117,7 +119,7 @@ try {
       from pg_proc p join pg_namespace n on n.oid=p.pronamespace
       where n.nspname='public' and p.proname like 'auth\\_%' escape '\\'`);
     if (
-      functions.rows.length !== 9 ||
+      functions.rows.length !== 10 ||
       functions.rows.some((row) => row.anon_exec || row.user_exec || !row.service_exec)
     )
       throw new Error("UNSAFE_AUTH_FUNCTION_GRANT");
