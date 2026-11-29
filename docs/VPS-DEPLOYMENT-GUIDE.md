@@ -52,6 +52,7 @@ Edit `/var/www/indianxtrade-academy/.env` and add your live service credentials:
 | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | `NEXT_PUBLIC_APP_URL`                                                         | `https://academy.indianxtrade.com` (locked origin for cookies, OAuth, and emails) |
 | `PROJECT_STAGE`                                                               | `vps` (or `production`)                                                           |
+| `ALLOW_INDEXING`                                                              | `false` on staging; set `true` when ready for Google Search (`robots.txt`)        |
 | `DB_MODE`                                                                     | `postgres`                                                                        |
 | `LOCAL_DEMO`                                                                  | `false`                                                                           |
 | `ALLOW_MOCK_PAYMENTS` / `ALLOW_TEST_PAYMENTS`                                 | `false`                                                                           |

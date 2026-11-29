@@ -40,6 +40,9 @@ const RELATION_SPECS: Record<string, Record<string, RelationSpec>> = {
     enrollments: { parentKey: "id", foreignKey: "order_id" },
     profiles: { parentKey: "user_id", foreignKey: "id", singular: true },
   },
+  coupons: {
+    coupon_redemptions: { parentKey: "id", foreignKey: "coupon_id" },
+  },
 };
 
 function assertIdent(name: string, label: string): string {

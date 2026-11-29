@@ -7,7 +7,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const data = await publicCatalog();
   return [
     "/",
-    "/courses",
     "/about",
     "/contact",
     "/terms",

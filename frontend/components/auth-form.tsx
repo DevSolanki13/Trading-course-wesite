@@ -142,6 +142,24 @@ export function AuthForm({
   async function googleSignIn() {
     setPending(true);
     setError("");
+    const canonicalApp = process.env.NEXT_PUBLIC_APP_URL?.trim();
+    if (typeof window !== "undefined" && canonicalApp) {
+      try {
+        const canonical = new URL(canonicalApp);
+        if (
+          window.location.hostname === "127.0.0.1" &&
+          canonical.hostname === "localhost" &&
+          canonical.protocol === window.location.protocol &&
+          canonical.port === window.location.port
+        ) {
+          const target = new URL(window.location.href);
+          target.hostname = canonical.hostname;
+          target.searchParams.set("oauthHost", "localhost");
+          window.location.assign(target.toString());
+          return;
+        }
+      } catch {}
+    }
     try {
       const checkbox = document.querySelector<HTMLInputElement>("#remember");
       const data = await request("google", { next, admin, remember: checkbox?.checked ?? false });

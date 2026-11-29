@@ -30,7 +30,9 @@ export default async function Login({
       notice={
         query.message === "password-updated"
           ? "Password updated. Sign in with your new password."
-          : undefined
+          : query.oauthHost === "localhost"
+            ? "Switched to localhost for Google sign-in. Click Google again to continue."
+            : undefined
       }
     />
   );

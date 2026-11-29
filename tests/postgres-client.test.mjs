@@ -108,6 +108,10 @@ test("pg.Pool adapter handles nested selects, counts, filters, mutations, RPCs a
     assert.equal(updated.error, null);
     assert.equal(updated.data?.title, "Lesson 1 Updated");
 
+    const couponsRes = await client.from("coupons").select("*,coupon_redemptions(state)").limit(5);
+    assert.equal(couponsRes.error, null);
+    assert.deepEqual(couponsRes.data, []);
+
     await client.from("lesson_assets").delete().eq("lesson_id", lessonId);
     await client.from("lessons").delete().eq("id", lessonId);
     await client.from("modules").delete().eq("id", moduleId);

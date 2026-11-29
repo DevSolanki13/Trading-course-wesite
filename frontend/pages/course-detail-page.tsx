@@ -22,6 +22,8 @@ export default function CourseDetailPage({
   course,
   relatedCourses,
   demoEnabled = false,
+  isLocalDemo = false,
+  user = false,
   paymentsUnavailable = false,
   purchaseNotice = false,
   expiryNotice = false,
@@ -30,6 +32,8 @@ export default function CourseDetailPage({
   course: Course;
   relatedCourses?: Course[];
   demoEnabled?: boolean;
+  isLocalDemo?: boolean;
+  user?: boolean;
   paymentsUnavailable?: boolean;
   purchaseNotice?: boolean;
   expiryNotice?: boolean;
@@ -49,7 +53,7 @@ export default function CourseDetailPage({
             previous purchase from your dashboard.
           </p>
         )}
-        <Link className="back-link" href="/dashboard?view=explore">
+        <Link className="back-link" href={user ? "/dashboard?view=explore" : "/#courses"}>
           <ArrowLeft size={16} />
           Explore courses
         </Link>
@@ -112,7 +116,7 @@ export default function CourseDetailPage({
           <ShieldCheck size={19} />
           <p>
             {course.provisional === false
-              ? demoEnabled
+              ? isLocalDemo
                 ? "Published course curriculum and duration are verified. Demo checkout is enabled for testing."
                 : "Published course curriculum and verified duration."
               : "Course preview: curriculum, lesson totals and price are for preview purposes."}

@@ -54,6 +54,8 @@ export default async function CourseRoute({
       course={course}
       relatedCourses={relatedCourses}
       demoEnabled={course.provisional === false && (enabled || isDemoPaymentEnabled())}
+      isLocalDemo={isDemoPaymentEnabled()}
+      user={!!user}
       paymentsUnavailable={unavailable}
       purchaseNotice={(await searchParams).message === "purchase-to-unlock"}
       expiryNotice={(await searchParams).message === "access-expired"}

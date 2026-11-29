@@ -154,7 +154,7 @@ export function SiteHeader() {
       : signedIn
         ? [{ href: "/dashboard", label: "My classroom" }]
         : [
-            { href: "/courses", label: "Courses" },
+            { href: isLanding ? "#courses" : "/#courses", label: "Courses" },
             { href: "/about", label: "About" },
             { href: "/contact", label: "Contact" },
           ];
@@ -177,15 +177,21 @@ export function SiteHeader() {
           <Brand isLanding={isLanding} compact />
           {!isCheckout && navLinks.length > 0 && (
             <nav className="desktop-nav" aria-label="Main navigation">
-              {navLinks.map((link) => (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  aria-current={pathname === link.href ? "page" : undefined}
-                >
-                  {link.label}
-                </Link>
-              ))}
+              {navLinks.map((link) =>
+                link.href.startsWith("#") ? (
+                  <a key={link.href} href={link.href}>
+                    {link.label}
+                  </a>
+                ) : (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    aria-current={pathname === link.href ? "page" : undefined}
+                  >
+                    {link.label}
+                  </Link>
+                ),
+              )}
             </nav>
           )}
           <div className="header-actions">

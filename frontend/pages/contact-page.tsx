@@ -78,10 +78,10 @@ export default function ContactPage({
           ) : (
             <>
               <p>
-                Our support contact will be published before enrolment opens. This preview does not
-                accept purchases or collect support messages.
+                Support inquiries can be sent once a support email address is configured in site
+                settings. Please never share passwords or payment credentials.
               </p>
-              <span className="contact-pending">Support address awaiting confirmation</span>
+              <span className="contact-pending">Support email currently unavailable</span>
             </>
           )}
         </section>
@@ -109,33 +109,25 @@ export default function ContactPage({
             ) : null}
           </p>
         </section>
-        <section className="contact-community" aria-labelledby="community">
-          <h2 id="community">Find the community</h2>
-          <div className="contact-socials">
-            {telegramUrl ? (
-              <a href={telegramUrl} target="_blank" rel="noreferrer">
-                <TelegramLogo size={21} />
-                Public Telegram <ArrowUpRight size={16} />
-              </a>
-            ) : (
-              <p>
-                <TelegramLogo size={21} />
-                Telegram link coming soon
-              </p>
-            )}
-            {instagramUrl ? (
-              <a href={instagramUrl} target="_blank" rel="noreferrer">
-                <InstagramLogo size={21} />
-                Instagram <ArrowUpRight size={16} />
-              </a>
-            ) : (
-              <p>
-                <InstagramLogo size={21} />
-                Instagram link coming soon
-              </p>
-            )}
-          </div>
-        </section>
+        {(telegramUrl || instagramUrl) && (
+          <section className="contact-community" aria-labelledby="community">
+            <h2 id="community">Find the community</h2>
+            <div className="contact-socials">
+              {telegramUrl && (
+                <a href={telegramUrl} target="_blank" rel="noreferrer">
+                  <TelegramLogo size={21} />
+                  Public Telegram <ArrowUpRight size={16} />
+                </a>
+              )}
+              {instagramUrl && (
+                <a href={instagramUrl} target="_blank" rel="noreferrer">
+                  <InstagramLogo size={21} />
+                  Instagram <ArrowUpRight size={16} />
+                </a>
+              )}
+            </div>
+          </section>
+        )}
       </div>
       <div className="contact-policy-links">
         <Link href="/terms">

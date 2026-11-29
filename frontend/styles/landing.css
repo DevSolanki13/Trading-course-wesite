@@ -803,6 +803,9 @@ body:has(.landing-page) {
 .stat-dark h3 {
   font-size: 31px;
 }
+.landing-courses {
+  scroll-margin-top: 84px;
+}
 .landing-section,
 .why-section,
 .testimonials-modern,
