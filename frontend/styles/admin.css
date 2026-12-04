@@ -1339,7 +1339,6 @@ body:has(.admin-page) .site-footer {
 .admin-form select:hover,
 .admin-form textarea:hover {
   border-color: color-mix(in srgb, var(--line) 60%, var(--foreground)) !important;
-  background: var(--surface) !important;
 }
 
 .admin-editor-card input:focus,
@@ -1350,7 +1349,6 @@ body:has(.admin-page) .site-footer {
 .admin-form textarea:focus {
   outline: 2px solid color-mix(in srgb, var(--cobalt, var(--accent)) 30%, transparent) !important;
   outline-offset: 1px !important;
-  background: var(--surface) !important;
   border-color: var(--cobalt, var(--accent)) !important;
   box-shadow: none !important;
 }

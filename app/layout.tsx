@@ -19,12 +19,12 @@ export async function generateMetadata(): Promise<Metadata> {
     icons: {
       icon: [
         {
-          url: "/favicon-light.png",
+          url: "/favicon-dark.png",
           type: "image/png",
           sizes: "32x32",
         },
         {
-          url: "/favicon-light-48.png",
+          url: "/favicon-dark-48.png",
           type: "image/png",
           sizes: "48x48",
         },
