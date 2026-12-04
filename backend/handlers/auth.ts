@@ -26,13 +26,17 @@ import { deliverAuthEmail } from "../auth/email";
 import { openToken, sealToken, tokenDigest } from "../auth/crypto";
 import { cookiePolicy } from "../auth/cookies";
 import {
+  ADMIN_KEY_COOKIE,
   authTokenSecret,
+  clearAdminKeyVerifiedCookie,
   clearAuthSessionCookies,
   createUserSession,
   revokeRefreshSessions,
+  setAdminKeyVerifiedCookie,
   setAuthSessionCookies,
   signAccessToken,
   upgradeSessionAal,
+  verifyAdminKeyToken,
 } from "../auth/standalone";
 import { localDemoEnabled } from "../purchase/mode";
 import { localAuthRequest } from "../local/http";
@@ -70,7 +74,14 @@ async function options() {
   return { googleEnabled: google };
 }
 
-function isValidAdminSecretKey(providedKey: string): boolean {
+function timingSafeSecretEqual(candidate: string, expected: string): boolean {
+  if (!candidate || !expected) return false;
+  const candidateDigest = createHash("sha256").update(candidate, "utf8").digest();
+  const expectedDigest = createHash("sha256").update(expected, "utf8").digest();
+  return timingSafeEqual(candidateDigest, expectedDigest);
+}
+
+export function isValidAdminSecretKey(providedKey: string): boolean {
   if (!providedKey) return false;
   const configuredKey = process.env.ADMIN_SECRET_KEY;
   const isProd =
@@ -94,11 +105,13 @@ function isValidAdminSecretKey(providedKey: string): boolean {
         "INSECURE_CONFIGURATION",
       );
     }
-    return providedKey === configuredKey && !insecureSampleKeys.has(providedKey);
+    return (
+      timingSafeSecretEqual(providedKey, configuredKey) && !insecureSampleKeys.has(providedKey)
+    );
   }
 
   const expected = configuredKey || "indianxtrade-admin";
-  return providedKey === expected;
+  return timingSafeSecretEqual(providedKey, expected);
 }
 
 type AuthAccountRow = {
@@ -226,7 +239,11 @@ export async function authRequest(request: Request) {
       if (action === "me") {
         const context = await admitted();
         const store = await cookies();
-        const keyVerified = store.get("mm_admin_key_verified")?.value === "1";
+        const keyVerified = verifyAdminKeyToken(
+          store.get(ADMIN_KEY_COOKIE)?.value,
+          context.user.id,
+          context.sessionId,
+        );
         const effectiveAal =
           keyVerified && isPrivileged(context.profile.role) ? "aal2" : context.aal;
         return json({
@@ -335,6 +352,11 @@ export async function authRequest(request: Request) {
     if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
     if (action === "admin-direct-login") {
+      if (!(
+        process.env.NODE_ENV !== "production" && process.env.ENABLE_AGENT_DIRECT_LOGIN === "true"
+      )) {
+        throw new AuthError(403, "Direct admin login is disabled.", "FEATURE_DISABLED");
+      }
       const input = parse(
         z
           .object({
@@ -345,10 +367,10 @@ export async function authRequest(request: Request) {
           .strict(),
         await body(request),
       );
+      await limit(request, "admin-direct-login", "", 5, 900);
       if (!isValidAdminSecretKey(input.secretKey)) {
         throw new AuthError(401, "Invalid Admin Secret Key. Access denied.", "INVALID_SECRET_KEY");
       }
-      await setRemember(input.remember);
 
       const admin = createPgAdminClient();
       let targetEmail = input.email?.toLowerCase();
@@ -366,58 +388,50 @@ export async function authRequest(request: Request) {
       }
 
       if (!targetEmail) {
-        targetEmail = (
-          process.env.PROVIDER_TEST_EMAIL || "devhsolanki2006@gmail.com"
-        ).toLowerCase();
+        targetEmail = process.env.PROVIDER_TEST_EMAIL?.trim().toLowerCase() || undefined;
       }
-
-      const account = await findAccountByEmail(targetEmail);
-      let userId = account?.id;
-      let fullName =
-        account?.full_name ||
-        (account?.raw_user_meta_data?.full_name as string | undefined) ||
-        "Master Admin";
-
-      if (!userId) {
-        userId = await createStandaloneUser({
-          email: targetEmail,
-          confirmed: true,
-          fullName: "Master Admin",
-        });
-        fullName = "Master Admin";
-      } else if (!account?.email_confirmed_at) {
-        await getPostgresPool().query(
-          "UPDATE auth.users SET email_confirmed_at = now() WHERE id = $1",
-          [userId],
+      if (!targetEmail) {
+        throw new AuthError(
+          403,
+          "An existing confirmed administrator account is required.",
+          "ADMIN_ACCOUNT_REQUIRED",
         );
       }
 
-      await admin.from("profiles").upsert(
-        {
-          id: userId,
-          role: "admin",
-          full_name: fullName || "Administrator",
-        },
-        { onConflict: "id" },
-      );
+      const account = await findAccountByEmail(targetEmail);
+      if (!account || !account.email_confirmed_at) {
+        throw new AuthError(
+          403,
+          "An existing confirmed administrator account is required.",
+          "ADMIN_ACCOUNT_REQUIRED",
+        );
+      }
+      if (account.blocked) {
+        throw new AuthError(
+          403,
+          "This account is unavailable. Contact support.",
+          "ACCOUNT_BLOCKED",
+        );
+      }
+      if (account.role !== "admin") {
+        throw new AuthError(403, "Administrator access is required.", "FORBIDDEN");
+      }
 
+      await setRemember(input.remember);
       const session = await createUserSession({
-        userId,
-        email: targetEmail,
+        userId: account.id,
+        email: account.email,
         remember: input.remember,
         aal: "aal2",
       });
 
       const store = await cookies();
       setAuthSessionCookies(store, session.accessToken, session.refreshToken, input.remember);
-      store.set("mm_admin_key_verified", "1", {
-        ...cookiePolicy(input.remember),
-        maxAge: input.remember ? 60 * 60 * 24 * 30 : undefined,
-      });
+      setAdminKeyVerifiedCookie(store, account.id, session.sessionId, input.remember);
 
       const context = await buildIdentityFromSession(
-        userId,
-        targetEmail,
+        account.id,
+        account.email,
         session.sessionId,
         session.accessToken,
         "aal2",
@@ -432,6 +446,7 @@ export async function authRequest(request: Request) {
 
     if (action === "verify-admin-key") {
       const input = parse(z.object({ secretKey: z.string().min(1) }).strict(), await body(request));
+      await limit(request, "admin-key", "", 5, 900);
       if (!isValidAdminSecretKey(input.secretKey)) {
         throw new AuthError(401, "Invalid Admin Secret Key. Access denied.", "INVALID_SECRET_KEY");
       }
@@ -452,7 +467,10 @@ export async function authRequest(request: Request) {
           .strict(),
         await body(request),
       );
+      await limit(request, "login-ip", "", 60);
+      await limit(request, "login-account", input.email, 10);
       if (input.admin) {
+        await limit(request, "admin-key", "", 5, 900);
         if (!isValidAdminSecretKey(input.secretKey || "")) {
           throw new AuthError(
             401,
@@ -461,8 +479,6 @@ export async function authRequest(request: Request) {
           );
         }
       }
-      await limit(request, "login-ip", "", 60);
-      await limit(request, "login-account", input.email, 10);
 
       const account = await findAccountByEmail(input.email);
       const validPassword = await bcrypt.compare(
@@ -505,10 +521,9 @@ export async function authRequest(request: Request) {
       const store = await cookies();
       setAuthSessionCookies(store, session.accessToken, session.refreshToken, input.remember);
       if (input.admin) {
-        store.set("mm_admin_key_verified", "1", {
-          ...cookiePolicy(input.remember),
-          maxAge: input.remember ? 60 * 60 * 24 * 30 : undefined,
-        });
+        setAdminKeyVerifiedCookie(store, account.id, session.sessionId, input.remember);
+      } else {
+        clearAdminKeyVerifiedCookie(store);
       }
 
       const context = await buildIdentityFromSession(
@@ -667,6 +682,7 @@ export async function authRequest(request: Request) {
       });
       const store = await cookies();
       setAuthSessionCookies(store, session.accessToken, session.refreshToken, input.remember);
+      clearAdminKeyVerifiedCookie(store);
 
       const context = await buildIdentityFromSession(
         actionRow.user_id,
@@ -1091,6 +1107,7 @@ export async function oauthCallback(request: Request) {
       aal: "aal1",
     });
     setAuthSessionCookies(store, session.accessToken, session.refreshToken, remember);
+    clearAdminKeyVerifiedCookie(store);
 
     const context: Identity = {
       admin,

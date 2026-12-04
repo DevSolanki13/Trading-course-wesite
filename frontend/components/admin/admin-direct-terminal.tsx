@@ -52,7 +52,6 @@ export function AdminDirectTerminal() {
       }
 
       setSuccessMsg(data.message || "Admin key verified. Entering dashboard…");
-      sessionStorage.setItem("admin_secret_key", secretKey.trim());
       window.location.assign(data.redirect || "/admin");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Invalid Admin Secret Key.");

@@ -13,6 +13,7 @@ import {
 } from "./auth";
 import { AuthError, body, failure, json } from "../auth/http";
 import { safeNext } from "../auth/policy";
+import { ADMIN_KEY_COOKIE } from "../auth/standalone";
 export function purchaseOrigin(request: Request) {
   const expected = process.env.NEXT_PUBLIC_APP_URL
     ? new URL(process.env.NEXT_PUBLIC_APP_URL).origin
@@ -54,6 +55,7 @@ export async function localAuthRequest(request: Request) {
     if (action === "logout") {
       await localSignOut(jar.get(LOCAL_SESSION_COOKIE)?.value);
       jar.delete(LOCAL_SESSION_COOKIE);
+      jar.delete(ADMIN_KEY_COOKIE);
       return json({ redirect: "/login" });
     }
     if (action === "forgot-password")
@@ -116,6 +118,7 @@ export async function localAuthRequest(request: Request) {
         next: z.string().optional(),
         remember: z.boolean().optional(),
         admin: z.boolean().optional(),
+        secretKey: z.string().optional(),
         phone: z.string().optional(),
       })
       .strict()
@@ -146,6 +149,9 @@ export async function localAuthRequest(request: Request) {
       path: "/",
       ...(input.remember === true ? { maxAge: 2592000 } : {}),
     });
+    if (action === "signup" || !input.admin) {
+      jar.delete(ADMIN_KEY_COOKIE);
+    }
     const user = await localSession(token);
     const fallback = user?.role === "admin" ? "/admin" : "/dashboard";
     const redirectUrl =

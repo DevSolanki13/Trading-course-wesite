@@ -6,11 +6,13 @@ import { deviceName, isPrivileged, safeNext } from "./policy";
 import { cookiePolicy } from "./cookies";
 import {
   ACCESS_COOKIE,
+  ADMIN_KEY_COOKIE,
   REFRESH_COOKIE,
   type AccessTokenClaims,
   rotateRefreshToken,
   setAuthSessionCookies,
   verifyAccessToken,
+  verifyAdminKeyToken,
 } from "./standalone";
 
 type SessionUser = {
@@ -195,7 +197,11 @@ export async function privileged(adminOnly = false) {
   if (adminOnly ? context.profile.role !== "admin" : !isPrivileged(context.profile.role))
     throw new AuthError(403, "You do not have permission for this action.", "FORBIDDEN");
   const store = await cookies();
-  const keyVerified = store.get("mm_admin_key_verified")?.value === "1";
+  const keyVerified = verifyAdminKeyToken(
+    store.get(ADMIN_KEY_COOKIE)?.value,
+    context.user.id,
+    context.sessionId,
+  );
   if (context.aal !== "aal2" && !keyVerified)
     throw new AuthError(403, "Verify an authenticator code to continue.", "MFA_REQUIRED");
   return context;

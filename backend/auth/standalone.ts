@@ -5,6 +5,7 @@ import { cookiePolicy } from "./cookies.ts";
 
 export const ACCESS_COOKIE = "mm_access";
 export const REFRESH_COOKIE = "mm_refresh";
+export const ADMIN_KEY_COOKIE = "mm_admin_key_verified";
 export const ACCESS_TTL_SECONDS = 15 * 60;
 const CONCURRENT_REUSE_GRACE_MS = 5000;
 
@@ -16,6 +17,17 @@ export type AccessTokenClaims = {
   iat: number;
   exp: number;
 };
+
+export type AdminKeyTokenClaims = {
+  uid: string;
+  sid: string;
+  purpose: "admin-key";
+  exp: number;
+};
+
+export function sessionRefreshTtlSeconds(remember: boolean): number {
+  return (remember ? 30 * 24 : 12) * 60 * 60;
+}
 
 export function authTokenSecret(): string {
   const configured =
@@ -88,6 +100,63 @@ export function verifyAccessToken(token: string | undefined | null): AccessToken
     return claims as AccessTokenClaims;
   } catch {
     return null;
+  }
+}
+
+export function signAdminKeyToken(
+  uid: string,
+  sid: string,
+  remember: boolean,
+  ttlSeconds = sessionRefreshTtlSeconds(remember),
+): string {
+  const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
+  const payload = encodeBase64UrlJson({
+    uid,
+    sid,
+    purpose: "admin-key",
+    exp,
+  } satisfies AdminKeyTokenClaims);
+  const sig = createHmac("sha256", authTokenSecret())
+    .update(`admin-key.${payload}`)
+    .digest("base64url");
+  return `${payload}.${sig}`;
+}
+
+export function verifyAdminKeyToken(
+  token: string | undefined | null,
+  expectedUid: string,
+  expectedSid: string,
+): boolean {
+  if (!token || !expectedUid || !expectedSid) return false;
+  const parts = token.split(".");
+  if (parts.length !== 2) return false;
+  const [payload, sig] = parts;
+  if (!payload || !sig) return false;
+  const expected = createHmac("sha256", authTokenSecret()).update(`admin-key.${payload}`).digest();
+  let actual: Buffer;
+  try {
+    actual = Buffer.from(sig, "base64url");
+  } catch {
+    return false;
+  }
+  if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return false;
+  try {
+    const claims = JSON.parse(
+      Buffer.from(payload, "base64url").toString("utf8"),
+    ) as Partial<AdminKeyTokenClaims>;
+    if (
+      claims.purpose !== "admin-key" ||
+      claims.uid !== expectedUid ||
+      claims.sid !== expectedSid ||
+      typeof claims.exp !== "number" ||
+      !Number.isFinite(claims.exp) ||
+      claims.exp * 1000 <= Date.now()
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -347,13 +416,38 @@ export function setAuthSessionCookies(
   }
 }
 
+export function setAdminKeyVerifiedCookie(
+  store: CookieSetter,
+  userId: string,
+  sessionId: string,
+  remember: boolean,
+) {
+  try {
+    store.set(
+      ADMIN_KEY_COOKIE,
+      signAdminKeyToken(userId, sessionId, remember),
+      cookiePolicy(remember),
+    );
+  } catch {
+    /* ignore in read-only contexts */
+  }
+}
+
+export function clearAdminKeyVerifiedCookie(store: CookieSetter) {
+  try {
+    store.delete(ADMIN_KEY_COOKIE);
+  } catch {
+    /* ignore in read-only contexts */
+  }
+}
+
 export function clearAuthSessionCookies(store: CookieSetter) {
   for (const name of [
     ACCESS_COOKIE,
     REFRESH_COOKIE,
     "mm_recovery",
     "mm_remember",
-    "mm_admin_key_verified",
+    ADMIN_KEY_COOKIE,
     "mm_oauth_pkce",
     "mm_oauth_next",
     "mm_oauth_admin",
