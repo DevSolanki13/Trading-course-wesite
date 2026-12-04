@@ -13,7 +13,7 @@ export function contentSecurityPolicy(
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "font-src 'self'",
-    `connect-src 'self'${razorpayPayments ? " https://api.razorpay.com https://checkout.razorpay.com https://lumberjack.razorpay.com" : ""}${development ? " ws: wss:" : ""}`,
+    `connect-src 'self' https://*.amazonaws.com${razorpayPayments ? " https://api.razorpay.com https://checkout.razorpay.com https://lumberjack.razorpay.com" : ""}${development ? " ws: wss:" : ""}`,
     `frame-src https://player.vdocipher.com${razorpayPayments ? " https://api.razorpay.com https://checkout.razorpay.com" : ""}`,
     `media-src 'self' blob:${localDemo ? " https://interactive-examples.mdn.mozilla.net" : ""}`,
     "object-src 'none'",
