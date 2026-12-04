@@ -39,17 +39,18 @@ describe("admin payment provider toggle & Razorpay checkout", () => {
       .update(`${orderId}|${paymentId}`)
       .digest("hex");
 
-    const fetcher = vi.fn(async () =>
-      new Response(
-        JSON.stringify({
-          id: paymentId,
-          order_id: orderId,
-          amount: 199900,
-          currency: "INR",
-          status: "captured",
-        }),
-        { status: 200, headers: { "Content-Type": "application/json" } },
-      ),
+    const fetcher = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            id: paymentId,
+            order_id: orderId,
+            amount: 199900,
+            currency: "INR",
+            status: "captured",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
     ) as unknown as typeof fetch;
 
     const { RealPaymentProvider } = await import("../backend/payments/providers");
@@ -131,9 +132,7 @@ describe("admin payment provider toggle & Razorpay checkout", () => {
     );
 
     render(<SettingsPanel />);
-    expect(
-      await screen.findByRole("heading", { name: "Checkout payment method" }),
-    ).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Checkout payment method" })).toBeVisible();
     expect(screen.getByRole("button", { name: "UPI" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: "Razorpay" })).toHaveAttribute(
       "aria-pressed",

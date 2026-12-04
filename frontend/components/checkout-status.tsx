@@ -70,9 +70,7 @@ export function CheckoutStatus({ orderId }: { orderId: string }) {
     order?.status === "pending" && ["failed", "cancelled"].includes(order.paymentStatus ?? "");
   const status = attemptEnded ? (order?.paymentStatus as "failed" | "cancelled") : order?.status;
   const retryUrl =
-    order && ["failed", "cancelled"].includes(order.status) && slug
-      ? `/checkout/${slug}`
-      : null;
+    order && ["failed", "cancelled"].includes(order.status) && slug ? `/checkout/${slug}` : null;
   return (
     <section
       className="checkout-card checkout-status-card"
@@ -82,9 +80,7 @@ export function CheckoutStatus({ orderId }: { orderId: string }) {
       {status === "paid" && order && !order.confirmationUnavailable && (
         <PaymentFireworks key={order.id} orderId={order.id} />
       )}
-      {order?.demo ? (
-        <div className="demo-banner">DEMO MODE — no real payment</div>
-      ) : null}
+      {order?.demo ? <div className="demo-banner">DEMO MODE — no real payment</div> : null}
       <div className="checkout-state-icon" aria-hidden="true">
         {status === "failed" || status === "cancelled" ? (
           <XCircle size={36} />

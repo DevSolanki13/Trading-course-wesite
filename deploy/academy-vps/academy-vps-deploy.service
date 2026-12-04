@@ -1,0 +1,13 @@
+[Unit]
+Description=Deploy a verified Academy release from GitHub main
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+Environment=GIT_TERMINAL_PROMPT=0
+StateDirectory=academy-vps-deploy
+StateDirectoryMode=0700
+ExecStart=/usr/local/libexec/academy-vps-deploy
+TimeoutStartSec=15min

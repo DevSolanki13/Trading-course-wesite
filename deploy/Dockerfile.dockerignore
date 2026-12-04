@@ -1,0 +1,15 @@
+**
+!.npmrc
+!package.json
+!package-lock.json
+!next-env.d.ts
+!next.config.ts
+!postcss.config.mjs
+!proxy.ts
+!tsconfig.json
+!app/**
+!backend/**
+!frontend/**
+!public/**
+!shared/**
+**/.env*

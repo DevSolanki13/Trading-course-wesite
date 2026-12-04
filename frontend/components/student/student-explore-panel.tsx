@@ -117,11 +117,11 @@ export function StudentExplorePanel({
       meta?.outcomes && meta.outcomes.length
         ? meta.outcomes
         : [
-          "Master stock market foundations and chart reading context",
-          "Identify market trends, support & resistance levels accurately",
-          "Learn high-probability price action entry and exit setups",
-          "Develop strict risk management and disciplined execution",
-        ];
+            "Master stock market foundations and chart reading context",
+            "Identify market trends, support & resistance levels accurately",
+            "Learn high-probability price action entry and exit setups",
+            "Develop strict risk management and disciplined execution",
+          ];
 
     const audience =
       meta?.audience ||
@@ -140,17 +140,17 @@ export function StudentExplorePanel({
         ? meta.prerequisiteList
         : isAdvancedLevel
           ? [
-            "Familiarity with basic candlestick anatomy (bullish/bearish bodies, wicks, pinbars)",
-            "Understanding of market trends, swing highs/lows, and basic support & resistance levels",
-            "Experience executing basic market orders and setting protective stop-loss limits",
-            "Readiness to transition from retail indicator noise to institutional order flow & liquidity logic",
-          ]
+              "Familiarity with basic candlestick anatomy (bullish/bearish bodies, wicks, pinbars)",
+              "Understanding of market trends, swing highs/lows, and basic support & resistance levels",
+              "Experience executing basic market orders and setting protective stop-loss limits",
+              "Readiness to transition from retail indicator noise to institutional order flow & liquidity logic",
+            ]
           : [
-            "No prior stock market or financial trading experience required — starts from ground zero",
-            "A smartphone, tablet, or laptop with internet access to study charts and streaming lessons",
-            "Free TradingView account (or your broker's charting terminal) to practice identifying price action",
-            "Commitment to follow disciplined risk management, capital protection, and pre-trade rules",
-          ];
+              "No prior stock market or financial trading experience required — starts from ground zero",
+              "A smartphone, tablet, or laptop with internet access to study charts and streaming lessons",
+              "Free TradingView account (or your broker's charting terminal) to practice identifying price action",
+              "Commitment to follow disciplined risk management, capital protection, and pre-trade rules",
+            ];
 
     const prerequisiteSummary = isAdvancedLevel
       ? "Basic Candlesticks & Support/Resistance"
@@ -278,21 +278,26 @@ export function StudentExplorePanel({
                     </p>
                   </div>
                 </div>
-                {selectedCourse.modules.length > 1 && (() => {
-                  const allKeys = selectedCourse.modules.map((m, idx) => m.id || String(idx));
-                  const activeKeys =
-                    expandedModuleKeys === null ? (allKeys[0] ? [allKeys[0]] : []) : expandedModuleKeys;
-                  const allOpen = allKeys.every((k) => activeKeys.includes(k));
-                  return (
-                    <button
-                      type="button"
-                      className="student-curriculum-expand-btn"
-                      onClick={() => setExpandedModuleKeys(allOpen ? [] : allKeys)}
-                    >
-                      {allOpen ? "Collapse all" : "Expand all"}
-                    </button>
-                  );
-                })()}
+                {selectedCourse.modules.length > 1 &&
+                  (() => {
+                    const allKeys = selectedCourse.modules.map((m, idx) => m.id || String(idx));
+                    const activeKeys =
+                      expandedModuleKeys === null
+                        ? allKeys[0]
+                          ? [allKeys[0]]
+                          : []
+                        : expandedModuleKeys;
+                    const allOpen = allKeys.every((k) => activeKeys.includes(k));
+                    return (
+                      <button
+                        type="button"
+                        className="student-curriculum-expand-btn"
+                        onClick={() => setExpandedModuleKeys(allOpen ? [] : allKeys)}
+                      >
+                        {allOpen ? "Collapse all" : "Expand all"}
+                      </button>
+                    );
+                  })()}
               </div>
 
               <div className="student-curriculum-modules">
@@ -634,12 +639,12 @@ export function StudentExplorePanel({
                     onClick={() =>
                       isOwned
                         ? (() => {
-                          onSelectCoursesView();
-                          const firstLesson =
-                            c.modules.flatMap((m) => m.lessons).find((l) => !l.completed) ||
-                            c.modules[0]?.lessons[0];
-                          onOpenCourse(c.slug, firstLesson?.id || null);
-                        })()
+                            onSelectCoursesView();
+                            const firstLesson =
+                              c.modules.flatMap((m) => m.lessons).find((l) => !l.completed) ||
+                              c.modules[0]?.lessons[0];
+                            onOpenCourse(c.slug, firstLesson?.id || null);
+                          })()
                         : handleOpenDetail(c.slug)
                     }
                     aria-label={`View details for ${c.title}`}
