@@ -1,8 +1,8 @@
 # Academy VPS deployment
 
-GitHub Actions runs the release checks on `main`, builds the `linux/amd64` image, and publishes an Academy prerelease named for the commit. The VPS pulls the release for the current `main` commit over HTTPS and checks its SHA-256 digest. The image contains the public application code. Database and provider credentials live in `.env.app` on the VPS.
+GitHub Actions checks `main`, builds the `linux/amd64` image, and tests its migrations, storefront, and anonymous access against a temporary PostgreSQL database before publishing an Academy prerelease. The existing browser suite runs in a separate job. The VPS pulls the release for the current `main` commit over HTTPS and checks its SHA-256 digest. Database and provider credentials live in `.env.app` on the VPS.
 
-Install the deployment timer once as root on the Academy VPS. Copy the three files from this directory at a reviewed commit to the server, then run from the directory containing those copies:
+Install the deployment timer once as root on the Academy VPS. Copy `deploy-main.sh` and the two systemd unit files from a reviewed commit. Run these commands from the directory containing those copies.
 
 ```sh
 install -D -m 0755 deploy-main.sh /usr/local/libexec/academy-vps-deploy
