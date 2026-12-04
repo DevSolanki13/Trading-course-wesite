@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import RootLayout from "@/frontend/layouts/root-layout";
 import { site } from "@/frontend/content/site";
 import { siteOrigin } from "@/frontend/lib/metadata";
@@ -45,8 +45,17 @@ export const metadata: Metadata = {
       : { index: false, follow: false },
 };
 export default async function Layout({ children }: { children: React.ReactNode }) {
-  const [headerList, catalog] = await Promise.all([headers(), publicCatalog().catch(() => null)]);
+  const [headerList, cookieStore, catalog] = await Promise.all([
+    headers(),
+    cookies(),
+    publicCatalog().catch(() => null),
+  ]);
   const nonce = headerList.get("x-nonce") ?? undefined;
+  const hasSessionCookie = Boolean(
+    cookieStore.get("mm_access")?.value ||
+    cookieStore.get("mm_refresh")?.value ||
+    cookieStore.get("mm_local_session")?.value,
+  );
   const diwaliThemeActive = isDiwaliThemeActive(catalog?.diwaliTheme);
   return (
     <html lang="en" data-theme="dark" suppressHydrationWarning>
@@ -60,7 +69,9 @@ export default async function Layout({ children }: { children: React.ReactNode }
         />
       </head>
       <body>
-        <RootLayout diwaliThemeActive={diwaliThemeActive}>{children}</RootLayout>
+        <RootLayout diwaliThemeActive={diwaliThemeActive} hasSessionCookie={hasSessionCookie}>
+          {children}
+        </RootLayout>
       </body>
     </html>
   );

@@ -16,12 +16,14 @@ import "../styles/festival-video.css";
 export default function RootLayout({
   children,
   diwaliThemeActive = true,
+  hasSessionCookie = true,
 }: {
   children: React.ReactNode;
   diwaliThemeActive?: boolean;
+  hasSessionCookie?: boolean;
 }) {
   return (
-    <AuthProvider>
+    <AuthProvider hasSessionCookie={hasSessionCookie}>
       <FestivalVideoProvider enabled={diwaliThemeActive}>
         <div className="app-shell">
           {diwaliThemeActive && <HeaderLights />}

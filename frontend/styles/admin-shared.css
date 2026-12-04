@@ -1354,6 +1354,12 @@
   gap: 6px;
   border-radius: 6px;
 }
+@media (max-width: 600px) {
+  .button-sm {
+    min-height: 44px;
+    padding: 10px 14px;
+  }
+}
 .button-danger {
   background: rgba(239, 68, 68, 0.12);
   color: #ef4444;
