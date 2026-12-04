@@ -10,11 +10,11 @@ const subscribe = (callback: () => void) => {
 };
 
 const getTheme = () => {
-  if (typeof document === "undefined") return "dark";
-  return document.documentElement.dataset.theme ?? "dark";
+  if (typeof document === "undefined") return "light";
+  return document.documentElement.dataset.theme ?? "light";
 };
 
-const getServerTheme = () => "dark";
+const getServerTheme = () => "light";
 
 export function ThemeToggle({
   className = "icon-button theme-toggle",
