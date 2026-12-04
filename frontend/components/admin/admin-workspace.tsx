@@ -438,7 +438,7 @@ export function AdminWorkspace() {
       {/* Desktop sidebar */}
       <aside className="admin-sidebar" aria-label="Admin sections" inert={drawerOpen}>
         <Link href="/?preview=1" className="admin-brand" aria-label="indianXtrade storefront">
-          <BullMark className="admin-brand-mark" height={54} />
+          <BullMark className="admin-brand-mark" height={30} />
         </Link>
         <div
           className="student-workspace-switcher"

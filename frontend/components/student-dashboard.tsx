@@ -400,7 +400,7 @@ export function StudentDashboard({
           ========================================================================= */}
       <aside className="admin-sidebar" aria-label="Student dashboard navigation">
         <Link href="/" className="admin-brand" aria-label="indianXtrade storefront">
-          <BullMark className="admin-brand-mark" height={54} />
+          <BullMark className="admin-brand-mark" height={30} />
         </Link>
 
         {/* Workspace pill */}

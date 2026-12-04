@@ -29,7 +29,7 @@ export default function Loading({ view = "explore" }: { view?: "explore" | "bill
           ========================================================================= */}
       <aside className="admin-sidebar" aria-hidden="true">
         <div className="admin-brand">
-          <BullMark className="admin-brand-mark" height={54} />
+          <BullMark className="admin-brand-mark" height={30} />
         </div>
 
         {/* Workspace pill */}
