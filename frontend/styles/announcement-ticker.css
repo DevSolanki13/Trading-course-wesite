@@ -4,9 +4,9 @@
   align-items: center;
   min-width: 0;
   height: 44px;
-  background: #111111;
-  color: #f3f5f7;
-  border-bottom: 1px solid #35443b;
+  background: var(--surface);
+  color: var(--foreground);
+  border-bottom: 1px solid var(--line);
   overflow: hidden;
   font-size: 13px;
   line-height: 1.5;
@@ -19,10 +19,10 @@
   gap: 8px;
   flex-shrink: 0;
   padding-inline: 16px;
-  border-right: 1px solid #35443b;
+  border-right: 1px solid var(--line);
   font-size: 11px;
   font-weight: 700;
-  color: #35dca0;
+  color: var(--accent);
 }
 
 .announcement-ticker-viewport {
@@ -65,11 +65,11 @@
 
 .announcement-ticker-item > svg,
 .announcement-ticker-separator {
-  color: #35dca0;
+  color: var(--accent);
 }
 
 .announcement-ticker-message {
-  color: #d5dfd8;
+  color: var(--muted);
 }
 
 .announcement-ticker-separator {
@@ -81,11 +81,15 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #f0ce8b;
+  color: var(--gold);
 }
 
 .announcement-ticker-priority.urgent {
-  color: #ffb4b4;
+  color: #f87171;
+}
+
+:root[data-theme="light"] .announcement-ticker-priority.urgent {
+  color: #dc2626;
 }
 
 .announcement-ticker-control {
@@ -96,19 +100,19 @@
   flex-shrink: 0;
   padding: 0;
   border: 0;
-  border-left: 1px solid #35443b;
-  background: #111111;
-  color: #f3f5f7;
+  border-left: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--foreground);
   cursor: pointer;
 }
 
 .announcement-ticker-control:hover {
-  background: #26332b;
+  background: var(--raised);
 }
 
 .announcement-ticker-control:focus-visible,
 .announcement-ticker-viewport:focus-visible {
-  outline: 2px solid #35dca0;
+  outline: 2px solid var(--accent);
   outline-offset: -3px;
 }
 

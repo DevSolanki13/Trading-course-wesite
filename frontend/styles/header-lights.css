@@ -13,30 +13,28 @@
 }
 
 .header-lights-wire {
-  stroke: #968665;
+  stroke: var(--muted);
   stroke-width: 0.6;
-  stroke-opacity: 0.32;
+  stroke-opacity: 0.35;
 }
 
 .header-lights-cord {
-  stroke: #c6a86b;
+  stroke: var(--gold);
   stroke-width: 0.7;
   stroke-opacity: 0.65;
 }
 
 .header-lights-bulb {
-  fill: #ffe0a0;
-  filter: drop-shadow(0 0 3px rgb(255 195 93 / 80%));
+  fill: var(--amber);
 }
 
 :root[data-theme="light"] .header-lights-wire {
-  stroke: #806024;
-  stroke-opacity: 0.4;
+  stroke: var(--muted);
+  stroke-opacity: 0.45;
 }
 
 :root[data-theme="light"] .header-lights-bulb {
-  fill: #c28d30;
-  filter: drop-shadow(0 0 2px rgb(209 154 50 / 45%));
+  fill: var(--gold);
 }
 
 @media (max-width: 640px) {

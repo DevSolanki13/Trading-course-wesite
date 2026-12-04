@@ -698,10 +698,11 @@ export function PurchasePlayer({
                   <span
                     style={{
                       fontSize: "12px",
+                      fontVariantNumeric: "tabular-nums",
                       color:
                         saveStatus === "saved" && notes.length > 0
-                          ? "var(--accent, #00df8f)"
-                          : "#9ca3af",
+                          ? "var(--cobalt, var(--accent))"
+                          : "var(--muted)",
                     }}
                   >
                     {saveStatus === "saving"
@@ -744,7 +745,7 @@ export function PurchasePlayer({
                   lesson.resources.map((res) => (
                     <div key={res.id} className="vlp-resource-item">
                       <div className="vlp-resource-info">
-                        <FilePdf size={28} color="#00df8f" />
+                        <FilePdf size={28} color="var(--cobalt, var(--accent))" />
                         <div>
                           <strong>{res.title}</strong>
                           {res.size && <small>{res.size}</small>}

@@ -1,5 +1,13 @@
 import Link from "next/link";
 import localFont from "next/font/local";
+import {
+  ArrowUpRight,
+  ChartLineUp,
+  Compass,
+  ShieldCheck,
+  Target,
+  TrendUp,
+} from "@phosphor-icons/react/dist/ssr";
 import { AnnotatedChart } from "../components/hero/AnnotatedChart";
 import { TeacherNotes } from "../components/hero/TeacherNotes";
 import { HeroAnnotations } from "../components/hero/HeroAnnotations";
@@ -8,7 +16,6 @@ import { CourseCard } from "../components/course-card";
 import { FloatingCardMarquee } from "../components/floating-card-marquee";
 import { ProgressCandlestickChart } from "../components/progress-candlestick-chart";
 import { Faq } from "../components/faq";
-import { ArrowUpRight, ShieldCheck } from "../components/icons";
 import { EnrollButton } from "../components/enroll-button";
 import { courses as sampleCourses, type Course } from "../content/courses";
 import type { SiteDocument } from "../../shared/admin";
@@ -26,22 +33,15 @@ const annotationFont = localFont({
   adjustFontFallback: false,
   fallback: ["Caveat Fallback"],
 });
-const headlineFont = localFont({
-  src: [
-    { path: "../assets/fonts/newsreader-500-latin.woff2", weight: "500", style: "normal" },
-    { path: "../assets/fonts/newsreader-500-italic-latin.woff2", weight: "500", style: "italic" },
-  ],
-  variable: "--font-headline",
-  display: "swap",
-  adjustFontFallback: false,
-  fallback: ["Newsreader Fallback"],
-});
 
 const ticker = ["NIFTY 50", "BANKNIFTY", "BTC/USD", "ETH/USD", "GOLD", "USD/INR"];
+
 function StatsGrid({ content }: { content?: SiteDocument | null }) {
   return (
     <section className="about-section container" id="about" aria-labelledby="about-heading">
-      <div className="eyebrow">• ABOUT US</div>
+      <div className="eyebrow">
+        <ChartLineUp size={13} weight="bold" aria-hidden="true" /> ABOUT US
+      </div>
       <div className="about-heading">
         <h2 id="about-heading">
           Small steps today.
@@ -90,7 +90,7 @@ function StatsGrid({ content }: { content?: SiteDocument | null }) {
             Your pace. Your progress.
           </p>
           <span className="card-arrow" aria-hidden="true">
-            ↗
+            <ArrowUpRight size={24} weight="bold" />
           </span>
         </article>
         <article className="stat-dark">
@@ -109,7 +109,7 @@ function StatsGrid({ content }: { content?: SiteDocument | null }) {
             <span>Reset</span>
             <i />
             <span>Return</span>
-            <ArrowUpRight size={20} />
+            <ArrowUpRight size={20} weight="bold" />
           </div>
         </article>
       </div>
@@ -134,6 +134,27 @@ export default function HomePage({
   user?: boolean;
   diwaliThemeActive?: boolean;
 }) {
+  const pillars = [
+    {
+      n: "01",
+      t: "Learn in context",
+      d: "Understand the story behind the chart, not just the pattern in front of you.",
+      icon: Compass,
+    },
+    {
+      n: "02",
+      t: "Practice with purpose",
+      d: "Work through real examples and exercises designed to sharpen your decisions.",
+      icon: Target,
+    },
+    {
+      n: "03",
+      t: "Respect the risk",
+      d: "Put position sizing, psychology and review at the centre of your process.",
+      icon: ShieldCheck,
+    },
+  ];
+
   return (
     <main id="main-content" className="landing-page">
       <div
@@ -169,13 +190,14 @@ export default function HomePage({
             Course information is temporarily unavailable. Please try again later.
           </p>
         )}
-        <div className="hero-glow" aria-hidden="true" />
         <HeroAnnotations className={annotationFont.variable}>
           <AnnotatedChart />
           <TeacherNotes />
         </HeroAnnotations>
-        <div className="eyebrow">INDIANXTRADE · TRADING EDUCATION</div>
-        <h1 id="landing-title" className={headlineFont.variable}>
+        <div className="eyebrow">
+          <TrendUp size={13} weight="bold" aria-hidden="true" /> INDIANXTRADE · TRADING EDUCATION
+        </div>
+        <h1 id="landing-title">
           {content?.heroTitle ? (
             <>
               {content.heroTitle} <em>{content.heroAccent}</em>
@@ -219,7 +241,7 @@ export default function HomePage({
           ))}
         </div>
         <p className="catalogue-note">
-          <ShieldCheck size={15} />{" "}
+          <ShieldCheck size={15} weight="duotone" aria-hidden="true" />{" "}
           {published
             ? "Published course details are shown. Trading involves risk."
             : "Preview collection. Course details and prices are illustrative."}
@@ -233,30 +255,22 @@ export default function HomePage({
           <span>you can trust.</span>
         </h2>
         <div className="why-grid">
-          {[
-            {
-              n: "01",
-              t: "Learn in context",
-              d: "Understand the story behind the chart, not just the pattern in front of you.",
-            },
-            {
-              n: "02",
-              t: "Practice with purpose",
-              d: "Work through real examples and exercises designed to sharpen your decisions.",
-            },
-            {
-              n: "03",
-              t: "Respect the risk",
-              d: "Put position sizing, psychology and review at the centre of your process.",
-            },
-          ].map((item) => (
-            <article key={item.n}>
-              <b>{item.n}</b>
-              <h3>{item.t}</h3>
-              <p>{item.d}</p>
-              <ArrowUpRight size={18} />
-            </article>
-          ))}
+          {pillars.map((item) => {
+            const Icon = item.icon;
+            return (
+              <article key={item.n}>
+                <div className="why-card-top">
+                  <b>{item.n}</b>
+                  <span className="why-icon-badge" aria-hidden="true">
+                    <Icon size={18} weight="duotone" />
+                  </span>
+                </div>
+                <h3>{item.t}</h3>
+                <p>{item.d}</p>
+                <ArrowUpRight size={18} weight="bold" aria-hidden="true" />
+              </article>
+            );
+          })}
         </div>
       </section>
       {content?.genuineTestimonialsConfirmed && content.testimonials.length > 0 && (
@@ -289,7 +303,7 @@ export default function HomePage({
           </h2>
           <p>Language, access, refunds and everything you should know before choosing a course.</p>
           <Link href="/contact" className="text-link">
-            Have another question? <ArrowUpRight size={18} />
+            Have another question? <ArrowUpRight size={18} weight="bold" aria-hidden="true" />
           </Link>
         </div>
         <Faq items={content?.faqs?.length ? content.faqs : undefined} />
@@ -310,7 +324,7 @@ export default function HomePage({
           className="button button-primary"
           href={user ? "/dashboard?view=explore" : "#courses"}
         >
-          Find your starting point <ArrowUpRight size={19} />
+          Find your starting point <ArrowUpRight size={19} weight="bold" aria-hidden="true" />
         </Link>
       </section>
       <p className="risk-disclaimer container">

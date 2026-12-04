@@ -29,13 +29,13 @@ export default function Loading({ view = "explore" }: { view?: "explore" | "bill
           ========================================================================= */}
       <aside className="admin-sidebar" aria-hidden="true">
         <div className="admin-brand">
-          <BullMark className="admin-brand-mark" height={54} />
+          <BullMark className="admin-brand-mark" height={30} />
         </div>
 
         {/* Workspace pill */}
         <div className="student-workspace-switcher" role="status">
           <div className="student-workspace-info">
-            <GraduationCap size={17} weight="duotone" color="var(--accent, #00df8f)" />
+            <GraduationCap size={17} weight="duotone" color="var(--cobalt, var(--accent))" />
             <span>Student workspace</span>
           </div>
           <span className="student-workspace-status">
@@ -106,7 +106,7 @@ export default function Loading({ view = "explore" }: { view?: "explore" | "bill
         <header className="student-top-bar">
           <div className="student-breadcrumb">
             <span className="student-breadcrumb-link">Student</span>
-            <span style={{ color: "rgba(255, 255, 255, 0.2)" }}>/</span>
+            <span style={{ color: "var(--line)" }}>/</span>
             <span className="student-breadcrumb-current">{title}</span>
           </div>
 

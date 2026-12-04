@@ -67,7 +67,7 @@ export default function CourseDetailPage({
             <h1>{course.title}</h1>
             <p className="detail-lead">{course.shortTitle}</p>
             <p className="muted">{course.summary}</p>
-            <div className="course-meta">
+            <div className="course-meta tabular-nums">
               <span>
                 <BookOpen size={17} />
                 {course.lessons} lessons
@@ -158,7 +158,7 @@ export default function CourseDetailPage({
                   <details key={module.title} open={index === 0}>
                     <summary>
                       <div>
-                        <span className="module-index">
+                        <span className="module-index tabular-nums">
                           Module {String(index + 1).padStart(2, "0")}
                         </span>
                         <strong>{module.title}</strong>
@@ -175,7 +175,7 @@ export default function CourseDetailPage({
                               {course.provisional === false ? "Free preview" : "Preview planned"}
                             </span>
                           )}
-                          <time>{lesson.duration}</time>
+                          <time className="tabular-nums">{lesson.duration}</time>
                         </li>
                       ))}
                     </ul>
@@ -235,7 +235,7 @@ export default function CourseDetailPage({
                     Edit curriculum in admin
                   </Link>
                 </div>
-                <ul className="purchase-includes">
+                <ul className="purchase-includes tabular-nums">
                   <li>
                     <Check size={17} />
                     Hindi video lessons
@@ -271,7 +271,7 @@ export default function CourseDetailPage({
                       : "Course price"
                     : "Illustrative course price"}
                 </span>
-                <div className="detail-price">
+                <div className="detail-price tabular-nums">
                   {course.price === 0 ? "Free" : formatPrice(course.price)}
                 </div>
                 {course.price > 0 && (
@@ -294,7 +294,7 @@ export default function CourseDetailPage({
                       : "Purchases are disabled in this preview."}
                   </span>
                 )}
-                <ul className="purchase-includes">
+                <ul className="purchase-includes tabular-nums">
                   <li>
                     <Check size={17} />
                     Hindi video lessons
@@ -359,7 +359,9 @@ export default function CourseDetailPage({
                 : "Course price"
               : "Illustrative price"}
           </small>
-          <strong>{course.price === 0 ? "Free" : formatPrice(course.price)}</strong>
+          <strong className="tabular-nums">
+            {course.price === 0 ? "Free" : formatPrice(course.price)}
+          </strong>
         </div>
         <CourseAccessAction
           slug={course.slug}

@@ -243,8 +243,7 @@ export function StudentProfilePanel({
       {/* Top Learning Space Heading */}
       <div className="account-heading" style={{ marginBottom: "28px" }}>
         <div>
-          <span className="auth-section-label">Your account</span>
-          <h1 style={{ margin: "4px 0 8px" }}>Your learning space</h1>
+          <h1 style={{ margin: "0 0 8px" }}>Your learning space</h1>
           <p style={{ margin: 0, color: "var(--muted)", fontSize: "14px" }}>
             Signed in as {currentUser.email}
           </p>

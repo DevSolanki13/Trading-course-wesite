@@ -116,7 +116,7 @@ export function OverviewPanel() {
             ].map(([label, value]) => (
               <article key={label}>
                 <span>{label}</span>
-                <strong>{value}</strong>
+                <strong style={{ fontVariantNumeric: "tabular-nums" }}>{value}</strong>
               </article>
             ))}
           </div>
@@ -158,7 +158,7 @@ export function OverviewPanel() {
                   {data.courses.map((c, i) => (
                     <div key={i}>
                       <strong>{c.title}</strong>
-                      <span>
+                      <span style={{ fontVariantNumeric: "tabular-nums" }}>
                         {c.sales} sales · {money(c.net)} net
                       </span>
                     </div>

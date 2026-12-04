@@ -124,7 +124,7 @@ export function PlayerControls({
               style={{
                 width: "55px",
                 height: "4px",
-                accentColor: "#00df8f",
+                accentColor: "var(--cobalt, var(--accent))",
                 cursor: "pointer",
               }}
             />

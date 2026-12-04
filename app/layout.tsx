@@ -63,7 +63,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
   );
   const diwaliThemeActive = isDiwaliThemeActive(catalog?.diwaliTheme);
   return (
-    <html lang="en" data-theme="dark" suppressHydrationWarning>
+    <html lang="en" data-theme="light" suppressHydrationWarning>
       <head>
         <script
           nonce={nonce}

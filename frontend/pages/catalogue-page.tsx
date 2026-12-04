@@ -101,7 +101,7 @@ export default function CataloguePage({
               {isAdminUser && <span className="admin-view-indicator">Admin workspace mode</span>}
             </div>
             <div className="catalogue-heading-actions">
-              <span aria-live="polite">
+              <span aria-live="polite" className="tabular-nums">
                 {results.length} {results.length === 1 ? "course" : "courses"}{" "}
                 <ArrowDown size={14} />
               </span>
@@ -195,21 +195,21 @@ export default function CataloguePage({
                         <span className="admin-course-col-label">
                           <CalendarBlank size={14} /> Date
                         </span>
-                        <span className="admin-course-col-val">{formattedDate}</span>
+                        <span className="admin-course-col-val tabular-nums">{formattedDate}</span>
                       </div>
 
                       <div className="admin-course-card-col">
                         <span className="admin-course-col-label">
                           <Clock size={14} /> Validity
                         </span>
-                        <span className="admin-course-col-val">{validity}</span>
+                        <span className="admin-course-col-val tabular-nums">{validity}</span>
                       </div>
 
                       <div className="admin-course-card-col">
                         <span className="admin-course-col-label">
                           <CurrencyInr size={14} /> Price
                         </span>
-                        <div className="admin-course-col-val admin-course-price">
+                        <div className="admin-course-col-val admin-course-price tabular-nums">
                           <span>₹{course.price.toLocaleString("en-IN")}</span>
                         </div>
                       </div>

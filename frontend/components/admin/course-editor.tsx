@@ -880,8 +880,7 @@ export function CourseEditor({
                 isDirty
                   ? undefined
                   : {
-                      background: "#10b981",
-                      boxShadow: "0 0 0 5px rgba(16, 185, 129, 0.15)",
+                      background: "var(--cobalt, var(--accent))",
                     }
               }
             />

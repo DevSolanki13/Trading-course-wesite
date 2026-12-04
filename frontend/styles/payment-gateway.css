@@ -1,6 +1,6 @@
-/* The payment journey keeps a neutral charcoal palette in either site theme. */
+/* Institutional Media Terminal + Precision Academy payment journey (Dark Slate + Crisp Light). */
 body:has(.ix-checkout) {
-  background: #141414;
+  background: var(--background);
 }
 body:has(.ix-checkout) .app-shell > .site-header,
 body:has(.ix-checkout) .header-lights,
@@ -12,19 +12,18 @@ body:has(.ix-checkout) .app-main-viewport {
   padding: 0;
 }
 .ix-checkout {
-  --ix-bg: #141414;
-  --ix-card: #1e1e1e;
-  --ix-raised: #262626;
-  --ix-line: #383838;
-  --ix-text: #f3f5f7;
-  --ix-muted: #b1b7b4;
-  --ix-subtle: #a0aaa4;
-  --ix-accent: #35dca0;
+  --ix-bg: var(--background);
+  --ix-card: var(--surface);
+  --ix-raised: var(--raised);
+  --ix-line: var(--line);
+  --ix-text: var(--foreground);
+  --ix-muted: var(--muted);
+  --ix-subtle: var(--subtle, var(--muted));
+  --ix-accent: var(--cobalt, var(--accent));
   background: var(--ix-bg);
   color: var(--ix-text);
   min-height: 100dvh;
   font-family: var(--body), sans-serif;
-  color-scheme: dark;
 }
 .ix-checkout *,
 .ix-checkout *::before,
@@ -66,8 +65,8 @@ body:has(.ix-checkout) .app-main-viewport {
   cursor: not-allowed;
 }
 .ix-checkout :is(a, button, input, summary):focus-visible {
-  outline: 2px solid var(--ix-accent);
-  outline-offset: 5px;
+  outline: 2px solid var(--cobalt, var(--accent));
+  outline-offset: 3px;
 }
 .ix-payment-header {
   min-height: 88px;
@@ -76,7 +75,7 @@ body:has(.ix-checkout) .app-main-viewport {
   align-items: center;
   justify-content: space-between;
   gap: 28px;
-  border-bottom: 1px solid #303030;
+  border-bottom: 1px solid var(--line);
 }
 .ix-identity {
   display: flex;
@@ -124,18 +123,19 @@ body:has(.ix-checkout) .app-main-viewport {
   place-items: center;
   height: 24px;
   width: 24px;
-  border: 1px solid #515a55;
+  border: 1px solid var(--line);
   border-radius: 50%;
   font-size: 11px;
+  font-variant-numeric: tabular-nums;
 }
 .ix-steps li[aria-current] {
   color: var(--ix-text);
 }
 .ix-steps li[aria-current] > span,
 .ix-steps li.is-complete > span {
-  color: var(--ix-accent);
-  border-color: #426d56;
-  background: #1a2b23;
+  color: var(--cobalt, var(--accent));
+  border-color: color-mix(in srgb, var(--cobalt, var(--accent)) 45%, var(--line));
+  background: color-mix(in srgb, var(--cobalt, var(--accent)) 12%, var(--surface));
 }
 .ix-secure {
   display: flex;
@@ -200,7 +200,8 @@ body:has(.ix-checkout) .app-main-viewport {
 }
 .ix-course-cover {
   height: 210px;
-  background: #182920;
+  background: var(--raised);
+  border-bottom: 1px solid var(--line);
   overflow: hidden;
   position: relative;
   isolation: isolate;
@@ -214,7 +215,7 @@ body:has(.ix-checkout) .app-main-viewport {
   font-size: 9px;
   letter-spacing: 2px;
   font-weight: 700;
-  color: #b2cebe;
+  color: var(--cobalt, var(--accent));
 }
 .ix-cover-copy strong {
   display: block;
@@ -224,9 +225,10 @@ body:has(.ix-checkout) .app-main-viewport {
   margin: 20px 0 12px;
   max-width: 220px;
   font-weight: 600;
+  color: var(--foreground);
 }
 .ix-cover-copy p {
-  color: #bbccbf;
+  color: var(--muted);
   font-size: 12px;
 }
 .ix-cover-chart {
@@ -246,8 +248,9 @@ body:has(.ix-checkout) .app-main-viewport {
   font:
     9px "IBM Plex Mono",
     monospace;
+  font-variant-numeric: tabular-nums;
   letter-spacing: 1.3px;
-  color: #b2cebe;
+  color: var(--muted);
 }
 .ix-cover-photo {
   object-fit: cover;
@@ -269,7 +272,7 @@ body:has(.ix-checkout) .app-main-viewport {
   display: flex;
   flex-wrap: wrap;
   gap: 18px;
-  color: #c2cdc5;
+  color: var(--muted);
   font-size: 12px;
   margin-top: 22px;
 }
@@ -291,15 +294,15 @@ body:has(.ix-checkout) .app-main-viewport {
   align-items: center;
   gap: 12px;
   font-size: 14px;
-  color: #c5cec8;
+  color: var(--foreground);
 }
 .ix-benefits svg {
-  color: #a3c7b2;
+  color: var(--cobalt, var(--accent));
   flex-shrink: 0;
 }
 .ix-review-summary {
   padding: 30px;
-  border: 1px solid #434343;
+  border: 1px solid var(--line);
   border-radius: 24px;
   background: var(--ix-card);
 }
@@ -313,16 +316,19 @@ body:has(.ix-checkout) .app-main-viewport {
   align-items: center;
   gap: 10px;
   padding: 14px 15px;
-  background: #1a3024;
-  border: 1px solid #315c42;
+  background: color-mix(in srgb, var(--cobalt, var(--accent)) 10%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--cobalt, var(--accent)) 32%, var(--line));
   border-radius: 10px;
-  color: #bde8cf;
+  color: var(--foreground);
   font-size: 13px;
   margin-bottom: 24px;
 }
+.ix-coupon-applied > svg:first-child,
+.ix-coupon-applied > svg:last-child {
+  color: var(--cobalt, var(--accent));
+}
 .ix-coupon-applied > svg:last-child {
   margin-left: auto;
-  color: var(--ix-accent);
 }
 .ix-price-list {
   display: grid;
@@ -346,7 +352,7 @@ body:has(.ix-checkout) .app-main-viewport {
 }
 .ix-price-list .ix-savings,
 .ix-price-list .ix-savings dd {
-  color: #85ddae;
+  color: var(--cobalt, var(--accent));
 }
 .ix-offer-note {
   margin-top: 16px;
@@ -393,12 +399,12 @@ body:has(.ix-checkout) .app-main-viewport {
 .ix-coupon-form input {
   width: 100%;
   min-width: 0;
-  border: 1px solid #4b4b4b;
+  border: 1px solid var(--line);
   border-radius: 10px;
   padding: 12px;
   font-size: 14px;
   color: var(--ix-text);
-  background: #171717;
+  background: var(--background);
 }
 .ix-coupon-form .ix-button {
   width: auto;
@@ -415,7 +421,7 @@ body:has(.ix-checkout) .app-main-viewport {
   color: var(--ix-muted);
 }
 .ix-terms input {
-  accent-color: var(--ix-accent);
+  accent-color: var(--cobalt, var(--accent));
   height: 18px;
   width: 18px;
   margin: 2px 0 0;
@@ -423,14 +429,15 @@ body:has(.ix-checkout) .app-main-viewport {
 }
 .ix-terms a {
   text-underline-offset: 3px;
-  color: #e0e7e2;
+  color: var(--foreground);
 }
 .ix-button {
   width: 100%;
   height: 52px;
   padding: 12px 18px;
   border: 1px solid transparent;
-  border-radius: 12px;
+  border-radius: 10px;
+  box-shadow: none;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -445,19 +452,23 @@ body:has(.ix-checkout) .app-main-viewport {
   flex-shrink: 0;
 }
 .ix-primary {
-  background: var(--ix-accent);
-  color: #061b12 !important;
+  background: var(--brand);
+  color: var(--accent-ink) !important;
+  border-color: var(--brand);
+  box-shadow: none;
 }
 .ix-primary:not(:disabled):hover {
-  background: #65e7b8;
+  background: var(--brand-hover, var(--brand));
+  border-color: var(--brand-hover, var(--brand));
 }
 .ix-secondary {
-  background: transparent;
-  color: var(--ix-text);
-  border-color: #525252;
+  background: var(--surface);
+  color: var(--foreground);
+  border-color: var(--line);
+  box-shadow: none;
 }
 .ix-secondary:not(:disabled):hover {
-  background: #292929;
+  background: var(--raised);
 }
 .ix-button + .ix-button {
   margin-top: 12px;
@@ -470,7 +481,7 @@ body:has(.ix-checkout) .app-main-viewport {
   margin: 14px 2px 0 !important;
 }
 .ix-gateway-explainer strong {
-  color: #d1dbd5;
+  color: var(--foreground);
   font-weight: 500;
 }
 .ix-secure-caption {
@@ -507,6 +518,7 @@ body:has(.ix-checkout) .app-main-viewport {
   font:
     11px "IBM Plex Mono",
     monospace;
+  font-variant-numeric: tabular-nums;
   color: var(--ix-subtle);
 }
 .ix-gateway-grid {
@@ -531,7 +543,7 @@ body:has(.ix-checkout) .app-main-viewport {
 }
 .ix-course-cover.is-compact {
   height: 164px;
-  border: 1px solid #3c5043;
+  border: 1px solid var(--line);
   border-radius: 14px;
   margin-top: 26px;
 }
@@ -586,12 +598,14 @@ body:has(.ix-checkout) .app-main-viewport {
   font-size: 12px;
   line-height: 20px;
   color: var(--ix-subtle);
+  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 .ix-order-reference strong {
   font:
     11px/20px "IBM Plex Mono",
     monospace;
+  font-variant-numeric: tabular-nums;
   display: block;
   margin-top: 8px;
   color: var(--ix-muted);
@@ -614,9 +628,10 @@ body:has(.ix-checkout) .app-main-viewport {
 .ix-payment-card,
 .ix-status-card {
   padding: 28px 34px;
-  border: 1px solid #424242;
+  border: 1px solid var(--line);
   border-radius: 24px;
   background: var(--ix-card);
+  box-shadow: none;
 }
 .ix-payment-top {
   display: flex;
@@ -633,9 +648,9 @@ body:has(.ix-checkout) .app-main-viewport {
   padding: 6px 10px;
   font-size: 11px;
   line-height: 18px;
-  background: #292d2a;
-  color: #c6d3ca;
-  border: 1px solid #434d46;
+  background: var(--raised);
+  color: var(--muted);
+  border: 1px solid var(--line);
 }
 .ix-status-chip::before {
   content: "";
@@ -645,14 +660,14 @@ body:has(.ix-checkout) .app-main-viewport {
   background: currentColor;
 }
 .ix-status-chip.is-amber {
-  color: #edc58b;
-  background: #302a20;
-  border-color: #665130;
+  color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 12%, var(--surface));
+  border-color: color-mix(in srgb, var(--gold) 32%, var(--line));
 }
 .ix-status-chip.is-success {
-  color: #ade8c5;
-  background: #1d3528;
-  border-color: #41694e;
+  color: var(--cobalt, var(--accent));
+  background: color-mix(in srgb, var(--cobalt, var(--accent)) 12%, var(--surface));
+  border-color: color-mix(in srgb, var(--cobalt, var(--accent)) 32%, var(--line));
 }
 .ix-expires {
   display: flex;
@@ -662,6 +677,7 @@ body:has(.ix-checkout) .app-main-viewport {
   font:
     12px "IBM Plex Mono",
     monospace;
+  font-variant-numeric: tabular-nums;
 }
 .ix-amount {
   text-align: center;
@@ -689,14 +705,15 @@ body:has(.ix-checkout) .app-main-viewport {
 .ix-qr-frame {
   width: 244px;
   height: 244px;
-  background: #fff;
+  background: #ffffff;
+  border: 1px solid var(--line);
   border-radius: 16px;
   padding: 0;
   overflow: hidden;
   margin: 0 auto;
   display: grid;
   place-items: center;
-  color: #222;
+  color: #0f172a;
   font-size: 14px;
 }
 .ix-qr-frame img {
@@ -720,11 +737,11 @@ body:has(.ix-checkout) .app-main-viewport {
   color: var(--ix-muted);
 }
 .ix-payee svg {
-  color: #9bd3b3;
+  color: var(--cobalt, var(--accent));
 }
 .ix-payee strong {
   font-weight: 600;
-  color: #e0e9e3;
+  color: var(--foreground);
 }
 .ix-upi-id {
   display: flex;
@@ -734,6 +751,7 @@ body:has(.ix-checkout) .app-main-viewport {
   font:
     12px "IBM Plex Mono",
     monospace;
+  font-variant-numeric: tabular-nums;
   color: var(--ix-muted);
   margin: 8px 0 24px;
   flex-wrap: wrap;
@@ -761,14 +779,14 @@ body:has(.ix-checkout) .app-main-viewport {
   text-align: left;
   gap: 14px;
   padding: 18px 20px;
-  border: 1px solid #444;
+  border: 1px solid var(--line);
   border-radius: 14px;
   margin-top: 18px;
-  background: #191919;
-  color: #c8d3cc;
+  background: var(--raised);
+  color: var(--foreground);
 }
 .ix-manual-shortcut:hover {
-  border-color: #83b99a;
+  border-color: var(--cobalt, var(--accent));
 }
 .ix-manual-shortcut > span {
   flex: 1;
@@ -821,17 +839,17 @@ body:has(.ix-checkout) .app-main-viewport {
   height: 64px;
   width: 64px;
   border-radius: 19px;
-  background: #243b2d;
-  color: #9cdbb6;
-  border: 1px solid #476851;
+  background: color-mix(in srgb, var(--cobalt, var(--accent)) 12%, var(--surface));
+  color: var(--cobalt, var(--accent));
+  border: 1px solid color-mix(in srgb, var(--cobalt, var(--accent)) 32%, var(--line));
   display: grid;
   place-items: center;
   margin: 0 auto 20px;
 }
 .ix-state-icon.is-amber {
-  background: #342d20;
-  color: #edc58b;
-  border-color: #655333;
+  background: color-mix(in srgb, var(--gold) 12%, var(--surface));
+  color: var(--gold);
+  border-color: color-mix(in srgb, var(--gold) 32%, var(--line));
 }
 .ix-status-card h2 {
   font-size: 30px;
@@ -856,8 +874,9 @@ body:has(.ix-checkout) .app-main-viewport {
   gap: 9px;
   align-items: flex-start;
   text-align: left;
-  color: #e3cda6 !important;
-  background: #2b281f;
+  color: var(--gold) !important;
+  background: color-mix(in srgb, var(--gold) 10%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--gold) 28%, var(--line));
   padding: 13px 15px;
   border-radius: 10px;
   font-size: 12px !important;
@@ -877,7 +896,7 @@ body:has(.ix-checkout) .app-main-viewport {
 .ix-reference-form > label {
   display: block;
   font-size: 14px;
-  color: #e2e8e4;
+  color: var(--foreground);
 }
 .ix-reference-form > label span {
   color: var(--ix-subtle);
@@ -888,16 +907,17 @@ body:has(.ix-checkout) .app-main-viewport {
 }
 .ix-reference-input input {
   width: 100%;
-  background: #171717;
-  border: 1px solid #67766d;
-  border-radius: 11px;
+  background: var(--background);
+  border: 1px solid var(--line);
+  border-radius: 10px;
   height: 54px;
   color: var(--ix-text);
   padding: 0 42px 0 15px;
   font-size: 16px;
+  font-variant-numeric: tabular-nums;
 }
 .ix-reference-input input::placeholder {
-  color: #a3afa8;
+  color: var(--muted);
 }
 .ix-reference-input > svg {
   position: absolute;
@@ -927,7 +947,7 @@ body:has(.ix-checkout) .app-main-viewport {
 }
 .ix-reference-example strong {
   font-size: 13px;
-  color: #d8e5dd;
+  color: var(--foreground);
   font-weight: 500;
 }
 .ix-reference-example p {
@@ -943,9 +963,9 @@ body:has(.ix-checkout) .app-main-viewport {
   margin-top: 18px !important;
 }
 .ix-error {
-  color: #ffb4ab !important;
-  background: #3a2020;
-  border: 1px solid #70443f;
+  color: var(--foreground) !important;
+  background: color-mix(in srgb, var(--gold) 12%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--gold) 36%, var(--line));
   padding: 12px 14px;
   border-radius: 10px;
   font-size: 13px;
@@ -956,10 +976,10 @@ body:has(.ix-checkout) .app-main-viewport {
 .ix-submitted-receipt {
   text-align: left;
   padding: 20px;
-  border: 1px solid #454b46;
+  border: 1px solid var(--line);
   border-radius: 14px;
   margin: 26px 0;
-  background: #191919;
+  background: var(--raised);
 }
 .ix-submitted-receipt > span {
   display: flex;
@@ -969,8 +989,8 @@ body:has(.ix-checkout) .app-main-viewport {
   color: var(--ix-muted);
 }
 .ix-submitted-receipt > span small {
-  background: #29362e;
-  color: #c5e0cd;
+  background: color-mix(in srgb, var(--cobalt, var(--accent)) 12%, var(--surface));
+  color: var(--cobalt, var(--accent));
   padding: 2px 7px;
   border-radius: 5px;
   font-size: 10px;
@@ -980,6 +1000,7 @@ body:has(.ix-checkout) .app-main-viewport {
   font:
     22px/32px "IBM Plex Mono",
     monospace;
+  font-variant-numeric: tabular-nums;
   margin: 18px 0 24px;
   overflow-wrap: anywhere;
 }
@@ -994,6 +1015,7 @@ body:has(.ix-checkout) .app-main-viewport {
 .ix-submitted-receipt dd {
   max-width: 65%;
   text-align: right;
+  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 .ix-verification-steps {
@@ -1004,7 +1026,7 @@ body:has(.ix-checkout) .app-main-viewport {
   gap: 19px;
   margin: 28px 0;
   font-size: 13px;
-  color: #c1d0c5;
+  color: var(--muted);
 }
 .ix-verification-steps li {
   display: flex;
@@ -1017,7 +1039,7 @@ body:has(.ix-checkout) .app-main-viewport {
 .ix-text-button {
   border: 0;
   background: transparent;
-  color: #c9ddd0;
+  color: var(--foreground);
   font-size: 12px !important;
   padding: 10px;
   margin-top: 8px;
@@ -1026,8 +1048,9 @@ body:has(.ix-checkout) .app-main-viewport {
 }
 .ix-success .ix-state-icon {
   border-radius: 50%;
-  background: var(--ix-accent);
-  color: #062f1b;
+  background: var(--brand);
+  color: var(--accent-ink);
+  border-color: var(--brand);
   height: 78px;
   width: 78px;
   margin-top: 10px;
@@ -1041,8 +1064,8 @@ body:has(.ix-checkout) .app-main-viewport {
   gap: 13px;
   align-items: center;
   text-align: left;
-  background: #202f25;
-  border: 1px solid #45634f;
+  background: var(--raised);
+  border: 1px solid var(--line);
   padding: 20px 17px;
   border-radius: 14px;
   margin: 30px 0;
@@ -1059,12 +1082,12 @@ body:has(.ix-checkout) .app-main-viewport {
   display: block;
   font-size: 12px;
   line-height: 20px;
-  color: #b4cdbd;
+  color: var(--muted);
   margin-top: 5px;
 }
 .ix-success-course svg {
   flex-shrink: 0;
-  color: #a0d3b4;
+  color: var(--cobalt, var(--accent));
 }
 .ix-receipt-link {
   display: inline-flex;
@@ -1237,8 +1260,8 @@ body:has(.ix-checkout) .app-main-viewport {
   }
   .ix-mobile-order {
     display: block;
-    border: 1px solid #454b46;
-    background: #222;
+    border: 1px solid var(--line);
+    background: var(--raised);
     border-radius: 12px;
   }
   .ix-mobile-order summary {
@@ -1273,7 +1296,7 @@ body:has(.ix-checkout) .app-main-viewport {
   }
   .ix-summary-toggle {
     font-size: 11px;
-    color: #c8d6ce;
+    color: var(--foreground);
     text-decoration: underline;
     text-underline-offset: 3px;
   }
