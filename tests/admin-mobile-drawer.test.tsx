@@ -267,4 +267,75 @@ describe("Admin mobile drawer & sign-out", () => {
       expect(refresh).toHaveBeenCalled();
     });
   });
+
+  it("applies aria-hidden and inert to drawer when closed and to background content when open, without stealing initial focus", async () => {
+    mockAdminUser();
+    render(<AdminWorkspace />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Open navigation menu" })).toBeInTheDocument();
+    });
+
+    const menuBtn = screen.getByRole("button", { name: "Open navigation menu" });
+    const drawer = document.getElementById("admin-drawer")!;
+    const sidebar = document.querySelector(".admin-sidebar")!;
+    const content = document.querySelector(".admin-content")!;
+
+    expect(menuBtn).not.toHaveFocus();
+    expect(drawer).toHaveAttribute("aria-hidden", "true");
+    expect(drawer).toHaveAttribute("inert");
+    expect(sidebar).not.toHaveAttribute("inert");
+    expect(content).not.toHaveAttribute("inert");
+
+    fireEvent.click(menuBtn);
+
+    expect(drawer).toHaveAttribute("aria-hidden", "false");
+    expect(drawer).not.toHaveAttribute("inert");
+    expect(sidebar).toHaveAttribute("inert");
+    expect(content).toHaveAttribute("inert");
+  });
+
+  it("restores focus to the menu button when closing via Escape, close button, nav item, or backdrop", async () => {
+    mockAdminUser();
+    render(<AdminWorkspace />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Open navigation menu" })).toBeInTheDocument();
+    });
+
+    const menuBtn = screen.getByRole("button", { name: "Open navigation menu" });
+    const drawer = document.getElementById("admin-drawer")!;
+
+    // 1. Escape key
+    fireEvent.click(menuBtn);
+    expect(drawer).toHaveClass("is-open");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(drawer).not.toHaveClass("is-open");
+    expect(menuBtn).toHaveFocus();
+
+    // 2. Close button
+    fireEvent.click(menuBtn);
+    expect(drawer).toHaveClass("is-open");
+    fireEvent.click(screen.getByRole("button", { name: "Close navigation menu" }));
+    expect(drawer).not.toHaveClass("is-open");
+    expect(menuBtn).toHaveFocus();
+
+    // 3. Nav item selection inside drawer
+    fireEvent.click(menuBtn);
+    expect(drawer).toHaveClass("is-open");
+    const studentsBtn = Array.from(drawer.querySelectorAll("button")).find((btn) =>
+      btn.textContent?.includes("Students"),
+    )!;
+    fireEvent.click(studentsBtn);
+    expect(drawer).not.toHaveClass("is-open");
+    expect(menuBtn).toHaveFocus();
+
+    // 4. Backdrop click
+    fireEvent.click(menuBtn);
+    expect(drawer).toHaveClass("is-open");
+    const backdrop = document.querySelector(".admin-drawer-overlay")!;
+    fireEvent.click(backdrop);
+    expect(drawer).not.toHaveClass("is-open");
+    expect(menuBtn).toHaveFocus();
+  });
 });

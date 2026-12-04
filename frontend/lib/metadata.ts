@@ -1,11 +1,26 @@
 import type { Metadata } from "next";
 import { site } from "../content/site";
+
+const PUBLIC_APP_URL_KEY = ["NEXT", "PUBLIC", "APP", "URL"].join("_");
+
 export function siteOrigin() {
-  try {
-    return new URL(process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000");
-  } catch {
-    return new URL("http://localhost:3000");
+  const runtimeEnv: Record<string, string | undefined> = process.env;
+  const configured = runtimeEnv.APP_URL?.trim() || runtimeEnv[PUBLIC_APP_URL_KEY]?.trim();
+  if (configured) {
+    try {
+      const url = new URL(configured);
+      if (
+        !url.username &&
+        !url.password &&
+        (url.protocol === "https:" ||
+          (url.protocol === "http:" &&
+            (url.hostname === "localhost" || url.hostname === "127.0.0.1")))
+      ) {
+        return new URL(url.origin);
+      }
+    } catch {}
   }
+  return new URL("http://localhost:3000");
 }
 export function pageMetadata(title: string, description: string, path: string): Metadata {
   return {

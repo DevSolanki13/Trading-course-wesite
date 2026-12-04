@@ -569,14 +569,21 @@ body:has(.admin-page) .site-footer {
     background: color-mix(in srgb, var(--background) 96%, #071018);
     border-right: 1px solid var(--line);
     box-shadow: 12px 0 36px rgba(0, 0, 0, 0.55);
+    visibility: hidden;
     transform: translateX(-100%);
-    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    transition:
+      transform 0.25s ease,
+      visibility 0s linear 0.25s;
     padding-top: env(safe-area-inset-top, 0px);
     padding-bottom: env(safe-area-inset-bottom, 0px);
     box-sizing: border-box;
   }
   .admin-drawer.is-open {
+    visibility: visible;
     transform: translateX(0);
+    transition:
+      transform 0.25s ease,
+      visibility 0s linear 0s;
   }
   .admin-drawer-header {
     display: flex;
@@ -709,6 +716,14 @@ body:has(.admin-page) .site-footer {
   }
   .admin-main {
     padding: 20px 16px max(32px, env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-drawer,
+  .admin-drawer.is-open,
+  .admin-drawer-overlay {
+    transition: none;
   }
 }
 

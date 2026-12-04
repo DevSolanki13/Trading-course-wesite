@@ -1,5 +1,5 @@
 import "server-only";
-import { createAdminClient } from "../database/supabase";
+import { createPgAdminClient } from "../database/postgres";
 import { admitted } from "../auth/session";
 import { AuthError } from "../auth/http";
 import { hasCourseAccess, refundEligibility, snapshotMatches } from "./policy";
@@ -130,7 +130,7 @@ export function courseView(row: Row, account: LearningAccount | null): CourseVie
   };
 }
 export async function loadCourse(slug: string, account: LearningAccount | null) {
-  const { data, error } = await createAdminClient()
+  const { data, error } = await createPgAdminClient()
     .from("courses")
     .select(graphSelect)
     .eq("slug", slug)
@@ -227,21 +227,32 @@ export async function library(account: LearningAccount): Promise<LibraryView> {
   };
 }
 export async function lessonAccess(lessonId: string, account: LearningAccount | null) {
-  const admin = createAdminClient();
+  const admin = createPgAdminClient();
   const { data: lesson, error } = await admin
-    .from("lessons")
+    .from<{
+      id: string;
+      module_id: string;
+      title: string;
+      is_preview: boolean;
+      published: boolean;
+      duration_seconds: number;
+    }>("lessons")
     .select("id,module_id,title,is_preview,published,duration_seconds")
     .eq("id", lessonId)
     .maybeSingle();
   if (error) throw new AuthError(503, "Lesson information is unavailable.");
   if (!lesson?.published) throw new AuthError(404, "Lesson not found.");
   const { data: module } = await admin
-    .from("modules")
+    .from<{ course_id: string }>("modules")
     .select("course_id")
     .eq("id", lesson.module_id)
     .single();
   const { data: course } = module
-    ? await admin.from("courses").select("id,status").eq("id", module.course_id).single()
+    ? await admin
+        .from<{ id: string; status: string }>("courses")
+        .select("id,status")
+        .eq("id", module.course_id)
+        .single()
     : { data: null };
   if (course?.status !== "published") throw new AuthError(404, "Lesson not found.");
   if (

@@ -15,7 +15,7 @@ const db = vi.hoisted(() => ({
   rpc: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
-vi.mock("../backend/database/supabase", () => ({ createAdminClient: () => db }));
+vi.mock("../backend/database/postgres", () => ({ createPgAdminClient: () => db }));
 vi.mock("../backend/purchase/mode.ts", () => ({ localDemoEnabled: () => false }));
 
 const pending: PurchaseOrder = {
@@ -56,13 +56,13 @@ function Harness({
       syncing={state.syncing}
       error={state.error}
       onRefresh={state.refresh}
-      onBrowseCourses={() => { }}
+      onBrowseCourses={() => {}}
     />
   );
 }
 async function mount(props: { orders?: PurchaseOrder[]; active?: boolean } = {}) {
   const view = render(<Harness {...props} />);
-  await act(async () => { });
+  await act(async () => {});
   return view;
 }
 beforeEach(() => {
@@ -206,7 +206,7 @@ describe("billing refresh and reconciliation", () => {
     expect(screen.getByRole("link", { name: "View receipt" })).toBeVisible();
     request.mockResolvedValue(response({ orders: [paid] }));
     fireEvent.click(screen.getByRole("button", { name: "Refresh payments" }));
-    await act(async () => { });
+    await act(async () => {});
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
   it("does not display success until the refreshed database order is paid", async () => {
@@ -223,7 +223,7 @@ describe("billing refresh and reconciliation", () => {
     const view = await mount({ active: false });
     expect(request).not.toHaveBeenCalled();
     view.rerender(<Harness active />);
-    await act(async () => { });
+    await act(async () => {});
     expect(screen.getByRole("link", { name: "View receipt" })).toBeVisible();
   });
   it("aborts requests and stops polling after the tab closes", async () => {

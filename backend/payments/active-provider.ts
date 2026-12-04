@@ -11,9 +11,9 @@ export async function activeCheckoutProviderName(): Promise<"upi" | "razorpay"> 
       ).rows[0];
       return row?.payment_provider === "razorpay" ? "razorpay" : "upi";
     }
-    const { createAdminClient } = await import("../database/supabase.ts");
-    const { data } = await createAdminClient()
-      .from("site_settings")
+    const { createPgAdminClient } = await import("../database/postgres.ts");
+    const { data } = await createPgAdminClient()
+      .from<{ payment_provider: string | null }>("site_settings")
       .select("payment_provider")
       .eq("id", true)
       .maybeSingle();

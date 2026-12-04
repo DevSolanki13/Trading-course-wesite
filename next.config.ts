@@ -4,8 +4,10 @@ const nextConfig: NextConfig = {
   distDir: process.env.LOCAL_DEMO === "true" ? ".next-demo" : ".next",
   env: {
     PAYMENT_MODE: process.env.PAYMENT_MODE || "upi",
-    ALLOW_MOCK_PAYMENTS: process.env.ALLOW_MOCK_PAYMENTS ?? "true",
-    ALLOW_TEST_PAYMENTS: process.env.ALLOW_TEST_PAYMENTS ?? "true",
+    ALLOW_MOCK_PAYMENTS:
+      process.env.ALLOW_MOCK_PAYMENTS ?? (process.env.NODE_ENV === "production" ? "false" : "true"),
+    ALLOW_TEST_PAYMENTS:
+      process.env.ALLOW_TEST_PAYMENTS ?? (process.env.NODE_ENV === "production" ? "false" : "true"),
   },
   turbopack: {},
   webpack(config, { dev }) {
@@ -19,9 +21,13 @@ const nextConfig: NextConfig = {
     return config;
   },
   poweredByHeader: false,
-  serverExternalPackages: ["@electric-sql/pglite"],
+  serverExternalPackages: ["@electric-sql/pglite", "bcryptjs"],
   outputFileTracingIncludes: {
-    "/*": ["./public/brand/indianxtrade-logo-light.jpg"],
+    "/*": [
+      "./public/brand/indianxtrade-logo-light.jpg",
+      "./backend/auth/password-worker.cjs",
+      "./node_modules/bcryptjs/**/*",
+    ],
     "/api/orders/*/document": ["./backend/assets/fonts/*.ttf"],
   },
   outputFileTracingExcludes: {
@@ -51,9 +57,6 @@ const nextConfig: NextConfig = {
             value:
               'camera=(), microphone=(), geolocation=(), display-capture=(), picture-in-picture=(), encrypted-media=(self "https://player.vdocipher.com"), fullscreen=(self "https://player.vdocipher.com")',
           },
-          ...(process.env.NEXT_PUBLIC_APP_URL?.startsWith("https://")
-            ? [{ key: "Strict-Transport-Security", value: "max-age=31536000" }]
-            : []),
         ],
       },
       {

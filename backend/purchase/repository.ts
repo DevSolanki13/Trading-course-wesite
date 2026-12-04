@@ -4,6 +4,75 @@ import type {
   PurchaseOrder,
   PurchaseLessonContent,
 } from "../../shared/purchase.ts";
+
+const COUPON_ERROR_MESSAGES = {
+  COUPON_INVALID: "This coupon code is invalid or inactive.",
+  COUPON_EXPIRED: "This coupon code has expired.",
+  COUPON_COURSE_MISMATCH: "This coupon code does not apply to this course.",
+  COUPON_LIMIT_REACHED: "This coupon has reached its usage limit.",
+  COUPON_MISMATCH: "Your saved checkout already uses a different coupon.",
+  COUPON_MIN_SUBTOTAL: "The order total after applying this coupon is below the minimum allowed.",
+} as const;
+
+export type CouponErrorCode = keyof typeof COUPON_ERROR_MESSAGES;
+
+const COUPON_PREFIX_RE =
+  /^(?:ERROR:\s*)?(COUPON_INVALID|COUPON_EXPIRED|COUPON_COURSE_MISMATCH|COUPON_LIMIT_REACHED|COUPON_MISMATCH|COUPON_MIN_SUBTOTAL):/;
+
+function isCouponErrorCode(value: unknown): value is CouponErrorCode {
+  return typeof value === "string" && value in COUPON_ERROR_MESSAGES;
+}
+
+export function parsePurchaseDomainError(
+  error: unknown,
+): { code: CouponErrorCode; message: string } | null {
+  if (!error || typeof error !== "object") return null;
+  const candidate = error as { code?: unknown; domainCode?: unknown; message?: unknown };
+  if (isCouponErrorCode(candidate.domainCode)) {
+    return { code: candidate.domainCode, message: COUPON_ERROR_MESSAGES[candidate.domainCode] };
+  }
+  if (isCouponErrorCode(candidate.code)) {
+    return { code: candidate.code, message: COUPON_ERROR_MESSAGES[candidate.code] };
+  }
+  if (candidate.code === "22023" && typeof candidate.message === "string") {
+    const match = candidate.message.match(COUPON_PREFIX_RE);
+    if (match && isCouponErrorCode(match[1])) {
+      return { code: match[1], message: COUPON_ERROR_MESSAGES[match[1]] };
+    }
+  }
+  return null;
+}
+
+function mapPurchaseDbError(
+  error: unknown,
+): Error & { code?: string; domainCode?: CouponErrorCode } {
+  const err = error as { code?: unknown; message?: unknown } | null;
+  const pgCode = typeof err?.code === "string" ? err.code : undefined;
+  const rawMessage = typeof err?.message === "string" ? err.message : "";
+  if (pgCode === "23505") {
+    return Object.assign(new Error("You already own this course."), { code: "23505" });
+  }
+  if (pgCode === "42501") {
+    return Object.assign(new Error("Purchase to unlock this course."), { code: "42501" });
+  }
+  if (pgCode === "22023") {
+    const parsed = parsePurchaseDomainError({ code: pgCode, message: rawMessage });
+    if (parsed) {
+      return Object.assign(new Error(parsed.message), {
+        code: "22023",
+        domainCode: parsed.code,
+      });
+    }
+    return Object.assign(
+      new Error("Check your saved order or course configuration before retrying."),
+      { code: "22023" },
+    );
+  }
+  return Object.assign(new Error("Purchase service temporarily unavailable."), {
+    ...(pgCode ? { code: pgCode } : {}),
+  });
+}
+
 export async function purchaseRpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
   if (!/^purchase_[a-z_]+$/.test(name) || Object.keys(args).some((key) => !/^p_[a-z_]+$/.test(key)))
     throw new Error("Invalid purchase operation");
@@ -11,27 +80,19 @@ export async function purchaseRpc<T>(name: string, args: Record<string, unknown>
     const { localDatabase } = await import("../local/database.ts");
     const db = await localDatabase();
     const keys = Object.keys(args);
-    const result = await db.query<{ result: T }>(
-      `select public.${name}(${keys.map((key, i) => `${key}=>$${i + 1}`).join(",")})as result`,
-      Object.values(args),
-    );
-    return result.rows[0].result;
+    try {
+      const result = await db.query<{ result: T }>(
+        `select public.${name}(${keys.map((key, i) => `${key}=>$${i + 1}`).join(",")})as result`,
+        Object.values(args),
+      );
+      return result.rows[0].result;
+    } catch (error) {
+      throw mapPurchaseDbError(error);
+    }
   }
-  const { createAdminClient } = await import("../database/supabase");
-  const result = await createAdminClient().rpc(name, args);
-  if (result.error)
-    throw Object.assign(
-      new Error(
-        result.error.code === "23505"
-          ? "You already own this course."
-          : result.error.code === "42501"
-            ? "Purchase to unlock this course."
-            : result.error.code === "22023"
-              ? "Check your saved order or course configuration before retrying."
-              : "Purchase service temporarily unavailable.",
-      ),
-      { code: result.error.code },
-    );
+  const { createPgAdminClient } = await import("../database/postgres");
+  const result = await createPgAdminClient().rpc(name, args);
+  if (result.error) throw mapPurchaseDbError(result.error);
   return result.data as T;
 }
 export const purchaseCatalog = (userId: string | null = null) =>
@@ -51,6 +112,12 @@ export const purchaseQuoteCoupon = (course: string, code: string, userId: string
     p_user: userId,
     p_course: course,
     p_code: code,
+  });
+export const purchaseReleaseClaim = (userId: string, orderId: string, claim: string) =>
+  purchaseRpc<void>("purchase_release_claim", {
+    p_user: userId,
+    p_order: orderId,
+    p_claim: claim,
   });
 export async function purchaseOrder(id: string, userId: string) {
   const order = await purchaseRpc<PurchaseOrder | null>("purchase_read", {

@@ -5,12 +5,14 @@ import { sharedUpiGateway } from "../payments/indianxtrade";
 import { reconcileGatewayPurchase } from "../purchase/upi-gateway";
 import { z } from "zod";
 import { AuthError, body, failure, json, limit } from "../auth/http";
+import { resolveRuntimeOrigin } from "../auth/cookies";
 import { purchaseOrigin } from "../local/http";
 import { localRateLimit } from "../local/auth";
 import { localDemoEnabled } from "../purchase/mode";
 import { purchaseUser } from "../purchase/session";
 import { createPurchase, settlePurchase } from "../purchase/service";
 import {
+  parsePurchaseDomainError,
   purchaseCatalog,
   purchaseCourse,
   purchaseLesson,
@@ -114,9 +116,11 @@ export async function purchaseRequest(request: Request) {
         activeProvider === "razorpay"
           ? getCheckoutProvider(process.env, user.id, "razorpay")
           : getCheckoutProvider(process.env, user.id);
-      const origin = process.env.NEXT_PUBLIC_APP_URL
-        ? new URL(process.env.NEXT_PUBLIC_APP_URL).origin
-        : url.origin;
+      const configuredOrigin = resolveRuntimeOrigin();
+      if (process.env.NODE_ENV === "production" && !configuredOrigin) {
+        throw new AuthError(503, "Secure application URL is not configured.");
+      }
+      const origin = configuredOrigin ?? url.origin;
       const order = await createPurchase(user, input.courseId, origin, input.coupon);
       return json({
         order,
@@ -155,11 +159,11 @@ export async function purchaseRequest(request: Request) {
       const verified = await provider.verifyPayment(
         provider.name === "mock"
           ? {
-            providerOrderId: order.providerOrderId,
-            amount: order.amount,
-            currency: order.currency,
-            outcome: input.outcome,
-          }
+              providerOrderId: order.providerOrderId,
+              amount: order.amount,
+              currency: order.currency,
+              outcome: input.outcome,
+            }
           : input.payment,
       );
       if (
@@ -224,6 +228,11 @@ export async function purchaseRequest(request: Request) {
         );
     }
     if (error && typeof error === "object" && "code" in error) {
+      const domainError =
+        typeof parsePurchaseDomainError === "function" ? parsePurchaseDomainError(error) : null;
+      if (domainError) {
+        return json({ error: domainError.message, code: domainError.code }, 400);
+      }
       if (error.code === "23505")
         return json({ error: "You already own this course.", code: "ALREADY_OWNED" }, 409);
       if (error.code === "42501")

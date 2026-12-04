@@ -35,7 +35,9 @@ export function AuthForm({
   const [message, setMessage] = useState(notice);
   const [google, setGoogle] = useState(false);
   const [demoHint, setDemoHint] = useState(false);
+  const [canonicalOrigin, setCanonicalOrigin] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [showSecretKey, setShowSecretKey] = useState(false);
   const [showConfirmation, setShowConfirmation] = useState(false);
   useEffect(() => {
     if (!["login", "signup", "forgot"].includes(mode)) return;
@@ -43,8 +45,10 @@ export function AuthForm({
     fetch("/api/auth/options")
       .then((response) => response.json())
       .then((data) => {
-        if (live) setGoogle(data.googleEnabled === true);
-        if (live) setDemoHint(data.demoLoginHint === true);
+        if (!live) return;
+        setGoogle(data.googleEnabled === true);
+        setDemoHint(data.demoLoginHint === true);
+        if (typeof data.appOrigin === "string") setCanonicalOrigin(data.appOrigin);
       })
       .catch(() => {});
     return () => {
@@ -62,7 +66,9 @@ export function AuthForm({
     confirm: "Confirm your email link",
   };
   const descriptions = {
-    login: "Sign in to your learning space.",
+    login: admin
+      ? "Sign in with your staff email, password, and Admin Secret Key."
+      : "Sign in to your learning space.",
     signup: "Your first step towards a clearer learning process.",
     forgot: demoHint
       ? "Password recovery is unavailable in the local demo. Use the demo account or create a fresh test account."
@@ -94,24 +100,22 @@ export function AuthForm({
     try {
       let payload: Record<string, unknown>;
       let endpoint: string = mode;
-      if (mode === "login")
+      if (mode === "login") {
+        const enteredSecretKey = admin
+          ? String(form.get("secretKey") ?? secretKey ?? "").trim()
+          : undefined;
+        if (admin && !enteredSecretKey) {
+          throw new Error("Please enter the Admin Secret Key.");
+        }
         payload = {
           email: form.get("email"),
           password: form.get("password"),
           remember: form.get("remember") === "on",
           next,
           admin,
-          ...(admin
-            ? {
-                secretKey:
-                  secretKey ||
-                  (typeof window !== "undefined"
-                    ? sessionStorage.getItem("admin_secret_key") || ""
-                    : ""),
-              }
-            : {}),
+          ...(admin ? { secretKey: enteredSecretKey } : {}),
         };
-      else if (mode === "signup")
+      } else if (mode === "signup")
         payload = {
           name: form.get("name"),
           email: form.get("email"),
@@ -142,6 +146,24 @@ export function AuthForm({
   async function googleSignIn() {
     setPending(true);
     setError("");
+    const canonicalApp = canonicalOrigin.trim();
+    if (typeof window !== "undefined" && canonicalApp) {
+      try {
+        const canonical = new URL(canonicalApp);
+        if (
+          window.location.hostname === "127.0.0.1" &&
+          canonical.hostname === "localhost" &&
+          canonical.protocol === window.location.protocol &&
+          canonical.port === window.location.port
+        ) {
+          const target = new URL(window.location.href);
+          target.hostname = canonical.hostname;
+          target.searchParams.set("oauthHost", "localhost");
+          window.location.assign(target.toString());
+          return;
+        }
+      } catch {}
+    }
     try {
       const checkbox = document.querySelector<HTMLInputElement>("#remember");
       const data = await request("google", { next, admin, remember: checkbox?.checked ?? false });
@@ -241,6 +263,31 @@ export function AuthForm({
             </div>
           </label>
         )}
+        {admin && mode === "login" && (
+          <label htmlFor="secretKey">
+            Admin Secret Key
+            <div className="auth-password-wrapper">
+              <input
+                id="secretKey"
+                name="secretKey"
+                type={showSecretKey ? "text" : "password"}
+                autoComplete="off"
+                required
+                defaultValue={secretKey || undefined}
+                placeholder="Enter admin secret key"
+              />
+              <button
+                type="button"
+                className="auth-password-toggle"
+                onClick={() => setShowSecretKey((prev) => !prev)}
+                aria-label={showSecretKey ? "Hide admin secret key" : "Show admin secret key"}
+                title={showSecretKey ? "Hide admin secret key" : "Show admin secret key"}
+              >
+                {showSecretKey ? <EyeSlash size={19} /> : <Eye size={19} />}
+              </button>
+            </div>
+          </label>
+        )}
         {mode === "reset" && (
           <label htmlFor="confirmation">
             Confirm new password
@@ -322,7 +369,7 @@ export function AuthForm({
           <p className="auth-field-help">Open the original email link, or request a new one.</p>
         )}
       </form>
-      {(mode === "login" || mode === "signup") && (
+      {!admin && (mode === "login" || mode === "signup") && (
         <>
           <div className="auth-divider">
             <span />
@@ -341,16 +388,18 @@ export function AuthForm({
           </button>
         </>
       )}
-      <div className="auth-card-footer">
-        {mode === "login" ? (
-          <p>
-            New to indianXtrade?{" "}
-            <Link href={`/signup?next=${encodeURIComponent(next)}`}>Create an account</Link>
-          </p>
-        ) : (
-          <Link href={admin ? "/admin/login" : "/login"}>Back to sign-in</Link>
-        )}
-      </div>
+      {(!admin || mode !== "login") && (
+        <div className="auth-card-footer">
+          {mode === "login" ? (
+            <p>
+              New to indianXtrade?{" "}
+              <Link href={`/signup?next=${encodeURIComponent(next)}`}>Create an account</Link>
+            </p>
+          ) : (
+            <Link href={admin ? "/admin/login" : "/login"}>Back to sign-in</Link>
+          )}
+        </div>
+      )}
       <p className="auth-legal">
         Read our <Link href="/privacy">privacy policy</Link> and{" "}
         <Link href="/terms">terms of use</Link>.

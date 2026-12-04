@@ -74,6 +74,15 @@ try {
   }
   await page.goto(`${origin}/login`);
   await page.screenshot({ path: ".impeccable/review/login-mobile.png", fullPage: true });
+  step = "admin login passkey form";
+  await page.goto(`${origin}/admin/login`, { waitUntil: "networkidle" });
+  await page.getByRole("heading", { name: "Administrator Login" }).waitFor();
+  assert.equal(await page.getByLabel("Email address", { exact: true }).count(), 0);
+  assert.equal(await page.getByLabel("Password", { exact: true }).count(), 0);
+  assert.equal(await page.getByLabel("Admin Secret Passkey *", { exact: true }).count(), 1);
+  assert.equal(await page.getByRole("button", { name: /Google/i }).count(), 0);
+  assert.equal(await page.getByRole("link", { name: /Create an account/i }).count(), 0);
+  assert.equal(await page.locator("main").count(), 1);
   step = "disposable account UI";
   const email = `phase2-ui-${randomUUID()}@example.invalid`;
   const password = `Aa9-${randomBytes(20).toString("hex")}`;

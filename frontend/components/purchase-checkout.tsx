@@ -51,6 +51,7 @@ export function PurchaseCheckout({
     null,
   );
   const [couponBusy, setCouponBusy] = useState(false);
+  const [couponError, setCouponError] = useState("");
   const paying = useRef(false);
   const [retryAt, setRetryAt] = useState<number | null>(null);
   const [setupBlocked, setSetupBlocked] = useState(false);
@@ -63,6 +64,7 @@ export function PurchaseCheckout({
     setOrder(saved);
     if (saved.couponCode !== undefined) {
       setCoupon(saved.couponCode ?? "");
+      setCouponError("");
       setCouponApplied(
         saved.couponCode
           ? {
@@ -81,7 +83,7 @@ export function PurchaseCheckout({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
-    const data = await r.json();
+    const data = await r.json().catch(() => ({}));
     if (r.status === 401) {
       router.push(`/login?redirect=${encodeURIComponent(`/checkout/${course.id}`)}`);
       throw new Error("Please sign in to continue.");
@@ -98,7 +100,10 @@ export function PurchaseCheckout({
           setRetryAt(Date.now() + data.retryAfter * 1000);
       }
       throw new Error(
-        (data.error ?? "Payment could not be confirmed. Check your saved order.") +
+        (data.error ??
+          (action === "quote"
+            ? "Coupon could not be applied."
+            : "Payment could not be confirmed. Check your saved order.")) +
           (data.reference ? ` Support reference: ${data.reference}` : ""),
       );
     }
@@ -122,6 +127,7 @@ export function PurchaseCheckout({
     paying.current = true;
     setBusy(true);
     setError("");
+    setCouponError("");
     try {
       let saved = order;
       let activeKeyId = razorpayKeyId;
@@ -196,14 +202,16 @@ export function PurchaseCheckout({
     }
   }
   async function applyCoupon() {
+    const code = coupon.trim();
+    if (!code || couponBusy || order) return;
     setCouponBusy(true);
-    setError("");
+    setCouponError("");
     try {
-      const quote = await api("quote", { courseId: course.id, coupon: coupon.trim() });
-      setCouponApplied({ code: coupon.trim(), discount: quote.discount });
+      const quote = await api("quote", { courseId: course.id, coupon: code });
+      setCouponApplied({ code, discount: quote.discount });
     } catch (reason) {
       setCouponApplied(null);
-      setError(reason instanceof Error ? reason.message : "Coupon could not be applied.");
+      setCouponError(reason instanceof Error ? reason.message : "Coupon could not be applied.");
     } finally {
       setCouponBusy(false);
     }
@@ -243,7 +251,7 @@ export function PurchaseCheckout({
                 className="ix-coupon-form"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  if (coupon.trim() && !couponBusy && !order) void applyCoupon();
+                  void applyCoupon();
                 }}
               >
                 <label htmlFor="ix-coupon">Have a coupon?</label>
@@ -255,9 +263,12 @@ export function PurchaseCheckout({
                     onChange={(event) => {
                       setCoupon(event.target.value.toUpperCase());
                       setCouponApplied(null);
+                      setCouponError("");
                     }}
                     placeholder="Enter coupon code"
                     aria-label="Coupon code"
+                    aria-describedby={couponError ? "ix-coupon-error" : undefined}
+                    aria-invalid={couponError ? true : undefined}
                     disabled={busy || couponBusy || !!order}
                   />
                   <button
@@ -268,6 +279,11 @@ export function PurchaseCheckout({
                     {couponBusy ? "Checking…" : "Apply"}
                   </button>
                 </div>
+                {couponError && (
+                  <p id="ix-coupon-error" className="ix-error" role="alert">
+                    {couponError}
+                  </p>
+                )}
                 {couponApplied && (
                   <p className="ix-input-help">Coupon {couponApplied.code} applied.</p>
                 )}
@@ -361,39 +377,34 @@ export function PurchaseCheckout({
           <p>Have a coupon?</p>
           <div className="checkout-coupon-row">
             <input
+              id="ix-coupon"
               value={coupon}
               maxLength={32}
               onChange={(event) => {
                 setCoupon(event.target.value.toUpperCase());
                 setCouponApplied(null);
+                setCouponError("");
               }}
               placeholder="Enter coupon code"
               aria-label="Coupon code"
+              aria-describedby={couponError ? "ix-coupon-error" : undefined}
+              aria-invalid={couponError ? true : undefined}
               disabled={busy || couponBusy || !!order}
             />
             <button
               className="button button-secondary"
               type="button"
               disabled={!coupon.trim() || busy || couponBusy || !!order}
-              onClick={async () => {
-                setCouponBusy(true);
-                setError("");
-                try {
-                  const quote = await api("quote", { courseId: course.id, coupon: coupon.trim() });
-                  setCouponApplied({ code: coupon.trim(), discount: quote.discount });
-                } catch (reason) {
-                  setCouponApplied(null);
-                  setError(
-                    reason instanceof Error ? reason.message : "Coupon could not be applied.",
-                  );
-                } finally {
-                  setCouponBusy(false);
-                }
-              }}
+              onClick={() => void applyCoupon()}
             >
               {couponBusy ? "Checking…" : "Apply"}
             </button>
           </div>
+          {couponError && (
+            <p id="ix-coupon-error" className="auth-error" role="alert">
+              {couponError}
+            </p>
+          )}
           {couponApplied ? (
             <p className="checkout-note">Coupon {couponApplied.code} applied.</p>
           ) : (
@@ -404,6 +415,7 @@ export function PurchaseCheckout({
               onClick={() => {
                 setCoupon("");
                 setCouponApplied(null);
+                setCouponError("");
               }}
             >
               I don’t have a coupon

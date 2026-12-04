@@ -30,7 +30,7 @@ export const legalPages = {
       },
       {
         title: "Prices and payment",
-        body: "Course prices are shown in Indian Rupees on the Platform, including any applicable taxes stated at checkout. Payments are processed securely by our payment partner, Instamojo; we do not store your card, UPI or bank credentials. You agree to pay through legitimate sources of funds and accepted Payment Instruments, and to provide accurate payment details. Course access is granted only after the payment is confirmed.",
+        body: "Course prices are shown in Indian Rupees on the Platform, including any applicable taxes stated at checkout. Payments are processed securely through UPI or Razorpay; we do not store your card, UPI or bank credentials. You agree to pay through legitimate sources of funds and accepted Payment Instruments, and to provide accurate payment details. Course access is granted only after the payment is confirmed.",
       },
       {
         title: "Your responsibilities",
@@ -69,31 +69,31 @@ export const legalPages = {
   privacy: {
     title: "Privacy policy",
     intro:
-      "A clear view of the information this preview uses, and the services planned for launch.",
+      "How indianXtrade collects, uses, and protects your account, purchase, and learning data.",
     sections: [
       {
-        title: "Current preview",
-        body: "This staging preview supports account registration, email verification, password recovery, profile editing and device management. Payments, contact-message submission and mailing-list signup remain unavailable. The risk exercise runs locally; its input is not submitted. Hosting infrastructure may process routine request information such as IP address, browser details and error logs.",
+        title: "Information we collect",
+        body: "When you register, sign in, or enrol in a course, we collect your name, email address, and optional phone number along with authentication and device-session records. Hosting infrastructure and our web server process routine request information such as IP address, browser headers, and error logs for security and rate limiting.",
       },
       {
         title: "Cookies and local preferences",
-        body: "The theme switch stores your choice in local storage. Necessary HttpOnly cookies maintain authentication, remember-me, OAuth and short-lived password recovery. Remember-me can persist for up to 30 days; without it, authentication cookies last for the browser session and server admission expires after 12 hours. Sign out or clear site data to remove local credentials; use Sign out all devices to revoke other sessions. This preview has no advertising pixels or third-party marketing analytics.",
+        body: "The theme switch stores your preference in browser local storage. Essential HttpOnly cookies maintain your session, remember-me status, OAuth state, and short-lived password recovery tokens. Remember-me can persist for up to 30 days; without it, session cookies expire with the browser session and server admission expires after 12 hours. Sign out or use Sign out all devices in your account to revoke sessions. No third-party advertising pixels are used.",
       },
       {
-        title: "Account and future purchase information",
-        body: "Accounts process your name, email, optional phone, authentication details, device labels, session timestamps and security audit events. Enrolled learning records include resume positions, completion checkmarks and bounded unique watched ranges. Rate limiting uses keyed hashes of request identifiers. Email-action verifiers are encrypted and links expire after 30 minutes. Payments remain unavailable; future card or UPI credentials will be handled by the payment provider.",
+        title: "Account, order and learning records",
+        body: "Enrolled learning records include lesson resume positions, completion status, and bounded unique watched ranges used strictly for course progress and refund-eligibility checks. Order and tax records store purchase snapshots and receipts. Rate limiting uses keyed cryptographic hashes, email verification tokens are encrypted, and password-reset links expire after 30 minutes.",
       },
       {
         title: "Service providers",
-        body: "Staging accounts use Supabase for database and authentication, Resend for account messages when the sender is authorised, and VdoCipher for protected lessons. Google sign-in uses the configured identity provider. UPI is used for course checkout; Vercel is the planned host. Final processor arrangements, retention periods, international transfers and lawful processing grounds require owner review before public release.",
+        body: "Accounts and course records are hosted on our self-managed PostgreSQL database. Course payments are processed via UPI or Razorpay; transactional emails are delivered via Resend or configured SMTP; Google OAuth is used for optional Google sign-in; and VdoCipher streams protected course videos.",
       },
       {
         title: "Video protection",
-        body: "When an authenticated learner starts a lesson, their account email is sent to VdoCipher to display a moving personalised watermark. Guests viewing published previews receive a public-preview watermark. VdoCipher also processes the browser and playback information needed for protected streaming. Progress is recorded separately in this application's database. DRM reduces copying but cannot guarantee prevention of screen recording.",
+        body: "When an authenticated learner watches a lesson, their account email is sent to VdoCipher to display a moving personalised watermark. Guests viewing free preview lessons receive a public-preview watermark. VdoCipher processes the browser and playback metadata required for protected streaming.",
       },
       {
-        title: "Your choices and requests",
-        body: "Final account correction, deletion, retention and grievance procedures must be confirmed with the business owner. The privacy contact has not yet been supplied. Do not provide sensitive or personal information through unofficial channels. Material changes to processing should be reflected in this policy before release.",
+        title: "Your choices and contact",
+        body: "You may update your profile details, review your orders, or manage active devices from your account page. For privacy, data correction, or account inquiries, contact us at support@indianxtrade.com or via the Contact page.",
       },
     ],
   },
@@ -147,15 +147,15 @@ export const legalPages = {
       },
       {
         title: "No promised results",
-        body: "There is no assurance that a strategy, example or course will produce profit. Past performance, hypothetical calculations and examples do not predict future outcomes. The illustrative risk calculator demonstrates arithmetic, not a position recommendation.",
+        body: "There is no assurance that a strategy, example or course will produce profit. Past performance, hypothetical calculations and examples do not predict future outcomes.",
       },
       {
-        title: "Examples and preview material",
-        body: "Some preview catalogue material, prices and conceptual imagery are illustrative. Published course records and genuine owner-approved content are identified separately. Neither kind of material is evidence of real trades, student results or guaranteed returns. No invented testimonials or credentials are presented.",
+        title: "Examples and course material",
+        body: "Charts, market case studies, and lesson examples are provided strictly for educational illustration and do not represent live trade recommendations or guaranteed returns.",
       },
       {
-        title: "Registration and business review",
-        body: "The instructor’s identity and regulatory registration status have not been supplied. Nothing in this preview should be read as SEBI approval or a claim of registration. The business owner must verify relevant current rules and disclosures before publishing or selling regulated content. A disclaimer alone does not establish compliance.",
+        title: "Regulatory status",
+        body: "indianXtrade provides structured educational content only and is not a SEBI-registered investment adviser or research analyst. Always consult a qualified financial adviser before making investment decisions.",
       },
     ],
   },

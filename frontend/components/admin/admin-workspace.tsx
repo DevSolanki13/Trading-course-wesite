@@ -24,23 +24,15 @@ const panelLoaders = {
   operations: () => import("./operations-panel"),
 } as const;
 
-const CourseManager = dynamic(() =>
-  panelLoaders.courses().then((module) => module.CourseManager),
-);
-const OverviewPanel = dynamic(() =>
-  panelLoaders.overview().then((module) => module.OverviewPanel),
-);
-const StudentsPanel = dynamic(() =>
-  panelLoaders.students().then((module) => module.StudentsPanel),
-);
+const CourseManager = dynamic(() => panelLoaders.courses().then((module) => module.CourseManager));
+const OverviewPanel = dynamic(() => panelLoaders.overview().then((module) => module.OverviewPanel));
+const StudentsPanel = dynamic(() => panelLoaders.students().then((module) => module.StudentsPanel));
 const OrdersPanel = dynamic(() => panelLoaders.orders().then((module) => module.OrdersPanel));
 const UpiPaymentsPanel = dynamic(() =>
   panelLoaders.payments().then((module) => module.UpiPaymentsPanel),
 );
 const RefundsPanel = dynamic(() => panelLoaders.refunds().then((module) => module.RefundsPanel));
-const SettingsPanel = dynamic(() =>
-  panelLoaders.settings().then((module) => module.SettingsPanel),
-);
+const SettingsPanel = dynamic(() => panelLoaders.settings().then((module) => module.SettingsPanel));
 const CouponsPanel = dynamic(() => panelLoaders.coupons().then((module) => module.CouponsPanel));
 const AnnouncementsPanel = dynamic(() =>
   panelLoaders.announcements().then((module) => module.AnnouncementsPanel),
@@ -116,6 +108,7 @@ export function AdminWorkspace() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const drawerRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const wasOpenRef = useRef(false);
 
   const handleSelectView = (nextView: string) => {
     setView(nextView);
@@ -144,7 +137,7 @@ export function AdminWorkspace() {
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
-  // Trap focus, close on Escape, lock body scroll, restore focus
+  // Trap focus, close on Escape, lock body scroll
   useEffect(() => {
     if (!drawerOpen) return;
 
@@ -152,7 +145,6 @@ export function AdminWorkspace() {
       if (e.key === "Escape") {
         e.preventDefault();
         setDrawerOpen(false);
-        menuButtonRef.current?.focus();
         return;
       }
       if (e.key === "Tab" && drawerRef.current) {
@@ -191,6 +183,14 @@ export function AdminWorkspace() {
       document.body.style.overflow = originalOverflow;
       window.removeEventListener("keydown", handleKeyDown);
     };
+  }, [drawerOpen]);
+
+  // Restore focus to the menu button only when transitioning from open -> closed
+  useEffect(() => {
+    if (wasOpenRef.current && !drawerOpen) {
+      menuButtonRef.current?.focus();
+    }
+    wasOpenRef.current = drawerOpen;
   }, [drawerOpen]);
 
   const [avatarUrl, setAvatarUrl] = useState<string | null>(() => {
@@ -271,7 +271,9 @@ export function AdminWorkspace() {
         if (d.user.role === "support") {
           setView((prev) => {
             const next = prev === "courses" ? "overview" : prev;
-            setVisitedViews((visited) => (visited.has(next) ? visited : new Set(visited).add(next)));
+            setVisitedViews((visited) =>
+              visited.has(next) ? visited : new Set(visited).add(next),
+            );
             return next;
           });
         }
@@ -337,7 +339,9 @@ export function AdminWorkspace() {
         onClick={(e) => {
           handleSelectView(id);
           onSelect?.();
-          e.currentTarget.focus();
+          if (!onSelect) {
+            e.currentTarget.focus();
+          }
         }}
       >
         <Icon size={18} weight={view === id ? "fill" : "regular"} />
@@ -360,6 +364,8 @@ export function AdminWorkspace() {
         role="dialog"
         aria-modal="true"
         aria-label="Admin navigation"
+        aria-hidden={!drawerOpen}
+        inert={!drawerOpen}
         ref={drawerRef}
       >
         <div className="admin-drawer-header">
@@ -383,7 +389,6 @@ export function AdminWorkspace() {
             aria-label="Close navigation menu"
             onClick={() => {
               setDrawerOpen(false);
-              menuButtonRef.current?.focus();
             }}
           >
             <X size={20} />
@@ -441,7 +446,7 @@ export function AdminWorkspace() {
       </aside>
 
       {/* Desktop sidebar */}
-      <aside className="admin-sidebar" aria-label="Admin sections">
+      <aside className="admin-sidebar" aria-label="Admin sections" inert={drawerOpen}>
         <Link href="/?preview=1" className="admin-brand" aria-label="indianXtrade storefront">
           <BullMark className="admin-brand-mark" height={54} />
         </Link>
@@ -590,7 +595,7 @@ export function AdminWorkspace() {
           </button>
         </div>
       </aside>
-      <div className="admin-content">
+      <div className="admin-content" inert={drawerOpen}>
         <header className="admin-top">
           <div className="admin-top-left">
             <button

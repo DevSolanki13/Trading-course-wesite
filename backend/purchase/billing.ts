@@ -1,5 +1,5 @@
 import "server-only";
-import { createAdminClient } from "../database/supabase";
+import { createPgAdminClient } from "../database/postgres";
 import type { PurchaseOrder } from "../../shared/purchase";
 
 type CommerceOrderRow = {
@@ -25,7 +25,7 @@ type CommerceOrderRow = {
 
 /** Cashfree/demo orders predate purchase_provider and are excluded by purchase_read. */
 export async function commerceOrders(userId: string, orderId?: string): Promise<PurchaseOrder[]> {
-  let query = createAdminClient()
+  let query = createPgAdminClient()
     .from("orders")
     .select(
       "id,user_id,course_id,provider_order_id,status,currency,base_paise,tax_paise,total_paise,course_snapshot,created_at,paid_at,enrollments(expires_at)",

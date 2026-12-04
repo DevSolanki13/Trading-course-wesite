@@ -3,7 +3,13 @@ import Link from "next/link";
 import { ArrowUpRight } from "../components/icons";
 import type { SiteDocument } from "../../shared/admin";
 
-export default function AboutPage({ content = null }: { content?: SiteDocument | null }) {
+export default function AboutPage({
+  content = null,
+  user = false,
+}: {
+  content?: SiteDocument | null;
+  user?: boolean;
+}) {
   return (
     <main id="main-content" className="container about-page">
       <div className="page-intro">
@@ -34,26 +40,23 @@ export default function AboutPage({ content = null }: { content?: SiteDocument |
         </h2>
         <div>
           <p>
-            Trading can be complex. The proposed learning path starts with market foundations,
-            introduces price action in context, and gives risk management its own place in the
-            curriculum.
+            Trading can be complex. Our learning path starts with market foundations, introduces
+            price action in context, and gives risk management its own place in the curriculum.
           </p>
           <p>
-            Lessons will be in Hindi, supported by an English website and a clear module-by-module
-            structure. Learning outcomes describe skills to study, not financial outcomes to expect.
+            Lessons are taught in Hindi, supported by an English interface and a clear
+            module-by-module structure focused on repeatable decision-making skills rather than
+            tips.
           </p>
-          {content?.instructorConfirmed && content.instructorName && content.instructorBio ? (
+          {content?.instructorConfirmed && content.instructorName && content.instructorBio && (
             <p>
               The course instructor is {content.instructorName}. {content.instructorBio}
             </p>
-          ) : (
-            <p>
-              The instructor’s verified name, biography, experience and photograph have not yet been
-              supplied. These will be published before the courses go on sale. We will not
-              substitute invented credentials, ratings or learner results.
-            </p>
           )}
-          <Link href="/dashboard?view=explore" className="button button-primary">
+          <Link
+            href={user ? "/dashboard?view=explore" : "/#courses"}
+            className="button button-primary"
+          >
             Explore the learning path <ArrowUpRight size={19} />
           </Link>
         </div>

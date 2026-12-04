@@ -3,7 +3,7 @@ import type { Environment } from "../config/environment.ts";
 export function operationsEnabled(env: Environment = process.env) {
   return (
     env.OPERATIONS_ENABLED === "true" &&
-    env.PROJECT_STAGE === "staging" &&
+    ["staging", "production", "vps"].includes(env.PROJECT_STAGE ?? "") &&
     env.VERCEL_ENV !== "production"
   );
 }

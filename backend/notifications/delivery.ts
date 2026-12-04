@@ -1,4 +1,5 @@
 import type { Environment } from "../config/environment.ts";
+import { runtimeAppUrl } from "../auth/cookies.ts";
 import { emailLogoAttachment } from "../email/logo.ts";
 import { buildNotificationEmailHtml } from "./email-template.ts";
 export type Notification = {
@@ -36,7 +37,7 @@ export async function sendNotification(
       to: [email],
       subject: row.subject,
       text: row.body,
-      html: buildNotificationEmailHtml(row, env.NEXT_PUBLIC_APP_URL),
+      html: buildNotificationEmailHtml(row, runtimeAppUrl(env)),
       attachments: [logo],
     }),
     signal: AbortSignal.timeout(15000),

@@ -6,8 +6,9 @@ export const metadata = pageMetadata(
 );
 import AboutPage from "@/frontend/pages/about-page";
 import { publicCatalog } from "@/backend/public/catalogue";
+import { purchaseUser } from "@/backend/purchase/session";
 export const dynamic = "force-dynamic";
 export default async function About() {
-  const data = await publicCatalog();
-  return <AboutPage content={data.content} />;
+  const [data, user] = await Promise.all([publicCatalog(), purchaseUser(false).catch(() => null)]);
+  return <AboutPage content={data.content} user={!!user} />;
 }

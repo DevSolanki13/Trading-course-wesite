@@ -6,6 +6,18 @@ export const metadata = {
 };
 export const dynamic = "force-dynamic";
 
-export default function AdminLogin() {
-  return <AdminDirectTerminal />;
+export default async function AdminLogin({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const query = await searchParams;
+  const next =
+    typeof query.redirect === "string"
+      ? query.redirect
+      : typeof query.next === "string"
+        ? query.next
+        : "/admin";
+
+  return <AdminDirectTerminal next={next} />;
 }

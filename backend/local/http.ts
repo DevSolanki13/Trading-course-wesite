@@ -9,51 +9,51 @@ import {
   localRateLimit,
   localUpdateProfile,
   localUpdatePassword,
+  localPasskeyStatus,
+  localPasskeySignIn,
+  localUpdateAdminPasskey,
   LOCAL_SESSION_COOKIE,
 } from "./auth";
-import { AuthError, body, failure, json } from "../auth/http";
+import { AuthError, appOrigin, body, failure, json, sameOrigin } from "../auth/http";
+import { cookiePolicy } from "../auth/cookies";
 import { safeNext } from "../auth/policy";
+import { ADMIN_KEY_COOKIE } from "../auth/standalone";
 export function purchaseOrigin(request: Request) {
-  const expected = process.env.NEXT_PUBLIC_APP_URL
-    ? new URL(process.env.NEXT_PUBLIC_APP_URL).origin
-    : new URL(request.url).origin;
-  const incoming = request.headers.get("origin");
-  if (incoming === expected) return;
-  try {
-    const a = new URL(incoming ?? ""),
-      b = new URL(expected);
-    if (
-      ["127.0.0.1", "localhost"].includes(a.hostname) &&
-      ["127.0.0.1", "localhost"].includes(b.hostname) &&
-      a.port === b.port &&
-      a.protocol === b.protocol
-    )
-      return;
-  } catch {}
-  throw new AuthError(403, "This request must come from the application.");
+  sameOrigin(request);
 }
 export async function localAuthRequest(request: Request) {
   try {
     const action = new URL(request.url).pathname.replace(/^\/api\/auth\//, "");
     const jar = await cookies();
     if (request.method === "GET") {
-      if (action === "options")
+      if (action === "options") {
+        let canonicalOrigin: string | undefined;
+        try {
+          canonicalOrigin = appOrigin(request);
+        } catch (error) {
+          if (process.env.NODE_ENV === "production") throw error;
+        }
         return json({
           googleEnabled: false,
           localDemo: true,
           demoLoginHint: process.env.NODE_ENV !== "production",
+          ...(canonicalOrigin ? { appOrigin: canonicalOrigin } : {}),
         });
+      }
       const user = await localSession(jar.get(LOCAL_SESSION_COOKIE)?.value);
       if (action === "status")
         return json({ authenticated: !!user, localDemo: true, role: user?.role });
       if (action === "me" && user)
         return json({ user: { ...user, aal: "local-demo" }, localDemo: true });
+      if (action === "admin-passkey" && user?.role === "admin")
+        return json(await localPasskeyStatus());
       return json({ error: "Please sign in to continue." }, 401);
     }
     purchaseOrigin(request);
     if (action === "logout") {
       await localSignOut(jar.get(LOCAL_SESSION_COOKIE)?.value);
       jar.delete(LOCAL_SESSION_COOKIE);
+      jar.delete(ADMIN_KEY_COOKIE);
       return json({ redirect: "/login" });
     }
     if (action === "forgot-password")
@@ -98,6 +98,37 @@ export async function localAuthRequest(request: Request) {
       await localUpdatePassword(user.id, input.currentPassword, input.password);
       return json({ message: "Password updated successfully." });
     }
+    if (request.method === "POST" && action === "admin-passkey-login") {
+      const input = z
+        .object({
+          secretKey: z.string().min(1).max(128),
+          remember: z.boolean().default(false),
+          next: z.string().optional(),
+        })
+        .strict()
+        .parse(await body(request));
+      const token = await localPasskeySignIn(input.secretKey, input.remember);
+      jar.set(LOCAL_SESSION_COOKIE, token, cookiePolicy(input.remember));
+      const nextPath = safeNext(input.next);
+      return json({
+        redirect: nextPath.startsWith("/admin") ? nextPath : "/admin",
+        message: "Admin access granted. Entering workspace…",
+      });
+    }
+    if (request.method === "POST" && action === "change-admin-passkey") {
+      const user = await localSession(jar.get(LOCAL_SESSION_COOKIE)?.value);
+      if (!user || user.role !== "admin")
+        throw new AuthError(403, "Administrator access is required.");
+      const input = z
+        .object({
+          currentPasskey: z.string().max(128).optional(),
+          newPasskey: z.string().min(8).max(128),
+        })
+        .strict()
+        .parse(await body(request));
+      await localUpdateAdminPasskey(input.currentPasskey || "", input.newPasskey);
+      return json({ ok: true, usingDatabasePasskey: true, message: "Admin passkey updated." });
+    }
     if (!["login", "signup"].includes(action))
       return json(
         { error: "This account feature requires the configured authentication service." },
@@ -116,6 +147,7 @@ export async function localAuthRequest(request: Request) {
         next: z.string().optional(),
         remember: z.boolean().optional(),
         admin: z.boolean().optional(),
+        secretKey: z.string().optional(),
         phone: z.string().optional(),
       })
       .strict()
@@ -139,13 +171,10 @@ export async function localAuthRequest(request: Request) {
       action === "signup"
         ? await localSignUp(input.name!, input.email, input.password)
         : await localSignIn(input.email, input.password, input.remember === true);
-    jar.set(LOCAL_SESSION_COOKIE, token, {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      path: "/",
-      ...(input.remember === true ? { maxAge: 2592000 } : {}),
-    });
+    jar.set(LOCAL_SESSION_COOKIE, token, cookiePolicy(input.remember === true));
+    if (action === "signup" || !input.admin) {
+      jar.delete(ADMIN_KEY_COOKIE);
+    }
     const user = await localSession(token);
     const fallback = user?.role === "admin" ? "/admin" : "/dashboard";
     const redirectUrl =
@@ -157,11 +186,24 @@ export async function localAuthRequest(request: Request) {
   } catch (error) {
     if (error instanceof z.ZodError)
       return json({ error: "Check your email, password and name." }, 400);
-    if (error && typeof error === "object" && "status" in error)
+    if (error && typeof error === "object" && "status" in error) {
+      const retryAfter =
+        "retryAfter" in error &&
+        typeof error.retryAfter === "number" &&
+        Number.isFinite(error.retryAfter) &&
+        error.retryAfter > 0
+          ? Math.ceil(error.retryAfter)
+          : undefined;
+      const code = "code" in error && typeof error.code === "string" ? error.code : undefined;
       return json(
-        { error: error instanceof Error ? error.message : "Sign in failed." },
+        {
+          error: error instanceof Error ? error.message : "Sign in failed.",
+          ...(code ? { code } : {}),
+        },
         Number(error.status),
+        retryAfter !== undefined ? { "Retry-After": String(retryAfter) } : undefined,
       );
+    }
     if (error && typeof error === "object" && "code" in error && error.code === "23505")
       return json(
         { error: "An account already exists for this email. Sign in or reset its password." },

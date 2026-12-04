@@ -86,7 +86,7 @@ export function SettingsPanel() {
       setData(updated);
       if (typeof updated.diwali_theme_enabled !== "boolean") {
         setError(
-          "Diwali theme columns are missing in the database. Run backend/database/migrations/202611270032_diwali_theme_settings.sql in Supabase SQL Editor.",
+          "Diwali theme columns are missing in the VPS PostgreSQL database. Run npm run db:migrate -- --apply (applies backend/database/migrations/202611270032_diwali_theme_settings.sql).",
         );
         return;
       }
@@ -253,8 +253,8 @@ export function SettingsPanel() {
           <div className="admin-panel">
             <h3>Seasonal theme (Diwali)</h3>
             <p className="admin-help">
-              Controls the Diwali header lights, hanging diyas, and greeting video across the
-              entire website. Status:{" "}
+              Controls the Diwali header lights, hanging diyas, and greeting video across the entire
+              website. Status:{" "}
               <strong>
                 {isDiwaliThemeActive({
                   enabled: diwaliEnabled,

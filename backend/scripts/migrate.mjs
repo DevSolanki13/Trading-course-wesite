@@ -1,18 +1,17 @@
 import "./load-env.mjs";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import pg from "pg";
 import { checkConfiguration } from "../config/environment.ts";
-import { verifyStagingTarget, safeDatabaseError } from "./database-target.mjs";
+import { bootstrapStandalonePostgres } from "../database/standalone-bootstrap.mjs";
+import { resolveDatabaseTarget, isSupabaseTarget, safeDatabaseError } from "./database-target.mjs";
 
 const configuration = checkConfiguration("database", process.env);
-if (
-  !configuration.configured ||
-  !existsSync(".vercel/project.json") ||
-  process.env.PROJECT_STAGE !== "staging"
-) {
+const stage = process.env.PROJECT_STAGE;
+const allowedStage = stage === "staging" || stage === "production" || stage === "vps";
+if (!configuration.configured || !allowedStage) {
   console.error(
-    "Migration blocked: configure DATABASE_URL, link the Vercel staging project, and set PROJECT_STAGE=staging.",
+    "Migration blocked: configure DATABASE_URL and set PROJECT_STAGE to staging, production, or vps.",
   );
   process.exit(1);
 }
@@ -25,7 +24,7 @@ if (!process.argv.includes("--apply")) {
 
 let target;
 try {
-  target = verifyStagingTarget();
+  target = resolveDatabaseTarget(process.env);
 } catch (error) {
   console.error(`Migration target refused: ${safeDatabaseError(error)} (credentials withheld).`);
   process.exit(1);
@@ -37,6 +36,10 @@ try {
   connected = true;
   await client.query("begin");
   await client.query("select pg_advisory_xact_lock(631092118)");
+  if (!isSupabaseTarget(process.env)) {
+    const bootstrapped = await bootstrapStandalonePostgres(client);
+    if (bootstrapped) console.log("Bootstrapped standalone PostgreSQL auth schema and roles.");
+  }
   await client.query("create schema if not exists course_migrations");
   await client.query("revoke all on schema course_migrations from public, anon, authenticated");
   await client.query(
