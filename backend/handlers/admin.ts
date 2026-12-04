@@ -481,7 +481,21 @@ export async function adminRequest(request: Request) {
           z.object({ videoId: z.string().regex(/^[A-Za-z0-9_-]{8,128}$/) }).strict(),
           await body(request),
         );
+        if (configuredValue("VDOCIPHER_API_SECRET")) {
+          return json(await videoStatus(input.videoId));
+        }
         return json({ videoId: input.videoId, status: "ready", duration: 60 });
+      }
+      if (
+        request.method === "POST" &&
+        action === "video-upload" &&
+        configuredValue("VDOCIPHER_API_SECRET")
+      ) {
+        const input = parse(
+          z.object({ title: z.string().trim().min(2).max(180) }).strict(),
+          await body(request),
+        );
+        return json(await videoUpload(input.title));
       }
       if (request.method === "POST" && action === "operations") {
         const envelope = parse(

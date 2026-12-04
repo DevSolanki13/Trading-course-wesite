@@ -1683,6 +1683,22 @@ body:has(.admin-page) .site-footer {
   display: block;
 }
 
+.admin-lesson-preview-empty {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  min-height: 180px;
+  max-height: 230px;
+  margin-bottom: 16px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  background: var(--raised);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+
 .admin-course-artwork.artwork-risk {
   background: color-mix(in srgb, var(--gold) 8%, var(--raised));
 }
@@ -1827,24 +1843,56 @@ body:has(.admin-page) .site-footer {
 }
 
 .admin-curriculum {
-  display: grid;
-  grid-template-columns: minmax(300px, 0.92fr) minmax(0, 1.08fr);
+  display: flex;
+  flex-direction: column;
   gap: 16px;
 }
 
-.admin-curriculum > .admin-help,
-.admin-curriculum > .admin-inline-form {
-  grid-column: 1;
+.admin-module-head {
+  margin-bottom: 14px;
 }
 
-.admin-module {
-  grid-column: 1;
+.admin-lesson-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 16px;
+  margin-bottom: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.admin-lesson-title {
+  color: var(--foreground);
+  font-size: 16px;
+  font-weight: 650;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-lesson-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.admin-lesson-row .admin-lesson-edit-btn {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 11px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
 }
 
 .admin-lesson-editor {
-  grid-column: 2;
-  grid-row: 1 / span 4;
-  margin: 0;
+  margin: 0 0 12px;
   padding: 0;
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -1984,6 +2032,51 @@ body:has(.admin-page) .site-footer {
   }
   100% {
     transform: translateX(250%);
+  }
+}
+
+.admin-upload-tick {
+  display: block;
+  color: #22c55e;
+  animation: adminTickPop 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.admin-upload-tick-circle {
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-dasharray: 101;
+  stroke-dashoffset: 101;
+  animation: adminTickStroke 0.4s ease-out forwards;
+}
+
+.admin-upload-tick-check {
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: adminTickStroke 0.3s ease-out 0.22s forwards;
+}
+
+@keyframes adminTickPop {
+  0% {
+    transform: scale(0.75);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes adminTickStroke {
+  to {
+    stroke-dashoffset: 0;
   }
 }
 

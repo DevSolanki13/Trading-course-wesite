@@ -1,12 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { CircleNotch, LinkSimple, Plus, UploadSimple } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { adminApi, formText } from "../../lib/admin-api";
 import type { AdminCourse, AdminLesson, AdminModule } from "../../../shared/admin";
 
 export type Run = (action: string, data: unknown) => Promise<boolean>;
+
+export type LessonPreviewState = {
+  open: boolean;
+  videoId: string;
+  frameUrl: string;
+};
 
 export function LessonList({
   module,
@@ -15,6 +21,7 @@ export function LessonList({
   run,
   reorder,
   onVideoBusyChange,
+  onLessonPreviewChange,
 }: {
   module: AdminModule;
   course: AdminCourse;
@@ -28,8 +35,10 @@ export function LessonList({
     moduleId?: string,
   ) => Promise<void>;
   onVideoBusyChange?: (busy: boolean) => void;
+  onLessonPreviewChange?: (lessonKey: string, state: LessonPreviewState) => void;
 }) {
   const lessons = [...module.lessons].sort((a, b) => a.position - b.position);
+  const [openLessonIds, setOpenLessonIds] = useState<Record<string, boolean>>({});
   const [draftIds, setDraftIds] = useState<number[]>(() => (lessons.length === 0 ? [1] : []));
   const addDraft = () => {
     setDraftIds((prev) => [...prev, (prev[prev.length - 1] ?? 0) + 1]);
@@ -63,29 +72,44 @@ export function LessonList({
           }}
         >
           <div className="admin-lesson-row">
-            <span>
+            <span className="admin-lesson-title">
               {String(index + 1).padStart(2, "0")} · {l.title}
             </span>
-            <span className="admin-badge">{l.published ? "Published" : "Draft"}</span>
-            <button
-              className="text-link"
-              disabled={pending}
-              onClick={() => {
-                if (
-                  window.confirm(
-                    "Permanently delete this lesson? Learner history prevents deletion.",
+            <div className="admin-lesson-row-actions">
+              <span className="admin-badge">{l.published ? "Published" : "Draft"}</span>
+              <button
+                type="button"
+                className="button button-secondary admin-lesson-edit-btn"
+                onClick={() =>
+                  setOpenLessonIds((prev) => ({
+                    ...prev,
+                    [l.id]: !prev[l.id],
+                  }))
+                }
+              >
+                {openLessonIds[l.id] ? "Close" : "Edit lesson"}
+              </button>
+              <button
+                type="button"
+                className="text-link"
+                disabled={pending}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      "Permanently delete this lesson? Learner history prevents deletion.",
+                    )
                   )
-                )
-                  void run("lesson_delete", {
-                    courseId: course.id,
-                    moduleId: module.id,
-                    lessonId: l.id,
-                    version: course.version,
-                  });
-              }}
-            >
-              Delete
-            </button>
+                    void run("lesson_delete", {
+                      courseId: course.id,
+                      moduleId: module.id,
+                      lessonId: l.id,
+                      version: course.version,
+                    });
+                }}
+              >
+                Delete
+              </button>
+            </div>
           </div>
           <LessonEditor
             key={`${l.id}:${course.version}`}
@@ -94,7 +118,10 @@ export function LessonList({
             course={course}
             pending={pending}
             run={run}
+            open={Boolean(openLessonIds[l.id])}
+            onSaved={() => setOpenLessonIds((prev) => ({ ...prev, [l.id]: false }))}
             onVideoBusyChange={onVideoBusyChange}
+            onLessonPreviewChange={onLessonPreviewChange}
           />
         </div>
       ))}
@@ -109,6 +136,7 @@ export function LessonList({
           onSaved={() => removeDraft(draftId)}
           onDiscard={() => removeDraft(draftId)}
           onVideoBusyChange={onVideoBusyChange}
+          onLessonPreviewChange={onLessonPreviewChange}
         />
       ))}
       <div className="admin-actions" style={{ marginTop: "12px" }}>
@@ -131,29 +159,37 @@ export function LessonEditor({
   course,
   pending,
   run,
+  open,
   defaultOpen = false,
   onSaved,
   onDiscard,
   onVideoBusyChange,
+  onLessonPreviewChange,
 }: {
   lesson?: AdminLesson;
   moduleId: string;
   course: AdminCourse;
   pending: boolean;
   run: Run;
+  open?: boolean;
   defaultOpen?: boolean;
   onSaved?: () => void;
   onDiscard?: () => void;
   onVideoBusyChange?: (busy: boolean) => void;
+  onLessonPreviewChange?: (lessonKey: string, state: LessonPreviewState) => void;
 }) {
-  const [isOpen, setIsOpen] = useState(defaultOpen);
+  const editorKey = useId();
+  const [localOpen, setLocalOpen] = useState(defaultOpen);
+  const isOpen = open ?? localOpen;
   const [videoId, setVideoId] = useState(lesson?.lesson_assets?.provider_video_id ?? "");
+  const [frameUrl, setFrameUrl] = useState("");
   const [duration, setDuration] = useState(lesson?.duration_seconds ?? 0);
   const [status, setStatus] = useState(lesson?.lesson_assets?.provider_status ?? "");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [processing, setProcessing] = useState(false);
+  const [processingSeconds, setProcessingSeconds] = useState(0);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [videoMode, setVideoMode] = useState<"upload" | "id">(
     lesson?.lesson_assets?.provider_video_id ? "id" : "upload",
@@ -164,11 +200,20 @@ export function LessonEditor({
   const pollTimerRef = useRef<number | null>(null);
   const lockReportedRef = useRef(false);
   const onVideoBusyChangeRef = useRef(onVideoBusyChange);
+  const onLessonPreviewChangeRef = useRef(onLessonPreviewChange);
   const videoPending = uploading || processing;
 
   useEffect(() => {
     onVideoBusyChangeRef.current = onVideoBusyChange;
   }, [onVideoBusyChange]);
+
+  useEffect(() => {
+    onLessonPreviewChangeRef.current = onLessonPreviewChange;
+  }, [onLessonPreviewChange]);
+
+  useEffect(() => {
+    onLessonPreviewChangeRef.current?.(editorKey, { open: isOpen, videoId, frameUrl });
+  }, [editorKey, isOpen, videoId, frameUrl]);
 
   useEffect(() => {
     if (videoPending !== lockReportedRef.current) {
@@ -186,24 +231,38 @@ export function LessonEditor({
         lockReportedRef.current = false;
         onVideoBusyChangeRef.current?.(false);
       }
+      onLessonPreviewChangeRef.current?.(editorKey, { open: false, videoId: "", frameUrl: "" });
     };
-  }, []);
+  }, [editorKey]);
+
+  useEffect(() => {
+    if (!processing) return;
+    const timer = window.setInterval(() => {
+      setProcessingSeconds((prev) => prev + 1);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [processing]);
 
   function startProcessingPoll(id: string) {
     if (pollTimerRef.current !== null) {
       window.clearTimeout(pollTimerRef.current);
       pollTimerRef.current = null;
     }
+    setProcessingSeconds(0);
     setProcessing(true);
 
     const poll = async () => {
       try {
-        const d = await adminApi<{ status: string; duration: number }>("video-status", {
-          videoId: id,
-        });
+        const d = await adminApi<{ status: string; duration: number; posterUrl?: string | null }>(
+          "video-status",
+          {
+            videoId: id,
+          },
+        );
         const normalized = String(d.status || "").toLowerCase();
         setStatus(d.status);
         if (d.duration) setDuration(d.duration);
+        if (d.posterUrl) setFrameUrl(d.posterUrl);
 
         if (normalized === "ready") {
           setProcessing(false);
@@ -236,37 +295,102 @@ export function LessonEditor({
     setBusy(true);
     setError("");
     try {
-      const d = await adminApi<{ status: string; duration: number }>("video-status", {
-        videoId: id,
-      });
+      const d = await adminApi<{ status: string; duration: number; posterUrl?: string | null }>(
+        "video-status",
+        {
+          videoId: id,
+        },
+      );
+      const normalized = String(d.status || "").toLowerCase();
       setStatus(d.status);
       if (d.duration) setDuration(d.duration);
+      if (d.posterUrl) setFrameUrl(d.posterUrl);
+
+      if (normalized === "ready") {
+        if (pollTimerRef.current !== null) {
+          window.clearTimeout(pollTimerRef.current);
+          pollTimerRef.current = null;
+        }
+        setProcessing(false);
+        toast.success("Video uploaded and ready in VdoCipher.");
+      } else if (normalized.includes("fail") || normalized.includes("error")) {
+        if (pollTimerRef.current !== null) {
+          window.clearTimeout(pollTimerRef.current);
+          pollTimerRef.current = null;
+        }
+        setProcessing(false);
+        const msg = `VdoCipher processing failed (${d.status}).`;
+        setError(msg);
+        toast.error(msg);
+      } else {
+        toast.info(`Video status: ${d.status || "Queued"} — still processing in VdoCipher.`);
+      }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Video status unavailable.");
+      const msg = e instanceof Error ? e.message : "Video status unavailable.";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setBusy(false);
     }
   }
-  async function readVideoDuration(file: File): Promise<number> {
+  async function readVideoMeta(
+    file: File,
+  ): Promise<{ duration: number; frameDataUrl: string | null }> {
     return new Promise((resolve) => {
-      if (typeof document === "undefined") return resolve(0);
+      if (typeof document === "undefined") return resolve({ duration: 0, frameDataUrl: null });
       const url = URL.createObjectURL(file);
       const video = document.createElement("video");
       video.preload = "metadata";
+      video.muted = true;
+      video.playsInline = true;
+      let settled = false;
+      let durationSecs = 0;
       const cleanup = () => {
         URL.revokeObjectURL(url);
         video.removeAttribute("src");
         video.load();
       };
+      const finish = (frameDataUrl: string | null) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(fallbackTimer);
+        cleanup();
+        resolve({ duration: durationSecs, frameDataUrl });
+      };
+      const fallbackTimer = window.setTimeout(() => finish(null), 1500);
       video.onloadedmetadata = () => {
-        const secs = Number.isFinite(video.duration) ? Math.round(video.duration) : 0;
-        cleanup();
-        resolve(secs);
+        durationSecs = Number.isFinite(video.duration) ? Math.round(video.duration) : 0;
+        if (!Number.isFinite(video.duration) || video.duration <= 0) {
+          finish(null);
+          return;
+        }
+        try {
+          video.currentTime = Math.min(1, video.duration / 2);
+        } catch {
+          finish(null);
+        }
       };
-      video.onerror = () => {
-        cleanup();
-        resolve(0);
+      video.onseeked = () => {
+        try {
+          const width = Math.min(640, video.videoWidth || 640);
+          const height =
+            video.videoWidth && video.videoHeight
+              ? Math.round((width / video.videoWidth) * video.videoHeight)
+              : 360;
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          if (ctx) {
+            ctx.drawImage(video, 0, 0, width, height);
+            const dataUrl = canvas.toDataURL("image/jpeg", 0.75);
+            finish(dataUrl);
+            return;
+          }
+        } catch {}
+        finish(null);
       };
+      video.onerror = () => finish(null);
       video.src = url;
     });
   }
@@ -281,12 +405,15 @@ export function LessonEditor({
       pollTimerRef.current = null;
     }
     setProcessing(false);
+    setProcessingSeconds(0);
     setBusy(true);
     setUploading(true);
+    setStatus("");
     setError("");
     setUploadProgress(0);
-    const detectedDuration = await readVideoDuration(file);
-    if (detectedDuration > 0) setDuration(detectedDuration);
+    const meta = await readVideoMeta(file);
+    if (meta.duration > 0) setDuration(meta.duration);
+    if (meta.frameDataUrl) setFrameUrl(meta.frameDataUrl);
     try {
       const d = await adminApi<{
         videoId: string;
@@ -296,7 +423,8 @@ export function LessonEditor({
       setVideoId(d.videoId);
       const form = new FormData();
       for (const [k, v] of Object.entries(d.fields)) form.append(k, v);
-      form.append("success_action_status", "201");
+      if (!("success_action_status" in d.fields)) form.append("success_action_status", "201");
+      if (!("success_action_redirect" in d.fields)) form.append("success_action_redirect", "");
       form.append("file", file);
       await new Promise<void>((resolve, reject) => {
         const xhr = new XMLHttpRequest();
@@ -304,16 +432,25 @@ export function LessonEditor({
         xhr.upload.onprogress = (e) => {
           if (e.lengthComputable) setUploadProgress(Math.round((e.loaded / e.total) * 100));
         };
-        xhr.onload = () =>
-          xhr.status >= 200 && xhr.status < 300
-            ? resolve()
-            : reject(
-                new Error("Video upload failed. Retry or upload through VdoCipher's dashboard."),
-              );
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            resolve();
+            return;
+          }
+          const s3Match = xhr.responseText.match(/<Message>([^<]+)<\/Message>/i);
+          const detail = s3Match?.[1]?.trim();
+          reject(
+            new Error(
+              detail
+                ? `Video upload failed (${xhr.status}: ${detail}).`
+                : `Video upload failed (${xhr.status}). Retry or upload through VdoCipher's dashboard.`,
+            ),
+          );
+        };
         xhr.onerror = () => reject(new Error("The upload connection failed."));
         xhr.send(form);
       });
-      setStatus("Processing");
+      setStatus("Queued");
       setUploading(false);
       startProcessingPoll(d.videoId);
     } catch (e) {
@@ -323,329 +460,355 @@ export function LessonEditor({
       setUploading(false);
     }
   }
+  if (lesson && !isOpen) {
+    return null;
+  }
+
+  const formContent = (
+    <form
+      className="admin-form"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const f = new FormData(e.currentTarget);
+        const ok = await run("lesson_save", {
+          courseId: course.id,
+          version: course.version,
+          moduleId,
+          id: lesson?.id,
+          title: formText(f, "title"),
+          duration_seconds: duration,
+          videoId,
+          notes: formText(f, "notes"),
+          is_preview: f.get("preview") === "on",
+          published: f.get("published") === "on",
+          resources,
+        });
+        if (ok) {
+          toast.success(lesson ? "Lesson updated." : "Lesson saved.");
+          setLocalOpen(false);
+          onSaved?.();
+        } else {
+          toast.error("Lesson could not be saved. Please check the fields and try again.");
+        }
+      }}
+    >
+      <label>
+        Lesson title
+        <input name="title" required minLength={2} maxLength={180} defaultValue={lesson?.title} />
+      </label>
+      <div className="admin-video-section">
+        <span className="admin-field-label">Lesson video</span>
+        <div className="admin-video-tabs" role="tablist" aria-label="Video input method">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={videoMode === "upload"}
+            className={videoMode === "upload" ? "is-active" : ""}
+            onClick={() => setVideoMode("upload")}
+          >
+            <UploadSimple size={16} /> Upload video
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={videoMode === "id"}
+            className={videoMode === "id" ? "is-active" : ""}
+            onClick={() => {
+              setVideoMode("id");
+              window.setTimeout(() => videoIdInputRef.current?.focus(), 0);
+            }}
+          >
+            <LinkSimple size={16} /> Use video ID
+          </button>
+        </div>
+        {videoMode === "upload" && (
+          <div
+            className={`admin-upload-zone ${dragging ? "is-dragging" : ""} ${videoPending ? "is-busy" : ""}`}
+            role="button"
+            tabIndex={videoPending ? -1 : 0}
+            aria-label="Drag a video here or browse files to upload to VdoCipher"
+            onClick={() => {
+              if (!videoPending) fileInputRef.current?.click();
+            }}
+            onKeyDown={(e) => {
+              if (!videoPending && (e.key === "Enter" || e.key === " ")) {
+                e.preventDefault();
+                fileInputRef.current?.click();
+              }
+            }}
+            onDragEnter={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              if (!videoPending) setDragging(true);
+            }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              if (!videoPending) setDragging(true);
+            }}
+            onDragLeave={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setDragging(false);
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setDragging(false);
+              if (videoPending) return;
+              const droppedFile = e.dataTransfer.files?.[0];
+              void upload(droppedFile);
+            }}
+          >
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="video/*"
+              disabled={videoPending}
+              className="sr-only"
+              onChange={(e) => {
+                const selectedFile = e.target.files?.[0];
+                void upload(selectedFile);
+                e.target.value = "";
+              }}
+            />
+            {videoPending ? (
+              <CircleNotch size={28} className="auth-spinner" />
+            ) : status.toLowerCase() === "ready" && videoId ? (
+              <svg
+                className="admin-upload-tick"
+                viewBox="0 0 36 36"
+                width="36"
+                height="36"
+                aria-hidden="true"
+              >
+                <circle className="admin-upload-tick-circle" cx="18" cy="18" r="16" fill="none" />
+                <path
+                  className="admin-upload-tick-check"
+                  fill="none"
+                  d="M11 18.5l4.8 4.8L25 13.5"
+                />
+              </svg>
+            ) : (
+              <UploadSimple size={28} />
+            )}
+            <strong>
+              {uploading ? (
+                uploadProgress > 0 ? (
+                  `Step 1/2: Uploading file… ${uploadProgress}%`
+                ) : (
+                  "Step 1/2: Preparing video upload…"
+                )
+              ) : processing ? (
+                `Step 2/2: Processing in VdoCipher… (${status || "Queued"})`
+              ) : status.toLowerCase() === "ready" && videoId ? (
+                "Video ready in VdoCipher — ready to save"
+              ) : (
+                <>
+                  Drag a video here, or <span>browse files</span>
+                </>
+              )}
+            </strong>
+            {uploading && (
+              <div className="admin-upload-progress" aria-hidden="true">
+                <div
+                  className="admin-upload-progress-fill"
+                  style={{ width: `${uploadProgress}%` }}
+                />
+              </div>
+            )}
+            {processing && (
+              <div className="admin-upload-progress is-indeterminate" aria-hidden="true">
+                <div className="admin-upload-progress-fill" />
+              </div>
+            )}
+            <small>
+              {uploading
+                ? "Uploading file to VdoCipher storage. Processing begins automatically at 100%."
+                : processing
+                  ? `Live status: ${status || "Queued"} · ${processingSeconds}s elapsed — waiting before saving lesson or module.`
+                  : status.toLowerCase() === "ready" && videoId
+                    ? "VdoCipher finished processing. You can now save the lesson or module."
+                    : "Video uploads directly to VdoCipher for DRM & watermarked playback."}
+            </small>
+          </div>
+        )}
+      </div>
+      <div className="admin-form-grid">
+        <label>
+          VdoCipher video ID
+          <input
+            ref={videoIdInputRef}
+            value={videoId}
+            maxLength={128}
+            onChange={(e) => {
+              setVideoId(e.target.value.trim());
+              setFrameUrl("");
+            }}
+          />
+        </label>
+        <label>
+          Verified duration (seconds)
+          <input
+            type="number"
+            min="0"
+            max="86400"
+            value={duration}
+            onChange={(e) => setDuration(Number(e.target.value))}
+          />
+        </label>
+      </div>
+      <div className="admin-actions">
+        <button
+          type="button"
+          className="button button-secondary"
+          disabled={busy || !videoId}
+          onClick={() => check()}
+        >
+          Check video status
+        </button>
+        <button
+          type="button"
+          className="text-link"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              const d = await adminApi<{ videoId: string; status: string; duration: number }>(
+                "video-test",
+              );
+              setVideoId(d.videoId);
+              setDuration(d.duration);
+              setStatus(d.status);
+            } catch (e) {
+              setError(e instanceof Error ? e.message : "Test video unavailable.");
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          Use configured test video
+        </button>
+      </div>
+      {busy && (
+        <p role="status">{uploadProgress ? `Uploading: ${uploadProgress}%` : "Checking video…"}</p>
+      )}
+      {status && (
+        <p className="admin-help">
+          Provider: {status} · {duration} seconds. A lesson can publish only after the provider
+          confirms it is ready.
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="auth-error">
+          {error}
+        </p>
+      )}
+      <label>
+        Lesson notes
+        <textarea
+          name="notes"
+          maxLength={6000}
+          rows={5}
+          defaultValue={lesson?.lesson_assets?.notes}
+        />
+      </label>
+      {resources.map((r, i) => (
+        <div className="admin-resource" key={i}>
+          <label>
+            Worksheet title
+            <input
+              value={r.title}
+              maxLength={150}
+              onChange={(e) =>
+                setResources((a) =>
+                  a.map((x, n) => (n === i ? { ...x, title: e.target.value } : x)),
+                )
+              }
+            />
+          </label>
+          <label>
+            Worksheet text
+            <textarea
+              value={r.content}
+              maxLength={2000}
+              rows={3}
+              onChange={(e) =>
+                setResources((a) =>
+                  a.map((x, n) => (n === i ? { ...x, content: e.target.value } : x)),
+                )
+              }
+            />
+          </label>
+          <button
+            type="button"
+            className="text-link"
+            onClick={() => setResources((a) => a.filter((_, n) => n !== i))}
+          >
+            Remove worksheet
+          </button>
+        </div>
+      ))}
+      {resources.length < 3 && (
+        <button
+          type="button"
+          className="text-link"
+          onClick={() => setResources((a) => [...a, { title: "", content: "" }])}
+        >
+          Add text worksheet
+        </button>
+      )}
+      <div className="admin-actions">
+        <label className="admin-checkbox">
+          <input type="checkbox" name="preview" defaultChecked={lesson?.is_preview} /> Free public
+          preview
+        </label>
+        <label className="admin-checkbox">
+          <input type="checkbox" name="published" defaultChecked={lesson?.published} /> Publish this
+          lesson
+        </label>
+      </div>
+      <p className="admin-help">
+        Published previews are playable without a purchase. Existing consumed video versions cannot
+        be replaced; add a new lesson instead. Unpublish a course before removing its final
+        published lesson.
+      </p>
+      <button className="button button-primary" disabled={pending || busy || videoPending}>
+        {uploading
+          ? `Uploading video (${uploadProgress}%)…`
+          : processing
+            ? `Processing in VdoCipher (${status || "Queued"})…`
+            : "Save lesson"}
+      </button>
+    </form>
+  );
+
+  if (lesson) {
+    return <div className="admin-lesson-editor">{formContent}</div>;
+  }
+
   return (
     <details
       className="admin-lesson-editor"
       open={isOpen}
-      onToggle={(e) => setIsOpen(e.currentTarget.open)}
+      onToggle={(e) => setLocalOpen(e.currentTarget.open)}
     >
       <summary>
-        <span>{lesson ? "Edit lesson" : "New lesson"}</span>
-        {lesson ? (
-          <small>{moduleId ? "Curriculum lesson" : "New lesson"}</small>
-        ) : (
-          onDiscard && (
-            <button
-              type="button"
-              className="text-link"
-              onClick={(e) => {
-                e.preventDefault();
-                onDiscard();
-              }}
-            >
-              Cancel
-            </button>
-          )
-        )}
-      </summary>
-      <form
-        className="admin-form"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          const f = new FormData(e.currentTarget);
-          const ok = await run("lesson_save", {
-            courseId: course.id,
-            version: course.version,
-            moduleId,
-            id: lesson?.id,
-            title: formText(f, "title"),
-            duration_seconds: duration,
-            videoId,
-            notes: formText(f, "notes"),
-            is_preview: f.get("preview") === "on",
-            published: f.get("published") === "on",
-            resources,
-          });
-          if (ok) {
-            toast.success(lesson ? "Lesson updated." : "Lesson saved.");
-            setIsOpen(false);
-            if (!lesson) onSaved?.();
-          } else {
-            toast.error("Lesson could not be saved. Please check the fields and try again.");
-          }
-        }}
-      >
-        <label>
-          Lesson title
-          <input name="title" required minLength={2} maxLength={180} defaultValue={lesson?.title} />
-        </label>
-        <div className="admin-video-section">
-          <span className="admin-field-label">Lesson video</span>
-          <div className="admin-video-tabs" role="tablist" aria-label="Video input method">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={videoMode === "upload"}
-              className={videoMode === "upload" ? "is-active" : ""}
-              onClick={() => setVideoMode("upload")}
-            >
-              <UploadSimple size={16} /> Upload video
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={videoMode === "id"}
-              className={videoMode === "id" ? "is-active" : ""}
-              onClick={() => {
-                setVideoMode("id");
-                window.setTimeout(() => videoIdInputRef.current?.focus(), 0);
-              }}
-            >
-              <LinkSimple size={16} /> Use video ID
-            </button>
-          </div>
-          {videoMode === "upload" && (
-            <div
-              className={`admin-upload-zone ${dragging ? "is-dragging" : ""} ${videoPending ? "is-busy" : ""}`}
-              role="button"
-              tabIndex={videoPending ? -1 : 0}
-              aria-label="Drag a video here or browse files to upload to VdoCipher"
-              onClick={() => {
-                if (!videoPending) fileInputRef.current?.click();
-              }}
-              onKeyDown={(e) => {
-                if (!videoPending && (e.key === "Enter" || e.key === " ")) {
-                  e.preventDefault();
-                  fileInputRef.current?.click();
-                }
-              }}
-              onDragEnter={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                if (!videoPending) setDragging(true);
-              }}
-              onDragOver={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                if (!videoPending) setDragging(true);
-              }}
-              onDragLeave={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                setDragging(false);
-              }}
-              onDrop={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                setDragging(false);
-                if (videoPending) return;
-                const droppedFile = e.dataTransfer.files?.[0];
-                void upload(droppedFile);
-              }}
-            >
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="video/*"
-                disabled={videoPending}
-                className="sr-only"
-                onChange={(e) => {
-                  const selectedFile = e.target.files?.[0];
-                  void upload(selectedFile);
-                  e.target.value = "";
-                }}
-              />
-              {videoPending ? (
-                <CircleNotch size={28} className="auth-spinner" />
-              ) : (
-                <UploadSimple size={28} />
-              )}
-              <strong>
-                {uploading ? (
-                  uploadProgress > 0 ? (
-                    `Uploading video… ${uploadProgress}%`
-                  ) : (
-                    "Preparing video upload…"
-                  )
-                ) : processing ? (
-                  `Processing in VdoCipher… (${status || "Queued"})`
-                ) : status.toLowerCase() === "ready" && videoId ? (
-                  "Video ready in VdoCipher — ready to save"
-                ) : (
-                  <>
-                    Drag a video here, or <span>browse files</span>
-                  </>
-                )}
-              </strong>
-              {uploading && (
-                <div className="admin-upload-progress" aria-hidden="true">
-                  <div
-                    className="admin-upload-progress-fill"
-                    style={{ width: `${uploadProgress}%` }}
-                  />
-                </div>
-              )}
-              {processing && (
-                <div className="admin-upload-progress is-indeterminate" aria-hidden="true">
-                  <div className="admin-upload-progress-fill" />
-                </div>
-              )}
-              <small>
-                {uploading
-                  ? "Uploading file to VdoCipher…"
-                  : processing
-                    ? "Waiting for VdoCipher to finish processing before saving lesson or module."
-                    : "Video uploads directly to VdoCipher for DRM & watermarked playback."}
-              </small>
-            </div>
-          )}
-        </div>
-        <div className="admin-form-grid">
-          <label>
-            VdoCipher video ID
-            <input
-              ref={videoIdInputRef}
-              value={videoId}
-              maxLength={128}
-              onChange={(e) => setVideoId(e.target.value.trim())}
-            />
-          </label>
-          <label>
-            Verified duration (seconds)
-            <input
-              type="number"
-              min="0"
-              max="86400"
-              value={duration}
-              onChange={(e) => setDuration(Number(e.target.value))}
-            />
-          </label>
-        </div>
-        <div className="admin-actions">
-          <button
-            type="button"
-            className="button button-secondary"
-            disabled={busy || !videoId}
-            onClick={() => check()}
-          >
-            Check video status
-          </button>
+        <span>New lesson</span>
+        {onDiscard && (
           <button
             type="button"
             className="text-link"
-            disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              try {
-                const d = await adminApi<{ videoId: string; status: string; duration: number }>(
-                  "video-test",
-                );
-                setVideoId(d.videoId);
-                setDuration(d.duration);
-                setStatus(d.status);
-              } catch (e) {
-                setError(e instanceof Error ? e.message : "Test video unavailable.");
-              } finally {
-                setBusy(false);
-              }
+            onClick={(e) => {
+              e.preventDefault();
+              onDiscard();
             }}
           >
-            Use configured test video
-          </button>
-        </div>
-        {busy && (
-          <p role="status">
-            {uploadProgress ? `Uploading: ${uploadProgress}%` : "Checking video…"}
-          </p>
-        )}
-        {status && (
-          <p className="admin-help">
-            Provider: {status} · {duration} seconds. A lesson can publish only after the provider
-            confirms it is ready.
-          </p>
-        )}
-        {error && (
-          <p role="alert" className="auth-error">
-            {error}
-          </p>
-        )}
-        <label>
-          Lesson notes
-          <textarea
-            name="notes"
-            maxLength={6000}
-            rows={5}
-            defaultValue={lesson?.lesson_assets?.notes}
-          />
-        </label>
-        {resources.map((r, i) => (
-          <div className="admin-resource" key={i}>
-            <label>
-              Worksheet title
-              <input
-                value={r.title}
-                maxLength={150}
-                onChange={(e) =>
-                  setResources((a) =>
-                    a.map((x, n) => (n === i ? { ...x, title: e.target.value } : x)),
-                  )
-                }
-              />
-            </label>
-            <label>
-              Worksheet text
-              <textarea
-                value={r.content}
-                maxLength={2000}
-                rows={3}
-                onChange={(e) =>
-                  setResources((a) =>
-                    a.map((x, n) => (n === i ? { ...x, content: e.target.value } : x)),
-                  )
-                }
-              />
-            </label>
-            <button
-              type="button"
-              className="text-link"
-              onClick={() => setResources((a) => a.filter((_, n) => n !== i))}
-            >
-              Remove worksheet
-            </button>
-          </div>
-        ))}
-        {resources.length < 3 && (
-          <button
-            type="button"
-            className="text-link"
-            onClick={() => setResources((a) => [...a, { title: "", content: "" }])}
-          >
-            Add text worksheet
+            Cancel
           </button>
         )}
-        <div className="admin-actions">
-          <label className="admin-checkbox">
-            <input type="checkbox" name="preview" defaultChecked={lesson?.is_preview} /> Free public
-            preview
-          </label>
-          <label className="admin-checkbox">
-            <input type="checkbox" name="published" defaultChecked={lesson?.published} /> Publish
-            this lesson
-          </label>
-        </div>
-        <p className="admin-help">
-          Published previews are playable without a purchase. Existing consumed video versions
-          cannot be replaced; add a new lesson instead. Unpublish a course before removing its final
-          published lesson.
-        </p>
-        <button className="button button-primary" disabled={pending || busy || videoPending}>
-          {uploading
-            ? `Uploading video (${uploadProgress}%)…`
-            : processing
-              ? "Processing in VdoCipher…"
-              : "Save lesson"}
-        </button>
-      </form>
+      </summary>
+      {formContent}
     </details>
   );
 }

@@ -31,9 +31,15 @@ async function provider(path: string, method = "GET") {
 }
 export async function videoStatus(id: string) {
   const d = await provider(`videos/${encodeURIComponent(id)}`);
+  const posters = Array.isArray(d.posters)
+    ? (d.posters as Array<{ width?: unknown; posterUrl?: unknown }>)
+        .filter((p) => typeof p?.posterUrl === "string" && p.posterUrl.startsWith("https://"))
+        .sort((a, b) => Number(b.width ?? 0) - Number(a.width ?? 0))
+    : [];
   return {
     status: String(d.status ?? "unknown"),
     duration: typeof d.length === "number" ? Math.ceil(d.length) : 0,
+    posterUrl: (posters[0]?.posterUrl as string | undefined) ?? null,
   };
 }
 export async function videoUpload(title: string) {
@@ -54,9 +60,7 @@ export async function videoUpload(title: string) {
     videoId: d.videoId as string,
     uploadLink: p.uploadLink,
     fields: Object.fromEntries(
-      ["policy", "key", "x-amz-signature", "x-amz-algorithm", "x-amz-date", "x-amz-credential"].map(
-        (k) => [k, p[k]],
-      ),
+      Object.entries(p).filter(([k, v]) => k !== "uploadLink" && typeof v === "string"),
     ),
   };
 }

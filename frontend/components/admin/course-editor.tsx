@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Clock, Eye, FileText, Info, ListBullets, Plus, Trash } from "@phosphor-icons/react";
 import { AdminError, adminApi, formNumber, formText, operation } from "../../lib/admin-api";
@@ -10,7 +10,7 @@ import {
   THUMBNAIL_TYPES,
   UPLOADED_THUMBNAIL,
 } from "../../../shared/course-thumbnail";
-import { LessonList } from "./lesson-editor";
+import { LessonList, type LessonPreviewState } from "./lesson-editor";
 
 export function CourseEditor({
   course,
@@ -39,6 +39,10 @@ export function CourseEditor({
   const [photoPendingSave, setPhotoPendingSave] = useState(false);
   const [thumbnailUrl, setThumbnailUrl] = useState(course?.thumbnail_url ?? "");
   const [thumbnailError, setThumbnailError] = useState(false);
+  const [lessonPreviews, setLessonPreviews] = useState<Record<string, LessonPreviewState>>({});
+  const [activeLessonKey, setActiveLessonKey] = useState<string | null>(null);
+  const [fetchedPosters, setFetchedPosters] = useState<Record<string, string>>({});
+  const [videoPreviewError, setVideoPreviewError] = useState(false);
   const [uploadingThumbnail, setUploadingThumbnail] = useState(false);
   const [thumbnailUploadError, setThumbnailUploadError] = useState("");
   const [title, setTitle] = useState(course?.title ?? "");
@@ -167,6 +171,56 @@ export function CourseEditor({
   }
 
   const modules = [...(course?.modules ?? [])].sort((a, b) => a.position - b.position);
+
+  const handleLessonPreviewChange = (key: string, next: LessonPreviewState) => {
+    setLessonPreviews((prev) => {
+      const updated = { ...prev };
+      if (next.open) {
+        updated[key] = next;
+      } else {
+        delete updated[key];
+      }
+      return updated;
+    });
+    if (next.open) {
+      setActiveLessonKey(key);
+      setVideoPreviewError(false);
+    } else {
+      setActiveLessonKey((curr) => (curr === key ? null : curr));
+    }
+  };
+
+  const openLessonEntry =
+    activeLessonKey && lessonPreviews[activeLessonKey]?.open
+      ? lessonPreviews[activeLessonKey]
+      : (Object.values(lessonPreviews).find((v) => v.open) ?? null);
+  const activeLessonVideoId = openLessonEntry?.videoId ?? "";
+
+  useEffect(() => {
+    if (!activeLessonVideoId || activeLessonVideoId === "local-demo-video-1") return;
+    if (openLessonEntry?.frameUrl) return;
+    if (activeLessonVideoId in fetchedPosters) return;
+    let cancelled = false;
+    void adminApi<{ posterUrl?: string | null }>("video-status", { videoId: activeLessonVideoId })
+      .then((d) => {
+        if (!cancelled) {
+          setFetchedPosters((prev) => ({
+            ...prev,
+            [activeLessonVideoId]: d.posterUrl ?? "",
+          }));
+          setVideoPreviewError(false);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [activeLessonVideoId, openLessonEntry?.frameUrl, fetchedPosters]);
+
+  const activeLessonImage = openLessonEntry
+    ? openLessonEntry.frameUrl || fetchedPosters[openLessonEntry.videoId] || ""
+    : "";
+  const courseThumbnailImage = thumbnailUrl.trim() && !thumbnailError ? thumbnailUrl.trim() : "";
   const [busyVideos, setBusyVideos] = useState(0);
   const handleVideoBusyChange = (active: boolean) => {
     setBusyVideos((count) => Math.max(0, count + (active ? 1 : -1)));
@@ -294,16 +348,13 @@ export function CourseEditor({
         </button>
       </nav>
 
-      <div
-        className="admin-editor-grid"
-        hidden={tab !== "details"}
-        style={tab !== "details" ? { display: "none" } : undefined}
-      >
+      <div className="admin-editor-grid">
         <div className="admin-editor-left">
           <form
             id="course-details-form"
             className="admin-form"
             hidden={tab !== "details"}
+            style={tab !== "details" ? { display: "none" } : undefined}
             key={course?.version ?? 0}
             onChange={markFormDirty}
             onInput={markFormDirty}
@@ -684,22 +735,145 @@ export function CourseEditor({
               </div>
             )}
           </form>
+
+          {tab === "curriculum" && course && (
+            <div className="admin-curriculum-wrap">
+              <div className="admin-curriculum">
+                <p className="admin-help">
+                  Drag module or lesson rows to reorder. Save a lesson before publishing its course.
+                </p>
+                {modules.map((m, index) => (
+                  <article
+                    className="admin-module"
+                    key={m.id}
+                    draggable={!pending}
+                    onDragStart={(e) => e.dataTransfer.setData("text/plain", `module:${m.id}`)}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      const [type, id] = e.dataTransfer.getData("text/plain").split(":");
+                      if (type === "module")
+                        void reorder(
+                          "modules",
+                          modules.map((x) => x.id),
+                          modules.findIndex((x) => x.id === id),
+                          index,
+                        );
+                    }}
+                  >
+                    <div className="admin-module-head">
+                      <form
+                        className="admin-inline-form"
+                        onSubmit={async (e) => {
+                          e.preventDefault();
+                          const f = new FormData(e.currentTarget);
+                          await run("module_save", {
+                            courseId: course.id,
+                            version: course.version,
+                            id: m.id,
+                            title: formText(f, "title"),
+                          });
+                        }}
+                      >
+                        <label>
+                          <span className="sr-only">Module title</span>
+                          <input
+                            name="title"
+                            required
+                            minLength={2}
+                            maxLength={150}
+                            defaultValue={m.title}
+                            key={m.title}
+                          />
+                        </label>
+                        <button
+                          className="button button-secondary"
+                          disabled={pending || busyVideos > 0}
+                        >
+                          Save module
+                        </button>
+                      </form>
+                    </div>
+                    <LessonList
+                      module={m}
+                      course={course}
+                      pending={pending}
+                      run={run}
+                      reorder={reorder}
+                      onVideoBusyChange={handleVideoBusyChange}
+                      onLessonPreviewChange={handleLessonPreviewChange}
+                    />
+                  </article>
+                ))}
+                <form
+                  className="admin-inline-form admin-panel"
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const form = e.currentTarget;
+                    const f = new FormData(form);
+                    if (
+                      await run("module_save", {
+                        courseId: course.id,
+                        version: course.version,
+                        title: formText(f, "newModuleTitle"),
+                      })
+                    )
+                      form.reset();
+                  }}
+                >
+                  <label>
+                    New module title
+                    <input name="newModuleTitle" required minLength={2} maxLength={150} />
+                  </label>
+                  <button className="button button-primary" disabled={pending || busyVideos > 0}>
+                    <Plus size={16} /> Add module
+                  </button>
+                </form>
+              </div>
+            </div>
+          )}
         </div>
 
-        <aside className="admin-course-preview" aria-label="Course preview">
+        <aside
+          className="admin-course-preview"
+          aria-label={tab === "curriculum" ? "Lesson preview" : "Course preview"}
+        >
           <div className="admin-preview-title">
             <Info size={20} className="admin-preview-icon" />
             <div>
-              <strong>Course preview</strong>
-              <small>This is how your course will appear to learners.</small>
+              <strong>{tab === "curriculum" ? "Lesson preview" : "Course preview"}</strong>
+              <small>
+                {tab === "curriculum"
+                  ? "Previewing the video of the lesson being added or edited."
+                  : "This is how your course will appear to learners."}
+              </small>
             </div>
           </div>
 
-          {thumbnailUrl.trim() && !thumbnailError ? (
+          {tab === "curriculum" ? (
+            activeLessonImage && !videoPreviewError ? (
+              <div className="admin-course-preview-thumb">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  key={activeLessonImage}
+                  src={activeLessonImage}
+                  alt="Lesson video preview"
+                  className="admin-course-preview-img"
+                  onError={() => setVideoPreviewError(true)}
+                />
+              </div>
+            ) : (
+              <div className="admin-lesson-preview-empty">
+                <span>
+                  {openLessonEntry ? "No video preview for this lesson yet" : "Lesson preview"}
+                </span>
+              </div>
+            )
+          ) : courseThumbnailImage ? (
             <div className="admin-course-preview-thumb">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={thumbnailUrl.trim()}
+                src={courseThumbnailImage}
                 alt={title || "Course thumbnail"}
                 className="admin-course-preview-img"
                 onError={() => setThumbnailError(true)}
@@ -733,108 +907,16 @@ export function CourseEditor({
           <div className="admin-editor-tip-card">
             <Info size={18} weight="fill" className="admin-tip-icon" />
             <div className="admin-tip-content">
-              <strong>Before you continue</strong>
-              <p>Save your details before editing the curriculum.</p>
+              <strong>{tab === "curriculum" ? "Curriculum tips" : "Before you continue"}</strong>
+              <p>
+                {tab === "curriculum"
+                  ? "Drag modules or lessons to reorder. Open or add a lesson to preview its video."
+                  : "Save your details before editing the curriculum."}
+              </p>
             </div>
           </div>
         </aside>
       </div>
-
-      {tab === "curriculum" && course && (
-        <div className="admin-curriculum-wrap">
-          <div className="admin-curriculum">
-            <p className="admin-help">
-              Drag module or lesson rows to reorder. Save a lesson before publishing its course.
-            </p>
-            {modules.map((m, index) => (
-              <article
-                className="admin-module"
-                key={m.id}
-                draggable={!pending}
-                onDragStart={(e) => e.dataTransfer.setData("text/plain", `module:${m.id}`)}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  const [type, id] = e.dataTransfer.getData("text/plain").split(":");
-                  if (type === "module")
-                    void reorder(
-                      "modules",
-                      modules.map((x) => x.id),
-                      modules.findIndex((x) => x.id === id),
-                      index,
-                    );
-                }}
-              >
-                <div className="admin-module-head">
-                  <form
-                    className="admin-inline-form"
-                    onSubmit={async (e) => {
-                      e.preventDefault();
-                      const f = new FormData(e.currentTarget);
-                      await run("module_save", {
-                        courseId: course.id,
-                        version: course.version,
-                        id: m.id,
-                        title: formText(f, "title"),
-                      });
-                    }}
-                  >
-                    <label>
-                      <span className="sr-only">Module title</span>
-                      <input
-                        name="title"
-                        required
-                        minLength={2}
-                        maxLength={150}
-                        defaultValue={m.title}
-                        key={m.title}
-                      />
-                    </label>
-                    <button
-                      className="button button-secondary"
-                      disabled={pending || busyVideos > 0}
-                    >
-                      Save module
-                    </button>
-                  </form>
-                </div>
-                <LessonList
-                  module={m}
-                  course={course}
-                  pending={pending}
-                  run={run}
-                  reorder={reorder}
-                  onVideoBusyChange={handleVideoBusyChange}
-                />
-              </article>
-            ))}
-            <form
-              className="admin-inline-form admin-panel"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                const form = e.currentTarget;
-                const f = new FormData(form);
-                if (
-                  await run("module_save", {
-                    courseId: course.id,
-                    version: course.version,
-                    title: formText(f, "newModuleTitle"),
-                  })
-                )
-                  form.reset();
-              }}
-            >
-              <label>
-                New module title
-                <input name="newModuleTitle" required minLength={2} maxLength={150} />
-              </label>
-              <button className="button button-primary" disabled={pending || busyVideos > 0}>
-                <Plus size={16} /> Add module
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
 
       {tab === "details" && (
         <div className="admin-editor-footer">
