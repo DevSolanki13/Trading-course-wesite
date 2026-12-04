@@ -263,7 +263,9 @@ export function AuthForm({
                 minLength={mode === "login" || admin ? 1 : 8}
                 maxLength={demoHint ? 72 : 128}
                 placeholder={mode === "login" || admin ? "Your password" : "At least 8 characters"}
-                value={!admin && (mode === "signup" || mode === "reset") ? passwordValue : undefined}
+                value={
+                  !admin && (mode === "signup" || mode === "reset") ? passwordValue : undefined
+                }
                 onChange={
                   !admin && (mode === "signup" || mode === "reset")
                     ? (e) => setPasswordValue(e.target.value)
@@ -363,9 +365,7 @@ export function AuthForm({
           </label>
         )}
         {mode === "reset" && (
-          <p className="auth-field-help">
-            Never reuse a trading-account password.
-          </p>
+          <p className="auth-field-help">Never reuse a trading-account password.</p>
         )}
         {(mode === "login" || mode === "confirm") && (
           <div className="auth-form-options">
