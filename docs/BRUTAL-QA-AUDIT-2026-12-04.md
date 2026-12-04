@@ -8,13 +8,13 @@
 
 ## 1. Executive Verdict
 
-| Category | Status | Brutal Summary |
-| :--- | :--- | :--- |
-| **Core Student & IDOR Authorization** | **Strong** | Cross-user order, PDF receipt, course learning, refund, and admin API IDORs all returned `403`/`404`. `Host`/`X-Forwarded-Host` OAuth poisoning is blocked. |
-| **Auth Rate-Limiting & Admin Bypass Surface** | **Critical Gaps (P0)** | `verify-admin-key` and `admin-direct-login` have **zero rate limiting** (`25/25` brute-force guesses returned `401`, zero `429`), use non-constant-time `===`, and `X-Real-IP` spoofing bypassed `/api/auth/login` rate limiting across `65` attempts. |
-| **500-User Concurrency & Event Loop** | **Degraded Under Spike (P0/P1)** | At `100` concurrent requests (`500` total across 5 waves), `0` dropped connections but latency spiked to **`p95: 4,960 ms` / `max: 6,967 ms`**. In a simultaneous `500`-connection burst on single-process `next start`, **`168 / 500` (`33.6%`) failed immediately with `ECONNREFUSED`**. |
-| **Dual-Admin Optimistic Locking** | **Backend Safe / UX Broken (P1)** | SQL `FOR UPDATE` + `version` prevents silent overwrites (`200` + `409 STALE_RECORD`), but the UI provides **no Reload/Diff recovery button**, `admin-api.ts` caches `GET` responses for **60s** across admins, and multiple UX banners show misleading static messages. |
-| **Frontend Layout & Visual Polish** | **Good Layout, Rough Edges (P1/P2)** | `CLS = 0` and `0` horizontal overflow on all tested guest, student, and all 13 admin tabs (`1440px` & `390px`), `0` broken images, and working `#courses` smooth scroll—but multiple interaction bugs (sticky `"Unsaved changes"` footer, stuck `"Device photo uploaded"` banner, unhelpful coupon error copy, closed mobile drawer focus leak, `Close` button offscreen). |
+| Category                                      | Status                               | Brutal Summary                                                                                                                                                                                                                                                                                                                                                             |
+| :-------------------------------------------- | :----------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Core Student & IDOR Authorization**         | **Strong**                           | Cross-user order, PDF receipt, course learning, refund, and admin API IDORs all returned `403`/`404`. `Host`/`X-Forwarded-Host` OAuth poisoning is blocked.                                                                                                                                                                                                                |
+| **Auth Rate-Limiting & Admin Bypass Surface** | **Critical Gaps (P0)**               | `verify-admin-key` and `admin-direct-login` have **zero rate limiting** (`25/25` brute-force guesses returned `401`, zero `429`), use non-constant-time `===`, and `X-Real-IP` spoofing bypassed `/api/auth/login` rate limiting across `65` attempts.                                                                                                                     |
+| **500-User Concurrency & Event Loop**         | **Degraded Under Spike (P0/P1)**     | At `100` concurrent requests (`500` total across 5 waves), `0` dropped connections but latency spiked to **`p95: 4,960 ms` / `max: 6,967 ms`**. In a simultaneous `500`-connection burst on single-process `next start`, **`168 / 500` (`33.6%`) failed immediately with `ECONNREFUSED`**.                                                                                 |
+| **Dual-Admin Optimistic Locking**             | **Backend Safe / UX Broken (P1)**    | SQL `FOR UPDATE` + `version` prevents silent overwrites (`200` + `409 STALE_RECORD`), but the UI provides **no Reload/Diff recovery button**, `admin-api.ts` caches `GET` responses for **60s** across admins, and multiple UX banners show misleading static messages.                                                                                                    |
+| **Frontend Layout & Visual Polish**           | **Good Layout, Rough Edges (P1/P2)** | `CLS = 0` and `0` horizontal overflow on all tested guest, student, and all 13 admin tabs (`1440px` & `390px`), `0` broken images, and working `#courses` smooth scroll—but multiple interaction bugs (sticky `"Unsaved changes"` footer, stuck `"Device photo uploaded"` banner, unhelpful coupon error copy, closed mobile drawer focus leak, `Close` button offscreen). |
 
 ---
 
@@ -32,6 +32,7 @@
 ## 3. Security Breaches, Auth Holes & Configuration Traps
 
 ### [P0] 3.1 Unlimited Brute-Force on `admin-direct-login` & `verify-admin-key` (No Rate Limit + Plain `===`)
+
 - **Evidence (Live Test Output):**
   - `25` rapid wrong guesses to `POST /api/auth/verify-admin-key` -> **25x `401` (`0` HTTP `429`)**
   - `25` rapid wrong guesses to `POST /api/auth/admin-direct-login` -> **25x `401` (`0` HTTP `429`)**
@@ -48,6 +49,7 @@
   - Remove `admin-direct-login` auto-promotion and hardcoded fallback email, or gate `admin-direct-login` strictly behind `NODE_ENV !== "production"` / explicit `ENABLE_AGENT_DIRECT_LOGIN=true` disabled in production.
 
 ### [P0] 3.2 `X-Real-IP` / `X-Forwarded-For` Spoofing Bypasses Login Rate Limiter
+
 - **Evidence (Live Test Output):**
   - `65` consecutive failed `POST /api/auth/login` requests rotating `x-real-ip: 198.51.100.x` across nonexistent emails returned **`65 / 65` HTTP `401` (`got429: false`)**.
 - **Exact Code Defect (`backend/auth/http.ts:114-128`):**
@@ -58,6 +60,7 @@
   - Read client IP strictly from a single proxy-stripped header configured in VPS firewall/reverse-proxy (never accept arbitrary `x-real-ip` if the app port is directly reachable).
 
 ### [P1] 3.3 Admin MFA Bypass via Unsigned `mm_admin_key_verified=1` + Rate-Limit Gap
+
 - **Evidence (`backend/auth/session.ts:193-202`):**
   - `privileged()` checks:
     ```ts
@@ -73,6 +76,7 @@
 - **Required Fix & Why:** Bind `mm_admin_key_verified` via HMAC signed against `sessionId + userId + exp` (not plain `"1"`), and keep strict rate limiting + `timingSafeEqual` on `verify-admin-key`.
 
 ### [P1] 3.4 Build-Time Inlining of `NEXT_PUBLIC_APP_URL` Breaks Server `sameOrigin()` & Cookie `Secure` Flag Across Environments
+
 - **Evidence (Observed During Audit + Inspected `.next/server/chunks/*.js`):**
   - Compiled production server chunks (`1615.js`, `437.js`, `7882.js`) had `"http://localhost:3000"` **hard-baked into server bundles** by Webpack (`process.env.NEXT_PUBLIC_APP_URL`).
   - Even when spawning `next start --port 3022` with `NEXT_PUBLIC_APP_URL=http://127.0.0.1:3022`, `sameOrigin()` (`backend/auth/http.ts:16`) continued checking against inlined `"http://localhost:3000"` and rejected valid same-origin `POST` requests with **`403 ORIGIN_REQUIRED`** (`chaos_500_and_security.mjs` initial run).
@@ -81,6 +85,7 @@
   - Never read `process.env.NEXT_PUBLIC_APP_URL` directly with static dot-notation in server security/cookie helpers (`backend/auth/http.ts`, cookie helpers). Use a server-only runtime variable (`APP_URL` / `SITE_URL`, or bracket access `process.env["NEXT_PUBLIC_APP_URL"]`) so `.next` server bundles always read the live runtime environment.
 
 ### [Passed] Verified Security Protections (Confirmed Working in Live Tests)
+
 - **IDOR Checks:**
   - `GET /api/checkout/status/{otherUserOrder}` -> `404`
   - `GET /api/orders/{otherUserOrder}/document` -> `404`
@@ -102,14 +107,16 @@
 ## 4. Concurrency (500 Users), Race Conditions & Dual-Admin Stress Results
 
 ### 4.1 500-User Chaos Load Test (`chaos_500_v2.mjs`)
+
 Workloads split across `500` active users: public pages (`/` and `/courses/basic-to-advance`), thumbnail streaming, student dashboard & orders, learning lesson completion/reads, coupon quotes, password logins (`bcryptjs`), `/api/auth/me`, `/api/announcements`, `/api/health`.
 
-| Load Pattern | Total Req | Duration | Status Breakdown | Dropped / Transport Errors | Latency (`min` / `p50` / `p95` / `p99` / `max`) |
-| :--- | :---: | :---: | :--- | :---: | :--- |
-| **Wave 1: 100 Concurrent Workers (Sustained 500 req)** | `500` | `11,114 ms` | `450 x 200`, `50 x 400` *(expired `NIKHIL` coupon quotes)* | **`0`** | `29` / `1,843` / **`4,960`** / `6,529` / **`6,967 ms`** |
-| **Wave 2: 500 Instant Simultaneous Burst** | `500` | `3,677 ms` | `322 x 200`, `10 x 400` | **`168` (`33.6%`) `fetch failed (ECONNREFUSED)`** | `154` / `2,068` / `3,588` / `3,664` / `3,674 ms` |
+| Load Pattern                                           | Total Req |  Duration   | Status Breakdown                                           |            Dropped / Transport Errors             | Latency (`min` / `p50` / `p95` / `p99` / `max`)         |
+| :----------------------------------------------------- | :-------: | :---------: | :--------------------------------------------------------- | :-----------------------------------------------: | :------------------------------------------------------ |
+| **Wave 1: 100 Concurrent Workers (Sustained 500 req)** |   `500`   | `11,114 ms` | `450 x 200`, `50 x 400` _(expired `NIKHIL` coupon quotes)_ |                      **`0`**                      | `29` / `1,843` / **`4,960`** / `6,529` / **`6,967 ms`** |
+| **Wave 2: 500 Instant Simultaneous Burst**             |   `500`   | `3,677 ms`  | `322 x 200`, `10 x 400`                                    | **`168` (`33.6%`) `fetch failed (ECONNREFUSED)`** | `154` / `2,068` / `3,588` / `3,664` / `3,674 ms`        |
 
 **Root Causes Found:**
+
 1. **Main-Thread Blocking via Pure-JS `bcryptjs` (`p95 ~5s–7s`):**
    - Because `bcryptjs` runs hashing synchronously/pure-JS on the single Node event loop thread (~80–120ms CPU per password login at cost `10`), `50` simultaneous password logins stall the event loop for ~`5 seconds`, inflating latencies for unrelated lightweight endpoints (`/api/health`, `/api/auth/me`, `/` SSR).
 2. **Single-Process Node Listen Backlog Exhaustion (`168 / 500` `ECONNREFUSED`):**
@@ -118,11 +125,13 @@ Workloads split across `500` active users: public pages (`/` and `/courses/basic
    - `pg.Pool` is statically configured with `max: 25`, `connectionTimeoutMillis: 5000`, `statement_timeout: 10000`. Wait queue starts piling up once DB-heavy routes exceed 25 parallel queries.
 
 **Required Fixes & Why:**
+
 - Switch password hashing verification to native async worker-pool bindings (`argon2` or native `bcrypt` C++ addon) so password verification **never blocks the Node JS event loop**.
 - Put **Nginx/Caddy** in front of Node (`keepalive`, `worker_connections >= 2048`, static/thumbnail caching) and/or run multiple Next.js instances behind Nginx upstream / PM2 cluster (keeping total DB `max * instances` within PostgreSQL `max_connections`).
 - Consider caching short-lived public course/thumbnail reads with proper HTTP `ETag`/`Cache-Control` headers so `/api/course-thumbnails/*` and public catalog don't consume DB pool slots on traffic spikes.
 
 ### 4.2 Double-Click / Multi-Tab Race Conditions
+
 1. **10 Simultaneous `PATCH /api/auth/profile` updates:** `10 / 10` returned `200` cleanly without DB deadlock.
 2. **`5` Simultaneous `POST /api/purchase/create` for same buyer + course:**
    - **Result:** `4` returned `200` (all mapped to the same order ID `fcfd0616-278d-48c9-bef7-aed0f15d36fe`), while **`1` returned `503`** and logged:
@@ -135,6 +144,7 @@ Workloads split across `500` active users: public pages (`/` and `/courses/basic
    - **Unit Consistency Risk (`confirmAmount`):** Passing rupees (`1999`) instead of paise (`199900`) returns `400 Confirmation amount does not match order amount`—API docs/admin UI must enforce clear paise vs INR conversion so support staff never hit ambiguous rejections.
 
 ### 4.3 Dual Concurrent Admins Working Together
+
 - **Playwright Dual-Admin `course_save` Race (`brutal_ux_and_admin.mjs` & `ux_feel_deep_check.mjs`):**
   - Admin A and Admin B opened `Basic to Advance` at the same time (`version = N`).
   - Admin A saved -> succeeded (`200`), DB bumped `version` to `N + 1`, showed `"Changes saved."`.
@@ -150,21 +160,22 @@ Workloads split across `500` active users: public pages (`/` and `/courses/basic
 ## 5. Brutal UI/UX, Flow & Real-User "Feel" Audit (Browser Tested)
 
 ### 5.1 What Already Feels Smooth & Clean (Verified)
+
 - **Zero Layout Shift & Zero Horizontal Overflow:** Every guest route (`/`, `/courses/basic-to-advance`, `/about`, `/contact`, `/login`, `/signup`), student dashboard tab (`Courses`, `Explore`, `Billing`, `Account`), and **all 13 Admin views** (`Overview`, `Courses`, `Students`, `Orders`, `UPI payments`, `Refunds`, `Coupons`, `Announcements`, `Site content`, `Operations & audit`, `Admins & Team`, `Settings`, `Profile & account`) passed `CLS = 0` and `overflowDesktop: false`, `overflowMobile: false` (`390x844`).
 - **Hero Navbar `Courses` Smooth Scroll Verified:** Clicking `Courses` on `/` scrolled smoothly from `y = 0` to `y = 1928` (`http://127.0.0.1:3000/#courses`) without navigating away.
 - **Double-Click Submit Guard on Login (`auth-form.tsx:314-324`):** Rapidly double-clicking Sign In fired **only `1` `POST /api/auth/login`**, switched button to `"Please wait…"` disabled, and password show/hide toggle switched `type="password"` -> `type="text"` smoothly.
 
 ### 5.2 Brutal UX Bugs That Break Real-User Trust or Accessibility
 
-| # | Area / File | Exact Observed Defect | Real User Impact | Fix Needed |
-| :--- | :--- | :--- | :--- | :--- |
-| **UX-1** | `frontend/components/admin/course-editor.tsx:787-794` | Footer **always** renders `"Unsaved changes — You have unpublished changes on this course."` immediately upon opening an untouched course **AND right after clicking `Save changes`** (even while `"Changes saved."` shows above!). | Confuses admins into thinking their Save failed or edits were lost. | Track real dirty form state (`isDirty`), switch footer text to `"All changes saved"` / hide dot after save succeeds. |
-| **UX-2** | `frontend/components/admin/course-editor.tsx:517-521` | `{UPLOADED_THUMBNAIL.test(thumbnailUrl) && !uploadingThumbnail && <p role="status">Device photo uploaded. Save changes to apply it.</p>}` triggers whenever a saved course uses an uploaded `/api/course-thumbnails/...` URL—even when no new photo was uploaded and right after saving! | Admin sees permanent `"Save changes to apply it."` banner even after saving. | Track a dedicated boolean `photoPendingSave` state set only inside `uploadThumbnail()` and cleared on successful save. |
-| **UX-3** | `frontend/components/admin/admin-workspace.tsx:357-364` | Mobile drawer `<aside id="admin-drawer" role="dialog" aria-modal="true">` stays mounted in DOM with `visibility: visible`, `ariaHidden: null`, `inert: false` when closed (`drawerOpen === false`). Note: `.admin-drawer-close` (`382`) was even detected by Playwright as `"visible, enabled, outside viewport"`. | Keyboard `Tab` users and screen readers traverse invisible off-screen drawer links while the drawer is closed; `[role="dialog"]` remains active in the accessibility tree at all times! | Add `aria-hidden={!drawerOpen}` and `inert={!drawerOpen}` (plus CSS `visibility: hidden` when `.is-open` is absent), or conditionally unmount/apply `hidden`. |
-| **UX-4** | `frontend/components/purchase-checkout.tsx` + `backend/handlers/purchase.ts:237-245` | Entering either an invalid coupon (`BADCODE`) **or** an expired coupon (`NIKHIL`, expired `2026-11-15`) displays: **`"Check your saved order or course configuration before retrying."`** (`code: INVALID_REQUEST`). | Terrible checkout UX—a buyer typing a typo promo code thinks the payment gateway/website is broken instead of seeing `"Invalid coupon code"` or `"This coupon expired on ..."`. | Return clear domain coupon messages (`COUPON_INVALID`, `COUPON_EXPIRED`, `COUPON_LIMIT_REACHED`) from `purchase_quote_coupon` and surface `error.message` directly in `purchase.ts`. |
-| **UX-5** | `frontend/components/admin/course-manager.tsx:72-80` | `open(id)` fetches `/api/admin/course?id=...` with **no button loading / `openingId` spinner**. | On slower networks, clicking `Edit` gives zero visual feedback until the fetch completes, tempting admins to click multiple times. | Add `openingId` state so `Edit` shows `"Opening…"` and disables duplicate clicks. |
-| **UX-6** | Landing `/` Performance & Network Behavior | Initial cold page load on `/` took **`3,337 ms`** (`UX_AUDIT`), and guest `GET /api/auth/me` remained pending past 6s (`UX_DEEP_CHECK` prevented `networkidle`). Mobile also had small link targets `< 36px` height (`h: 28px`, `30px` on `390x844`). | Slow first impression on mobile data; tight tap targets hurt thumb ergonomics. | Avoid firing `/api/auth/me` client fetch for guests if SSR already knows no `mm_access` cookie exists; bump mobile link tap area padding to `>= 40px` height; warm/cache SSR catalog cleanly. |
-| **UX-7** | Active Promo Cleanup (`public.coupons`) | `NIKHIL` in `coupons` is marked `active: true` even though `expires_at` (`2026-11-15T18:29:00.000Z`) already passed. | Dead promotion sits flagged `"Active"` in Admin Coupons UI unless filtered by expiry. | Show an `"Expired"` status badge in `CouponsPanel` whenever `expires_at < now()` even if `active = true`, so admins aren't misled. |
+| #        | Area / File                                                                          | Exact Observed Defect                                                                                                                                                                                                                                                                                              | Real User Impact                                                                                                                                                                        | Fix Needed                                                                                                                                                                                    |
+| :------- | :----------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **UX-1** | `frontend/components/admin/course-editor.tsx:787-794`                                | Footer **always** renders `"Unsaved changes — You have unpublished changes on this course."` immediately upon opening an untouched course **AND right after clicking `Save changes`** (even while `"Changes saved."` shows above!).                                                                                | Confuses admins into thinking their Save failed or edits were lost.                                                                                                                     | Track real dirty form state (`isDirty`), switch footer text to `"All changes saved"` / hide dot after save succeeds.                                                                          |
+| **UX-2** | `frontend/components/admin/course-editor.tsx:517-521`                                | `{UPLOADED_THUMBNAIL.test(thumbnailUrl) && !uploadingThumbnail && <p role="status">Device photo uploaded. Save changes to apply it.</p>}` triggers whenever a saved course uses an uploaded `/api/course-thumbnails/...` URL—even when no new photo was uploaded and right after saving!                           | Admin sees permanent `"Save changes to apply it."` banner even after saving.                                                                                                            | Track a dedicated boolean `photoPendingSave` state set only inside `uploadThumbnail()` and cleared on successful save.                                                                        |
+| **UX-3** | `frontend/components/admin/admin-workspace.tsx:357-364`                              | Mobile drawer `<aside id="admin-drawer" role="dialog" aria-modal="true">` stays mounted in DOM with `visibility: visible`, `ariaHidden: null`, `inert: false` when closed (`drawerOpen === false`). Note: `.admin-drawer-close` (`382`) was even detected by Playwright as `"visible, enabled, outside viewport"`. | Keyboard `Tab` users and screen readers traverse invisible off-screen drawer links while the drawer is closed; `[role="dialog"]` remains active in the accessibility tree at all times! | Add `aria-hidden={!drawerOpen}` and `inert={!drawerOpen}` (plus CSS `visibility: hidden` when `.is-open` is absent), or conditionally unmount/apply `hidden`.                                 |
+| **UX-4** | `frontend/components/purchase-checkout.tsx` + `backend/handlers/purchase.ts:237-245` | Entering either an invalid coupon (`BADCODE`) **or** an expired coupon (`NIKHIL`, expired `2026-11-15`) displays: **`"Check your saved order or course configuration before retrying."`** (`code: INVALID_REQUEST`).                                                                                               | Terrible checkout UX—a buyer typing a typo promo code thinks the payment gateway/website is broken instead of seeing `"Invalid coupon code"` or `"This coupon expired on ..."`.         | Return clear domain coupon messages (`COUPON_INVALID`, `COUPON_EXPIRED`, `COUPON_LIMIT_REACHED`) from `purchase_quote_coupon` and surface `error.message` directly in `purchase.ts`.          |
+| **UX-5** | `frontend/components/admin/course-manager.tsx:72-80`                                 | `open(id)` fetches `/api/admin/course?id=...` with **no button loading / `openingId` spinner**.                                                                                                                                                                                                                    | On slower networks, clicking `Edit` gives zero visual feedback until the fetch completes, tempting admins to click multiple times.                                                      | Add `openingId` state so `Edit` shows `"Opening…"` and disables duplicate clicks.                                                                                                             |
+| **UX-6** | Landing `/` Performance & Network Behavior                                           | Initial cold page load on `/` took **`3,337 ms`** (`UX_AUDIT`), and guest `GET /api/auth/me` remained pending past 6s (`UX_DEEP_CHECK` prevented `networkidle`). Mobile also had small link targets `< 36px` height (`h: 28px`, `30px` on `390x844`).                                                              | Slow first impression on mobile data; tight tap targets hurt thumb ergonomics.                                                                                                          | Avoid firing `/api/auth/me` client fetch for guests if SSR already knows no `mm_access` cookie exists; bump mobile link tap area padding to `>= 40px` height; warm/cache SSR catalog cleanly. |
+| **UX-7** | Active Promo Cleanup (`public.coupons`)                                              | `NIKHIL` in `coupons` is marked `active: true` even though `expires_at` (`2026-11-15T18:29:00.000Z`) already passed.                                                                                                                                                                                               | Dead promotion sits flagged `"Active"` in Admin Coupons UI unless filtered by expiry.                                                                                                   | Show an `"Expired"` status badge in `CouponsPanel` whenever `expires_at < now()` even if `active = true`, so admins aren't misled.                                                            |
 
 ---
 

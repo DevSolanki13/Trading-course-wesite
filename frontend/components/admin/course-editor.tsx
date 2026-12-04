@@ -2,15 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import {
-  Clock,
-  Eye,
-  FileText,
-  Info,
-  ListBullets,
-  Plus,
-  Trash,
-} from "@phosphor-icons/react";
+import { Clock, Eye, FileText, Info, ListBullets, Plus, Trash } from "@phosphor-icons/react";
 import { AdminError, adminApi, formNumber, formText, operation } from "../../lib/admin-api";
 import type { AdminCourse } from "../../../shared/admin";
 import {
@@ -428,9 +420,9 @@ export function CourseEditor({
                       course?.slug ??
                       (title
                         ? title
-                          .toLowerCase()
-                          .replace(/[^a-z0-9]+/g, "-")
-                          .replace(/^-|-$/g, "")
+                            .toLowerCase()
+                            .replace(/[^a-z0-9]+/g, "-")
+                            .replace(/^-|-$/g, "")
                         : "")
                     }
                     placeholder="basic-to-advance"
@@ -853,8 +845,8 @@ export function CourseEditor({
                 isDirty
                   ? undefined
                   : {
-                    background: "var(--cobalt, var(--accent))",
-                  }
+                      background: "var(--cobalt, var(--accent))",
+                    }
               }
             />
             <div>

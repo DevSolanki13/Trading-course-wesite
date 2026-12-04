@@ -33,6 +33,7 @@ Live Playwright, penetration, and 500-user stress tests reported in `docs/BRUTAL
 ### Requirements
 
 **Authentication & Origin Security**
+
 - R1. Rate-limit `verify-admin-key`, `admin-direct-login`, and staff password logins (`input.admin`) before checking secret keys or password hashes, and compare configured secret keys using fixed-length SHA-256 `timingSafeEqual`.
 - R2. Disable passwordless `admin-direct-login` by default in production (gate strictly behind non-production runtime plus explicit opt-in flag), remove automatic `admin` role promotion and personal default email fallbacks, and serve Email + Password + Admin Secret Key authentication on `/admin/login` so all `admin` and `support` staff remain able to sign in cleanly.
 - R3. Replace the literal `"1"` value in the `mm_admin_key_verified` step-up cookie with an HMAC-SHA256 token bound to `userId`, `sessionId`, and session expiration, verify it identically in privileged guards and session introspection, and clear it on non-admin sign-in.
@@ -40,15 +41,18 @@ Live Playwright, penetration, and 500-user stress tests reported in `docs/BRUTAL
 - R5. Resolve canonical origin, secure cookie flags, payment origins, metadata URLs, and HSTS cleanly from runtime configuration rather than build-time inlined `NEXT_PUBLIC_APP_URL` literals, failing closed in production when canonical origin configuration is absent.
 
 **Scalability & 500-User Concurrency**
+
 - R6. Execute password hashing and verification off the Node event loop in a bounded worker pool that remains compatible with existing `$2b$` hashes in PostgreSQL and PGlite (`LOCAL_DEMO`), rejects excess overload with HTTP `503` + `Retry-After` instead of exhausting memory or timing out, and eliminates event-loop stalls on unrelated endpoints during login bursts.
 - R7. Repair Nginx `location`-level header inheritance so `Host`, `X-Real-IP`, `X-Forwarded-For`, and `X-Forwarded-Proto` always reach Next.js, add Nginx `upstream keepalive`, OS/socket backlog capacity, matching Next.js `--keepAliveTimeout`, HTTP `429` rate-limit status codes, and Nginx response caching for immutable `/api/course-thumbnails/` assets while keeping single-instance PM2 consistency for `unstable_cache`.
 
 **Checkout, Coupons & Payment Settlement**
+
 - R8. Serialize or coordinate concurrent `POST /api/purchase/create` requests per `(user, course)` so double-clicks and multi-tab submits either converge on the same ready order or return an accurate short retry signal (`409`), release failed Razorpay creation claims immediately so buyers can retry without a 2-minute lockout, and return HTTP `400` (`TOTAL_UNSUPPORTED`) when Shared UPI minimums are not met.
 - R9. Prevent SQL `NULL` string-concatenation crashes in `notification_outbox.body` during course payment settlement (`purchase_settle`, invoked by webhook, verification, and `admin_upi_manual_approve`) and refund rejection (`refund_decide`) via a new forward-only timestamped SQL migration compatible with both PostgreSQL and PGlite.
 - R10. Split coupon validation rejections into clear domain reasons and machine codes (`COUPON_INVALID`, `COUPON_EXPIRED`, `COUPON_COURSE_MISMATCH`, `COUPON_LIMIT_REACHED`, `COUPON_MISMATCH`, `COUPON_MIN_SUBTOTAL`) across SQL validation, repository error mapping, checkout API responses, and the checkout UI.
 
 **Dual-Admin Collaboration, UI/UX & Platform Maintenance**
+
 - R11. Give collaborating admins recovering from `409 STALE_RECORD` in `CourseEditor` a `"Reload latest version"` action that fetches fresh uncached course data and resets both controlled React state and uncontrolled `defaultValue` form inputs so subsequent saves never silently overwrite a peer admin's changes.
 - R12. Make `CourseEditor` reflect genuine dirty state in its footer, clear the `"Device photo uploaded. Save changes to apply it."` banner except immediately after a new un-persisted device upload, avoid rendering a dead Save button on the Curriculum tab, show button feedback while opening a course in `CourseManager`, reduce stale cross-admin client caching while preserving existing cache/dedupe contracts, and show an `"Expired"` badge on past-expiry coupons in `CouponsPanel`.
 - R13. Replace Supabase SQL Editor wording in `settings-panel.tsx` (and Vercel wording in `team-panel.tsx`) with accurate VPS/PostgreSQL migration instructions, and hide deferred Phase 3 refund-processing UI actions when disabled while keeping existing backend `503 PAYMENTS_DEFERRED` contracts working.
@@ -76,6 +80,7 @@ Live Playwright, penetration, and 500-user stress tests reported in `docs/BRUTAL
 ### Deferred / Open Questions
 
 #### From 2026-12-04 Review
+
 - **Legacy Supabase E2E Scripts in Verification Contract:** `npm run test:admin` (`backend/scripts/verify-admin.mjs`) and `npm run test:auth` (`backend/scripts/verify-auth.mjs`) depend on legacy Supabase staging configuration and sign staff into `/login` without `admin: true` or `secretKey`, making them unrunnable against the standalone VPS PostgreSQL stack and `U1`. Decide whether to migrate those scripts to standalone PostgreSQL + `/admin/login` or exclude them from this plan's Verification Contract in favor of standalone Playwright and `npm test` checks.
 
 ### Deferred to Follow-Up Work
@@ -167,18 +172,18 @@ flowchart TB
 
 ## Implementation Units
 
-| U-ID | Title | Primary Files Touched | Depends On |
-| :--- | :--- | :--- | :--- |
-| U1 | Admin Portal Login, Key Hardening & HMAC Cookie | `backend/handlers/auth.ts`, `backend/local/http.ts`, `backend/auth/session.ts`, `backend/auth/standalone.ts`, `app/admin/login/page.tsx`, `frontend/components/auth-form.tsx`, `frontend/components/admin/admin-direct-terminal.tsx` | — |
-| U2 | Dual IPv4/IPv6 Rate Limiting & Trusted Proxy Guard | `backend/auth/http.ts`, `backend/handlers/auth.ts`, `tests/rate-limit-proxy.test.ts` | U1 |
-| U3 | Runtime App Origin & Secure Cookie Portability | `backend/auth/http.ts`, `backend/auth/cookies.ts`, `backend/handlers/auth.ts`, `backend/handlers/purchase.ts`, `backend/local/http.ts`, `backend/notifications/delivery.ts`, `frontend/lib/metadata.ts`, `app/layout.tsx`, `frontend/components/auth-form.tsx` | — |
-| U4 | Bounded `worker_threads` Bcrypt Offloading | `backend/auth/password.ts`, `backend/auth/password-worker.cjs`, `backend/auth/http.ts`, `backend/local/http.ts`, `backend/handlers/auth.ts`, `backend/local/auth.ts`, `backend/local/seed.ts`, `next.config.ts` | U1 |
-| U5 | Nginx Proxy Headers, Keepalive, Thumbnail Cache & PM2 Tuning | `deploy/nginx.conf`, `deploy/ecosystem.config.cjs`, `deploy/setup-vps.sh`, `docs/VPS-DEPLOYMENT-GUIDE.md` | U3 |
-| U6 | SQL Settlement Null Guard, Claim Release & Coupon Errors | `backend/database/migrations/202612040037_settlement_and_coupon_hardening.sql`, `backend/purchase/repository.ts`, `backend/purchase/service.ts`, `backend/purchase/upi-gateway.ts`, `backend/handlers/purchase.ts` | — |
-| U7 | Checkout Error Clarity & Admin Settings/Coupons UI | `frontend/components/purchase-checkout.tsx`, `frontend/components/admin/coupons-panel.tsx`, `frontend/components/admin/settings-panel.tsx`, `frontend/components/admin/team-panel.tsx` | U6 |
-| U8 | Dual-Admin `409` Reload Recovery, Dirty Tracking & Cache TTL | `frontend/components/admin/course-editor.tsx`, `frontend/components/admin/course-manager.tsx`, `frontend/lib/admin-api.ts` | — |
-| U9 | Mobile Drawer A11y (`inert`), Guest `/api/auth/me` Skip & Tap Targets | `frontend/components/admin/admin-workspace.tsx`, `frontend/styles/admin.css`, `frontend/components/auth-provider.tsx`, `frontend/layouts/root-layout.tsx`, `app/layout.tsx`, `frontend/styles/globals.css`, `frontend/styles/admin-shared.css` | — |
-| U10 | Next.js `16.4.6` Security Patch & Full Regression Verification | `package.json`, `package-lock.json`, `next.config.ts` | U1–U9 |
+| U-ID | Title                                                                 | Primary Files Touched                                                                                                                                                                                                                                          | Depends On |
+| :--- | :-------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------- |
+| U1   | Admin Portal Login, Key Hardening & HMAC Cookie                       | `backend/handlers/auth.ts`, `backend/local/http.ts`, `backend/auth/session.ts`, `backend/auth/standalone.ts`, `app/admin/login/page.tsx`, `frontend/components/auth-form.tsx`, `frontend/components/admin/admin-direct-terminal.tsx`                           | —          |
+| U2   | Dual IPv4/IPv6 Rate Limiting & Trusted Proxy Guard                    | `backend/auth/http.ts`, `backend/handlers/auth.ts`, `tests/rate-limit-proxy.test.ts`                                                                                                                                                                           | U1         |
+| U3   | Runtime App Origin & Secure Cookie Portability                        | `backend/auth/http.ts`, `backend/auth/cookies.ts`, `backend/handlers/auth.ts`, `backend/handlers/purchase.ts`, `backend/local/http.ts`, `backend/notifications/delivery.ts`, `frontend/lib/metadata.ts`, `app/layout.tsx`, `frontend/components/auth-form.tsx` | —          |
+| U4   | Bounded `worker_threads` Bcrypt Offloading                            | `backend/auth/password.ts`, `backend/auth/password-worker.cjs`, `backend/auth/http.ts`, `backend/local/http.ts`, `backend/handlers/auth.ts`, `backend/local/auth.ts`, `backend/local/seed.ts`, `next.config.ts`                                                | U1         |
+| U5   | Nginx Proxy Headers, Keepalive, Thumbnail Cache & PM2 Tuning          | `deploy/nginx.conf`, `deploy/ecosystem.config.cjs`, `deploy/setup-vps.sh`, `docs/VPS-DEPLOYMENT-GUIDE.md`                                                                                                                                                      | U3         |
+| U6   | SQL Settlement Null Guard, Claim Release & Coupon Errors              | `backend/database/migrations/202612040037_settlement_and_coupon_hardening.sql`, `backend/purchase/repository.ts`, `backend/purchase/service.ts`, `backend/purchase/upi-gateway.ts`, `backend/handlers/purchase.ts`                                             | —          |
+| U7   | Checkout Error Clarity & Admin Settings/Coupons UI                    | `frontend/components/purchase-checkout.tsx`, `frontend/components/admin/coupons-panel.tsx`, `frontend/components/admin/settings-panel.tsx`, `frontend/components/admin/team-panel.tsx`                                                                         | U6         |
+| U8   | Dual-Admin `409` Reload Recovery, Dirty Tracking & Cache TTL          | `frontend/components/admin/course-editor.tsx`, `frontend/components/admin/course-manager.tsx`, `frontend/lib/admin-api.ts`                                                                                                                                     | —          |
+| U9   | Mobile Drawer A11y (`inert`), Guest `/api/auth/me` Skip & Tap Targets | `frontend/components/admin/admin-workspace.tsx`, `frontend/styles/admin.css`, `frontend/components/auth-provider.tsx`, `frontend/layouts/root-layout.tsx`, `app/layout.tsx`, `frontend/styles/globals.css`, `frontend/styles/admin-shared.css`                 | —          |
+| U10  | Next.js `16.4.6` Security Patch & Full Regression Verification        | `package.json`, `package-lock.json`, `next.config.ts`                                                                                                                                                                                                          | U1–U9      |
 
 ### U1. Admin Portal Login, Key Hardening & HMAC Cookie
 
@@ -203,12 +208,12 @@ flowchart TB
   5. Update `frontend/components/auth-form.tsx` to render a labeled, masked Admin Secret Key input (`name="secretKey"`) with show/hide toggle and required validation when `admin && mode === "login"` (read from `FormData` inside `submit()`), hide Google OAuth and `/signup` links in admin mode, permit optional `secretKey` inside the `.strict()` login schema in `backend/local/http.ts` (`localAuthRequest`) so `LOCAL_DEMO=true` matches cleanly, and update `app/admin/login/page.tsx` so `AuthForm` (`admin={true}`) renders by default while `AdminDirectTerminal` is reachable only via explicit `/admin/login?direct=1` when `NODE_ENV !== "production"` and `ENABLE_AGENT_DIRECT_LOGIN === "true"` (ensuring `AuthPage` and `AdminDirectTerminal` never emit two `<main>` landmarks together). Also align invited-staff links where `/login` redirects privileged users to `/admin/login`.
 - **Patterns to follow:** `sealToken` / `openToken` / `authTokenSecret()` in `backend/auth/standalone.ts`; existing `AuthForm` `admin` prop in `frontend/components/auth-form.tsx`.
 - **Test scenarios:**
-  - *Happy path:* Admin signing in via `POST /api/auth/login` with valid `email`, `password`, `secretKey`, and `admin: true` receives signed HMAC `mm_admin_key_verified`, passes `privileged()`, and renders `/admin`.
-  - *Happy path:* Support staff logging in on `/admin/login` with valid credentials + secret key reaches MFA/workspace without `403` lockout; non-admin login deletes any stale `mm_admin_key_verified` cookie.
-  - *Edge case:* Submitting empty, 1-char, or 500-char `secretKey` fails in constant time (`401`) without `RangeError` `500`.
-  - *Error path:* 6th wrong guess to `/api/auth/verify-admin-key` returns `429 RATE_LIMITED`; forged or mismatched-session `mm_admin_key_verified=1` cookie is rejected by `/api/admin/courses` with `403 MFA_REQUIRED`.
-  - *Error path:* Calling `POST /api/auth/admin-direct-login` when `NODE_ENV=production` returns `403` even with the real `ADMIN_SECRET_KEY`.
-  - *Integration scenario:* Invited staff member setting password via `/reset-password?mode=invite` can complete sign-in cleanly via `/admin/login`.
+  - _Happy path:_ Admin signing in via `POST /api/auth/login` with valid `email`, `password`, `secretKey`, and `admin: true` receives signed HMAC `mm_admin_key_verified`, passes `privileged()`, and renders `/admin`.
+  - _Happy path:_ Support staff logging in on `/admin/login` with valid credentials + secret key reaches MFA/workspace without `403` lockout; non-admin login deletes any stale `mm_admin_key_verified` cookie.
+  - _Edge case:_ Submitting empty, 1-char, or 500-char `secretKey` fails in constant time (`401`) without `RangeError` `500`.
+  - _Error path:_ 6th wrong guess to `/api/auth/verify-admin-key` returns `429 RATE_LIMITED`; forged or mismatched-session `mm_admin_key_verified=1` cookie is rejected by `/api/admin/courses` with `403 MFA_REQUIRED`.
+  - _Error path:_ Calling `POST /api/auth/admin-direct-login` when `NODE_ENV=production` returns `403` even with the real `ADMIN_SECRET_KEY`.
+  - _Integration scenario:_ Invited staff member setting password via `/reset-password?mode=invite` can complete sign-in cleanly via `/admin/login`.
 - **Verification:** `tests/admin-auth-hardening.test.ts` passes all assertions; `backend/scripts/verify-auth-ui.mjs` loads `/admin/login` cleanly without broken form elements or layout errors.
 
 ### U2. Dual IPv4/IPv6 Rate Limiting & Trusted Proxy Guard
@@ -229,10 +234,10 @@ flowchart TB
 - **Execution note:** Keep `tests/rate-limit-proxy.test.ts` isolated using `Request` objects directly so local dev without Nginx works cleanly.
 - **Patterns to follow:** Existing `limit()` + `auth_consume_limit` RPC contract in `backend/auth/http.ts`.
 - **Test scenarios:**
-  - *Happy path:* Two different IPv6 `/64` SLAAC addresses (`2001:db8:1:2::1` and `2001:db8:1:2::9999`) share the same normalized `/64` IP bucket when `TRUSTED_PROXY=true`.
-  - *Edge case:* IPv4-mapped IPv6 (`::ffff:203.0.113.5`) normalizes to `203.0.113.5` instead of collapsing disparate `/16` IPv4 networks into `::ffff:203.0/64`.
-  - *Error path:* Rotating `x-real-ip` and `x-forwarded-for` headers with `TRUSTED_PROXY` unset ignores forged headers, hits the shared `"local"` threshold, and returns `429 RATE_LIMITED`.
-  - *Integration scenario:* 12 distinct users behind one NAT IP (`TRUSTED_PROXY=true`) with valid credentials or <60 failures succeed, while a single attacker exceeding the IP burst fails with `429`.
+  - _Happy path:_ Two different IPv6 `/64` SLAAC addresses (`2001:db8:1:2::1` and `2001:db8:1:2::9999`) share the same normalized `/64` IP bucket when `TRUSTED_PROXY=true`.
+  - _Edge case:_ IPv4-mapped IPv6 (`::ffff:203.0.113.5`) normalizes to `203.0.113.5` instead of collapsing disparate `/16` IPv4 networks into `::ffff:203.0/64`.
+  - _Error path:_ Rotating `x-real-ip` and `x-forwarded-for` headers with `TRUSTED_PROXY` unset ignores forged headers, hits the shared `"local"` threshold, and returns `429 RATE_LIMITED`.
+  - _Integration scenario:_ 12 distinct users behind one NAT IP (`TRUSTED_PROXY=true`) with valid credentials or <60 failures succeed, while a single attacker exceeding the IP burst fails with `429`.
 - **Verification:** `tests/rate-limit-proxy.test.ts` and `tests/vps-hardening.test.ts` pass cleanly.
 
 ### U3. Runtime App Origin & Secure Cookie Portability
@@ -260,10 +265,10 @@ flowchart TB
   5. Keep `next.config.ts` headers non-breaking for local HTTP testing and let Nginx emit `Strict-Transport-Security` cleanly on HTTPS VPS (`U5`).
 - **Patterns to follow:** Dynamic env test stubbing in `tests/vps-origin.test.tsx`; `await connection()` usage per local Next.js docs.
 - **Test scenarios:**
-  - *Happy path:* Starting an existing production build with `APP_URL=https://academy.indianxtrade.com` passes `sameOrigin()` for `Origin: https://academy.indianxtrade.com`, emits `Secure` cookies, and generates `https://academy.indianxtrade.com` `metadataBase`.
-  - *Edge case:* Running the same build on `http://127.0.0.1:3022` with `APP_URL=http://127.0.0.1:3022` accepts `POST` requests from `127.0.0.1:3022` without `403 ORIGIN_REQUIRED`.
-  - *Error path:* When `NODE_ENV=production` and both `APP_URL` and `NEXT_PUBLIC_APP_URL` are unset, `appOrigin()` fails closed (`503`) even when `X-Forwarded-Host: evil.com` is sent.
-  - *Integration scenario:* Inspect built `.next/server/chunks/` via automated build verification test asserting zero hardcoded `"http://localhost:3000"` origin comparisons remain in server route handlers.
+  - _Happy path:_ Starting an existing production build with `APP_URL=https://academy.indianxtrade.com` passes `sameOrigin()` for `Origin: https://academy.indianxtrade.com`, emits `Secure` cookies, and generates `https://academy.indianxtrade.com` `metadataBase`.
+  - _Edge case:_ Running the same build on `http://127.0.0.1:3022` with `APP_URL=http://127.0.0.1:3022` accepts `POST` requests from `127.0.0.1:3022` without `403 ORIGIN_REQUIRED`.
+  - _Error path:_ When `NODE_ENV=production` and both `APP_URL` and `NEXT_PUBLIC_APP_URL` are unset, `appOrigin()` fails closed (`503`) even when `X-Forwarded-Host: evil.com` is sent.
+  - _Integration scenario:_ Inspect built `.next/server/chunks/` via automated build verification test asserting zero hardcoded `"http://localhost:3000"` origin comparisons remain in server route handlers.
 - **Verification:** `tests/vps-origin.test.tsx` passes; rebuilt server chunks resolve runtime `APP_URL` cleanly across arbitrary ports/hosts.
 
 ### U4. Bounded `worker_threads` Bcrypt Offloading
@@ -289,10 +294,10 @@ flowchart TB
 - **Execution note:** Avoid spawning one worker per request or importing TypeScript files inside `new Worker(...)`; test directly against compiled `.next` output as well as `node --test`.
 - **Patterns to follow:** `globalThis[Symbol.for(...)]` singleton pattern in `backend/database/postgres.ts`.
 - **Test scenarios:**
-  - *Happy path:* `hashPassword` produces standard `$2b$12$` hash and `verifyPassword` verifies both new hashes and legacy seeded `$2b$10$` / `$2b$12$` hashes accurately.
-  - *Edge case:* Worker crash triggers automatic pool replacement without wedging queued callers.
-  - *Error path:* Queueing beyond `MAX_BCRYPT_QUEUE` rejects immediately with backpressure `503` instead of unbounded memory growth.
-  - *Integration scenario:* Firing 50 concurrent `verifyPassword` calls leaves main-thread timer jitter / `/api/health` loop responsiveness well under 50ms.
+  - _Happy path:_ `hashPassword` produces standard `$2b$12$` hash and `verifyPassword` verifies both new hashes and legacy seeded `$2b$10$` / `$2b$12$` hashes accurately.
+  - _Edge case:_ Worker crash triggers automatic pool replacement without wedging queued callers.
+  - _Error path:_ Queueing beyond `MAX_BCRYPT_QUEUE` rejects immediately with backpressure `503` instead of unbounded memory growth.
+  - _Integration scenario:_ Firing 50 concurrent `verifyPassword` calls leaves main-thread timer jitter / `/api/health` loop responsiveness well under 50ms.
 - **Verification:** `tests/password-worker.test.ts` passes; `next build` bundles cleanly with `password-worker.cjs` executing under `next start`.
 
 ### U5. Nginx Proxy Headers, Keepalive, Thumbnail Cache & PM2 Tuning
@@ -340,11 +345,11 @@ flowchart TB
 - **Execution note:** Write failing SQL/concurrency tests first in `tests/admin-upi-manual-approve.test.ts` and `tests/purchase-concurrency.test.ts` reproducing the empty-snapshot outbox crash and expired coupon message masking before adding the migration and TS updates.
 - **Patterns to follow:** `purchase_upi_gateway_release` signature in `202611080022_upi_payments.sql`; PGlite migration test pattern in `tests/admin-upi-manual-approve.test.ts`.
 - **Test scenarios:**
-  - *Happy path:* Settling a pending order with empty `{}` `course_snapshot` via `admin_upi_manual_approve` succeeds (`200`) and inserts non-null `notification_outbox.body`.
-  - *Happy path:* Applying an active, valid coupon updates quote totals accurately; double-clicking Pay concurrently converges cleanly onto one order with populated gateway fields.
-  - *Edge case:* Order below Shared UPI minimum (`< 51000` paise) returns HTTP `400 TOTAL_UNSUPPORTED` rather than `503`; rejected refund without `note` inserts non-null `notification_outbox.body`.
-  - *Error path:* Applying an unknown coupon (`BADCODE`) returns `400 COUPON_INVALID`; expired coupon (`NIKHIL`) returns `400 COUPON_EXPIRED`; course-restricted coupon on another course returns `400 COUPON_COURSE_MISMATCH`.
-  - *Error path:* Failed `provider.createOrder` releases Razorpay `creation_claim` immediately so a retry attempt succeeds without waiting 2 minutes.
+  - _Happy path:_ Settling a pending order with empty `{}` `course_snapshot` via `admin_upi_manual_approve` succeeds (`200`) and inserts non-null `notification_outbox.body`.
+  - _Happy path:_ Applying an active, valid coupon updates quote totals accurately; double-clicking Pay concurrently converges cleanly onto one order with populated gateway fields.
+  - _Edge case:_ Order below Shared UPI minimum (`< 51000` paise) returns HTTP `400 TOTAL_UNSUPPORTED` rather than `503`; rejected refund without `note` inserts non-null `notification_outbox.body`.
+  - _Error path:_ Applying an unknown coupon (`BADCODE`) returns `400 COUPON_INVALID`; expired coupon (`NIKHIL`) returns `400 COUPON_EXPIRED`; course-restricted coupon on another course returns `400 COUPON_COURSE_MISMATCH`.
+  - _Error path:_ Failed `provider.createOrder` releases Razorpay `creation_claim` immediately so a retry attempt succeeds without waiting 2 minutes.
 - **Verification:** `npm test` (including new PGlite migration and concurrency specs) and `npm run test:unit` pass cleanly.
 
 ### U7. Checkout Error Clarity & Admin Settings/Coupons UI
@@ -364,9 +369,9 @@ flowchart TB
   3. Replace stale Supabase SQL Editor migration message in `frontend/components/admin/settings-panel.tsx` with VPS PostgreSQL `npm run db:migrate -- --apply` wording, and update stale Vercel secret instructions in `frontend/components/admin/team-panel.tsx` to reference VPS environment configuration.
 - **Patterns to follow:** Existing status badge styles and error alerts in `frontend/components/admin/*.tsx`.
 - **Test scenarios:**
-  - *Happy path:* Applying an expired coupon in `PurchaseCheckout` displays `"This coupon has expired."` inside the coupon alert region in both UPI and Razorpay checkout views instead of generic order retry copy.
-  - *Edge case:* `CouponsPanel` renders an `"Expired"` badge for an `active: true` coupon whose `expires_at` is in the past, while keeping `"Enabled"` for unexpired active coupons.
-  - *Error path:* Submitting an invalid coupon clears prior applied discount state cleanly and displays `"Invalid coupon code."`, and editing the coupon input or submitting payment clears `couponError`.
+  - _Happy path:_ Applying an expired coupon in `PurchaseCheckout` displays `"This coupon has expired."` inside the coupon alert region in both UPI and Razorpay checkout views instead of generic order retry copy.
+  - _Edge case:_ `CouponsPanel` renders an `"Expired"` badge for an `active: true` coupon whose `expires_at` is in the past, while keeping `"Enabled"` for unexpired active coupons.
+  - _Error path:_ Submitting an invalid coupon clears prior applied discount state cleanly and displays `"Invalid coupon code."`, and editing the coupon input or submitting payment clears `couponError`.
 - **Verification:** `tests/checkout-coupon-ux.test.tsx` passes cleanly via Vitest.
 
 ### U8. Dual-Admin `409` Reload Recovery, Dirty Tracking & Cache TTL
@@ -383,7 +388,7 @@ flowchart TB
   - `tests/course-editor-conflict.test.tsx` (create)
 - **Approach:**
   1. Per `KTD7`, update `frontend/lib/admin-api.ts`: lower `ADMIN_CACHE_TTL_MS` from `60_000` to `15_000`, bypass `adminInFlight` coalescing when `options?.fresh === true`, and add explicit refresh affordances where two admins collaborate.
-  2. In `frontend/components/admin/course-manager.tsx`, add `openingId` state so clicking Edit, title, or thumbnail shows `"Opening…"` and disables concurrent opens, call `adminApi(\`course?id=${id}\`, undefined, { fresh: true })` inside `open(id)` so admins always load the latest version, and key `<CourseEditor>` on `${course?.id ?? "new"}-${course?.version ?? 0}` so reloaded props cleanly reset both controlled React state and uncontrolled `defaultValue` inputs.
+  2. In `frontend/components/admin/course-manager.tsx`, add `openingId` state so clicking Edit, title, or thumbnail shows `"Opening…"` and disables concurrent opens, call `adminApi(\`course?id=${id}\`, undefined, { fresh: true })`inside`open(id)`so admins always load the latest version, and key`<CourseEditor>`on`${course?.id ?? "new"}-${course?.version ?? 0}`so reloaded props cleanly reset both controlled React state and uncontrolled`defaultValue` inputs.
   3. In `frontend/components/admin/course-editor.tsx`:
      - Track `isDirty` (triggered by form `onChange` / `onInput`, outcome list edits, artwork/thumbnail changes, and `Remove thumbnail`, cleared on successful `course_save` or reload) so the footer shows `"Unsaved changes"` only when dirty and `"All changes saved"` cleanly otherwise.
      - Keep `#course-details-form` mounted with `hidden={tab !== "details"}` across tab switches so uncontrolled `defaultValue` edits survive visits to the `Curriculum` tab, while hiding only the Details-only Save footer when `tab === "curriculum"`.
@@ -392,11 +397,11 @@ flowchart TB
 - **Execution note:** Keep `tests/course-thumbnails.test.tsx` and `tests/admin-api-cache.test.tsx` passing throughout without altering their core assertions.
 - **Patterns to follow:** `AdminError` handling and existing `window.confirm` confirmation in `frontend/components/admin/course-editor.tsx`; `admin-api` caching assertions in `tests/admin-api-cache.test.tsx`.
 - **Test scenarios:**
-  - *Happy path:* Opening a saved course with an uploaded `/api/course-thumbnails/...` URL shows `"All changes saved"` (never `"Unsaved changes"`) and does not show `"Device photo uploaded. Save changes to apply it."`.
-  - *Happy path:* Uploading a new photo shows `"Device photo uploaded. Save changes to apply it."` and sets `isDirty`; clicking Save changes clears both flags upon success.
-  - *Edge case:* Editing uncontrolled Details fields, switching to the `Curriculum` tab, and switching back preserves edits while keeping the Details Save footer hidden while Curriculum is active.
-  - *Error / Recovery scenario:* Receiving `409 STALE_RECORD` keeps the error alert visible alongside `"Reload latest version"`; clicking Reload asks `window.confirm` when dirty, fetches fresh `course?id=...`, remounts controlled and uncontrolled inputs (`title`, `slug`, `price`) to the server's newer values cleanly, clears `staleConflict`, and subsequent Save uses the new `version` and succeeds (`200`).
-  - *Unit cache scenario:* `adminApi` with `{ fresh: true }` bypasses both cached map and stale in-flight requests, while consecutive non-fresh calls still deduplicate within the `15s` TTL.
+  - _Happy path:_ Opening a saved course with an uploaded `/api/course-thumbnails/...` URL shows `"All changes saved"` (never `"Unsaved changes"`) and does not show `"Device photo uploaded. Save changes to apply it."`.
+  - _Happy path:_ Uploading a new photo shows `"Device photo uploaded. Save changes to apply it."` and sets `isDirty`; clicking Save changes clears both flags upon success.
+  - _Edge case:_ Editing uncontrolled Details fields, switching to the `Curriculum` tab, and switching back preserves edits while keeping the Details Save footer hidden while Curriculum is active.
+  - _Error / Recovery scenario:_ Receiving `409 STALE_RECORD` keeps the error alert visible alongside `"Reload latest version"`; clicking Reload asks `window.confirm` when dirty, fetches fresh `course?id=...`, remounts controlled and uncontrolled inputs (`title`, `slug`, `price`) to the server's newer values cleanly, clears `staleConflict`, and subsequent Save uses the new `version` and succeeds (`200`).
+  - _Unit cache scenario:_ `adminApi` with `{ fresh: true }` bypasses both cached map and stale in-flight requests, while consecutive non-fresh calls still deduplicate within the `15s` TTL.
 - **Verification:** `tests/course-editor-conflict.test.tsx`, `tests/course-thumbnails.test.tsx`, and `tests/admin-api-cache.test.tsx` pass cleanly.
 
 ### U9. Mobile Drawer A11y (`inert`), Guest `/api/auth/me` Skip & Tap Targets
@@ -422,10 +427,10 @@ flowchart TB
   5. Adjust mobile `@media (max-width: 600px)` padding / `min-height` in `frontend/styles/globals.css` and `frontend/styles/admin-shared.css` so `.footer-links a`, `.theme-toggle`, `.mobile-menu-button`, and `.button-sm` reach `40px–44px` hit height with `0px` horizontal overflow on `390px`.
 - **Patterns to follow:** React 19 native `inert` boolean prop already verified in `frontend/components/student-dashboard.tsx`.
 - **Test scenarios:**
-  - *Happy path (Drawer A11y):* While `drawerOpen === false`, `#admin-drawer` has `aria-hidden="true"` and `inert`; opening it removes both, moves focus inside, closing via backdrop or `Escape` restores `drawerOpen === false` and returns focus to menu toggle.
-  - *Happy path (Guest Auth):* Mounting `AuthProvider` with `hasSessionCookie={false}` resolves `ready: true, user: null` with **zero** initial or unauthenticated-focus `fetch("/api/auth/me")` calls; broadcasting a login sync event or mounting with `hasSessionCookie={true}` fetches `/api/auth/me` normally.
-  - *Edge case:* `AdminWorkspace` mounting on desktop does not steal focus to `menuButtonRef` on initial render (`wasOpenRef.current` guard).
-  - *Integration scenario:* Existing `tests/admin-mobile-drawer.test.tsx` passes alongside new closed-drawer `inert` assertions.
+  - _Happy path (Drawer A11y):_ While `drawerOpen === false`, `#admin-drawer` has `aria-hidden="true"` and `inert`; opening it removes both, moves focus inside, closing via backdrop or `Escape` restores `drawerOpen === false` and returns focus to menu toggle.
+  - _Happy path (Guest Auth):_ Mounting `AuthProvider` with `hasSessionCookie={false}` resolves `ready: true, user: null` with **zero** initial or unauthenticated-focus `fetch("/api/auth/me")` calls; broadcasting a login sync event or mounting with `hasSessionCookie={true}` fetches `/api/auth/me` normally.
+  - _Edge case:_ `AdminWorkspace` mounting on desktop does not steal focus to `menuButtonRef` on initial render (`wasOpenRef.current` guard).
+  - _Integration scenario:_ Existing `tests/admin-mobile-drawer.test.tsx` passes alongside new closed-drawer `inert` assertions.
 - **Verification:** `tests/admin-mobile-drawer.test.tsx` and `tests/guest-auth-skip.test.tsx` pass cleanly; Playwright `390x844` check shows zero tap targets `< 40px` on primary header/course/footer links and zero horizontal overflow.
 
 ### U10. Next.js `16.4.6` Security Patch & Full Regression Verification
@@ -448,14 +453,14 @@ flowchart TB
 
 ## Verification Contract
 
-| Verification Gate | Exact Repo Scope / Condition | Pass Threshold |
-| :--- | :--- | :--- |
-| Typecheck, Lint & Node Tests | `npm run check` (`eslint --max-warnings=0`, `tsc --noEmit`, `node --test`) | `0` warnings, `0` errors, 100% test pass (including `admin-auth-hardening`, `rate-limit-proxy`, `password-worker`, `admin-upi-manual-approve` PG/PGlite, `purchase-concurrency`) |
-| Format Check | `npm run format:check` | `0` unformatted files |
-| Vitest UI & Hook Suite | `npm run test:unit` | All `tests/**/*.test.tsx` green (`admin-api-cache`, `admin-mobile-drawer`, `vps-origin`, `course-thumbnails`, `course-editor-conflict`, `checkout-coupon-ux`, `guest-auth-skip`) |
-| Production Build Portability | `npm run build` (`next build` + chunk scan) | Exits `0`; zero hardcoded `http://localhost:3000` origin checks inside compiled server route chunks |
-| Existing E2E Verification Scripts | `npm run test:purchase`, `npm run verify:release` (`npm run test:admin`, `npm run test:auth`, and `verify-auth-ui.mjs` subject to Deferred / Open Questions decision) | All applicable scripts pass (`/admin/login` auth UI check passes; legacy Supabase staging scripts migrated or excluded per resolved decision) |
-| Live Stress, Security & Playwright UX Benchmark | Temporary cloned DB (dropped afterward): security probe + 500-user chaos/burst behind Nginx (`--keepAliveTimeout 65000`) + Chromium `1440x900` & `390x844` | `429` returned on brute-force `verify-admin-key`, `admin-direct-login`, and untrusted `x-real-ip` floods; `0` dropped sockets (`ECONNREFUSED`) across 500-burst; `/api/health` stays `< 150ms` `p95` during 50 simultaneous logins; `0` console/500 errors, `CLS = 0`, closed `#admin-drawer` untabbable, and `409` reload cleanly updates form state |
+| Verification Gate                               | Exact Repo Scope / Condition                                                                                                                                          | Pass Threshold                                                                                                                                                                                                                                                                                                                                        |
+| :---------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Typecheck, Lint & Node Tests                    | `npm run check` (`eslint --max-warnings=0`, `tsc --noEmit`, `node --test`)                                                                                            | `0` warnings, `0` errors, 100% test pass (including `admin-auth-hardening`, `rate-limit-proxy`, `password-worker`, `admin-upi-manual-approve` PG/PGlite, `purchase-concurrency`)                                                                                                                                                                      |
+| Format Check                                    | `npm run format:check`                                                                                                                                                | `0` unformatted files                                                                                                                                                                                                                                                                                                                                 |
+| Vitest UI & Hook Suite                          | `npm run test:unit`                                                                                                                                                   | All `tests/**/*.test.tsx` green (`admin-api-cache`, `admin-mobile-drawer`, `vps-origin`, `course-thumbnails`, `course-editor-conflict`, `checkout-coupon-ux`, `guest-auth-skip`)                                                                                                                                                                      |
+| Production Build Portability                    | `npm run build` (`next build` + chunk scan)                                                                                                                           | Exits `0`; zero hardcoded `http://localhost:3000` origin checks inside compiled server route chunks                                                                                                                                                                                                                                                   |
+| Existing E2E Verification Scripts               | `npm run test:purchase`, `npm run verify:release` (`npm run test:admin`, `npm run test:auth`, and `verify-auth-ui.mjs` subject to Deferred / Open Questions decision) | All applicable scripts pass (`/admin/login` auth UI check passes; legacy Supabase staging scripts migrated or excluded per resolved decision)                                                                                                                                                                                                         |
+| Live Stress, Security & Playwright UX Benchmark | Temporary cloned DB (dropped afterward): security probe + 500-user chaos/burst behind Nginx (`--keepAliveTimeout 65000`) + Chromium `1440x900` & `390x844`            | `429` returned on brute-force `verify-admin-key`, `admin-direct-login`, and untrusted `x-real-ip` floods; `0` dropped sockets (`ECONNREFUSED`) across 500-burst; `/api/health` stays `< 150ms` `p95` during 50 simultaneous logins; `0` console/500 errors, `CLS = 0`, closed `#admin-drawer` untabbable, and `409` reload cleanly updates form state |
 
 ---
 

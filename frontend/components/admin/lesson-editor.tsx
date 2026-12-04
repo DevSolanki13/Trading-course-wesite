@@ -308,8 +308,8 @@ export function LessonEditor({
           xhr.status >= 200 && xhr.status < 300
             ? resolve()
             : reject(
-              new Error("Video upload failed. Retry or upload through VdoCipher's dashboard."),
-            );
+                new Error("Video upload failed. Retry or upload through VdoCipher's dashboard."),
+              );
         xhr.onerror = () => reject(new Error("The upload connection failed."));
         xhr.send(form);
       });

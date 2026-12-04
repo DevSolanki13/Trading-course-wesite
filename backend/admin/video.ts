@@ -18,7 +18,9 @@ async function provider(path: string, method = "GET") {
     let detail = "";
     try {
       const errBody = (await r.json()) as { message?: string; error?: string };
-      detail = String(errBody.message || errBody.error || "").trim().slice(0, 140);
+      detail = String(errBody.message || errBody.error || "")
+        .trim()
+        .slice(0, 140);
     } catch {}
     throw new AuthError(
       r.status >= 400 && r.status < 500 ? 400 : 503,

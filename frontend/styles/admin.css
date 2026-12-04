@@ -28,7 +28,7 @@ body:has(.admin-page) .site-footer {
   border-color: var(--brand-hover);
 }
 
-.admin-page>.admin-sidebar {
+.admin-page > .admin-sidebar {
   position: sticky;
   top: 0;
   height: 100vh;
@@ -47,7 +47,7 @@ body:has(.admin-page) .site-footer {
   box-sizing: border-box;
 }
 
-.admin-page>.admin-sidebar::-webkit-scrollbar {
+.admin-page > .admin-sidebar::-webkit-scrollbar {
   display: none;
   width: 0;
   height: 0;
@@ -72,12 +72,12 @@ body:has(.admin-page) .site-footer {
     transform 0.15s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.admin-sidebar>a.admin-brand {
+.admin-sidebar > a.admin-brand {
   gap: 0;
   justify-content: center;
 }
 
-.admin-sidebar>a.admin-brand:hover,
+.admin-sidebar > a.admin-brand:hover,
 .admin-brand:hover {
   background: var(--raised);
   border-color: var(--line);
@@ -132,8 +132,8 @@ body:has(.admin-page) .site-footer {
   font-weight: 600;
 }
 
-.admin-page>.admin-sidebar button:not(.admin-workspace-switcher):not(.admin-user-menu),
-.admin-page>.admin-sidebar>.admin-sidebar-bottom a {
+.admin-page > .admin-sidebar button:not(.admin-workspace-switcher):not(.admin-user-menu),
+.admin-page > .admin-sidebar > .admin-sidebar-bottom a {
   display: flex;
   align-items: center;
   gap: 11px;
@@ -154,28 +154,28 @@ body:has(.admin-page) .site-footer {
   cursor: pointer;
 }
 
-.admin-page>.admin-sidebar button:not(.admin-workspace-switcher):hover,
-.admin-page>.admin-sidebar>.admin-sidebar-bottom a:hover {
+.admin-page > .admin-sidebar button:not(.admin-workspace-switcher):hover,
+.admin-page > .admin-sidebar > .admin-sidebar-bottom a:hover {
   color: var(--foreground);
   background: var(--raised);
 }
 
-.admin-page>.admin-sidebar button:not(.admin-workspace-switcher):focus-visible,
-.admin-page>.admin-sidebar>.admin-sidebar-bottom a:focus-visible {
+.admin-page > .admin-sidebar button:not(.admin-workspace-switcher):focus-visible,
+.admin-page > .admin-sidebar > .admin-sidebar-bottom a:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -1px;
 }
 
-.admin-page>.admin-sidebar button.is-active,
-.admin-page>.admin-sidebar button[aria-current="page"] {
+.admin-page > .admin-sidebar button.is-active,
+.admin-page > .admin-sidebar button[aria-current="page"] {
   color: var(--foreground);
   background: color-mix(in srgb, var(--cobalt, var(--accent)) 14%, transparent);
   border-left: 3px solid var(--cobalt, var(--accent));
   font-weight: 600;
 }
 
-.admin-page>.admin-sidebar button.is-active svg,
-.admin-page>.admin-sidebar button[aria-current="page"] svg {
+.admin-page > .admin-sidebar button.is-active svg,
+.admin-page > .admin-sidebar button[aria-current="page"] svg {
   color: var(--cobalt, var(--accent));
 }
 
@@ -219,7 +219,7 @@ body:has(.admin-page) .site-footer {
   border-color: var(--line);
 }
 
-.admin-user-menu>span:nth-child(2) {
+.admin-user-menu > span:nth-child(2) {
   display: grid;
   flex: 1;
   gap: 1px;
@@ -356,7 +356,7 @@ body:has(.admin-page) .site-footer {
   padding-top: 34px;
 }
 
-:root[data-theme="light"] .admin-page>.admin-sidebar {
+:root[data-theme="light"] .admin-page > .admin-sidebar {
   background: var(--ink-inverse);
   border-right: 1px solid var(--line);
 }
@@ -371,27 +371,30 @@ body:has(.admin-page) .site-footer {
   color: var(--foreground);
 }
 
-:root[data-theme="light"] .admin-page>.admin-sidebar button:not(.admin-workspace-switcher):not(.admin-user-menu),
-:root[data-theme="light"] .admin-page>.admin-sidebar>.admin-sidebar-bottom a {
+:root[data-theme="light"]
+  .admin-page
+  > .admin-sidebar
+  button:not(.admin-workspace-switcher):not(.admin-user-menu),
+:root[data-theme="light"] .admin-page > .admin-sidebar > .admin-sidebar-bottom a {
   color: var(--muted);
 }
 
-:root[data-theme="light"] .admin-page>.admin-sidebar button:not(.admin-workspace-switcher):hover,
-:root[data-theme="light"] .admin-page>.admin-sidebar>.admin-sidebar-bottom a:hover {
+:root[data-theme="light"] .admin-page > .admin-sidebar button:not(.admin-workspace-switcher):hover,
+:root[data-theme="light"] .admin-page > .admin-sidebar > .admin-sidebar-bottom a:hover {
   background: var(--raised);
   color: var(--foreground);
 }
 
-:root[data-theme="light"] .admin-page>.admin-sidebar button.is-active,
-:root[data-theme="light"] .admin-page>.admin-sidebar button[aria-current="page"] {
+:root[data-theme="light"] .admin-page > .admin-sidebar button.is-active,
+:root[data-theme="light"] .admin-page > .admin-sidebar button[aria-current="page"] {
   background: color-mix(in srgb, var(--cobalt, var(--accent)) 10%, transparent);
   color: var(--cobalt, var(--accent));
   border-left: 3px solid var(--cobalt, var(--accent));
   font-weight: 600;
 }
 
-:root[data-theme="light"] .admin-page>.admin-sidebar button.is-active svg,
-:root[data-theme="light"] .admin-page>.admin-sidebar button[aria-current="page"] svg {
+:root[data-theme="light"] .admin-page > .admin-sidebar button.is-active svg,
+:root[data-theme="light"] .admin-page > .admin-sidebar button[aria-current="page"] svg {
   color: var(--cobalt, var(--accent));
 }
 
@@ -420,7 +423,7 @@ body:has(.admin-page) .site-footer {
   border-bottom: 1px solid var(--line);
 }
 
-.admin-user-menu>span:nth-child(2) {
+.admin-user-menu > span:nth-child(2) {
   display: grid;
   flex: 1;
   gap: 1px;
@@ -582,7 +585,7 @@ body:has(.admin-page) .site-footer {
     min-height: 100dvh;
   }
 
-  .admin-page>.admin-sidebar {
+  .admin-page > .admin-sidebar {
     display: none !important;
   }
 
@@ -842,7 +845,6 @@ body:has(.admin-page) .site-footer {
 }
 
 @media (prefers-reduced-motion: reduce) {
-
   .admin-drawer,
   .admin-drawer.is-open,
   .admin-drawer-overlay {
@@ -954,7 +956,6 @@ body:has(.admin-page) .site-footer {
 }
 
 @media (max-width: 768px) {
-
   .admin-page input,
   .admin-page select,
   .admin-page textarea {
@@ -1831,8 +1832,8 @@ body:has(.admin-page) .site-footer {
   gap: 16px;
 }
 
-.admin-curriculum>.admin-help,
-.admin-curriculum>.admin-inline-form {
+.admin-curriculum > .admin-help,
+.admin-curriculum > .admin-inline-form {
   grid-column: 1;
 }
 
@@ -1986,7 +1987,7 @@ body:has(.admin-page) .site-footer {
   }
 }
 
-.admin-video-section+.admin-form-grid {
+.admin-video-section + .admin-form-grid {
   margin-top: 14px;
 }
 
@@ -1995,8 +1996,8 @@ body:has(.admin-page) .site-footer {
     grid-template-columns: 1fr;
   }
 
-  .admin-curriculum>.admin-help,
-  .admin-curriculum>.admin-inline-form,
+  .admin-curriculum > .admin-help,
+  .admin-curriculum > .admin-inline-form,
   .admin-module,
   .admin-lesson-editor {
     grid-column: 1;
@@ -2045,8 +2046,8 @@ body:has(.admin-page) .site-footer {
   font-weight: 650;
 }
 
-.admin-announcement-preview-heading>span,
-.admin-announcement-field-heading>span {
+.admin-announcement-preview-heading > span,
+.admin-announcement-field-heading > span {
   font-size: 12px;
   color: var(--muted);
 }
@@ -2117,7 +2118,7 @@ body:has(.admin-page) .site-footer {
   accent-color: var(--accent);
 }
 
-.admin-pin-option>span {
+.admin-pin-option > span {
   display: grid;
   min-width: 0;
   gap: 4px;
@@ -2282,8 +2283,12 @@ body:has(.admin-page) .site-footer {
   color: var(--gold);
 }
 
-:root[data-theme="light"] .admin-announcement-form :is(input:not([type="checkbox"]), select, textarea, select option),
-[data-theme="light"] .admin-announcement-form :is(input:not([type="checkbox"]), select, textarea, select option) {
+:root[data-theme="light"]
+  .admin-announcement-form
+  :is(input:not([type="checkbox"]), select, textarea, select option),
+[data-theme="light"]
+  .admin-announcement-form
+  :is(input:not([type="checkbox"]), select, textarea, select option) {
   background-color: var(--surface) !important;
   color: var(--foreground) !important;
   border-color: var(--line) !important;
@@ -2713,7 +2718,7 @@ body:has(.admin-page) .site-footer {
   padding: 16px 24px;
 }
 
-.upi-payments [role="tabpanel"]>p {
+.upi-payments [role="tabpanel"] > p {
   padding: 16px 24px;
 }
 
@@ -2832,7 +2837,7 @@ body:has(.admin-page) .site-footer {
    Principle: Nothing changes at 1440px and below.
    ========================================================================== */
 @media (min-width: 1600px) {
-  .admin-sidebar>a.admin-brand {
+  .admin-sidebar > a.admin-brand {
     justify-content: flex-start;
     padding-left: 20px;
   }
