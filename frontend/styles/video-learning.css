@@ -1,3 +1,4 @@
+/* Hallmark: indianXtrade | theme: FinGrad Obsidian & Crisp Light | signature: Manrope + IBM Plex Mono */
 /* ============================================================================
    VIDEO LEARNING PLAYER STYLESHEET
    Institutional Media Terminal + Precision Academy (Matte Dark Slate + Crisp Light)
@@ -11,7 +12,7 @@ body:has(.video-learning-page) .site-header-spacer {
 }
 
 .video-learning-page {
-  --cobalt: var(--accent, #14b8a6);
+  --cobalt: var(--accent);
   min-height: 100vh;
   background-color: var(--background);
   color: var(--foreground);
@@ -118,7 +119,11 @@ body:has(.video-learning-page) .site-header-spacer {
   width: 34px;
   height: 34px;
   border-radius: 8px;
-  transition: all 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.15s ease;
 }
 
 .vlp-icon-btn:hover {
@@ -316,7 +321,7 @@ body:has(.video-learning-page) .site-header-spacer {
 .vlp-course-header-title {
   font-size: 15px;
   font-weight: 700;
-  color: var(--foreground, #ffffff);
+  color: var(--foreground, var(--ink-inverse));
   line-height: 1.25;
   margin: 0;
   white-space: nowrap;
@@ -366,7 +371,7 @@ body:has(.video-learning-page) .site-header-spacer {
 .vlp-course-card-gradient {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(7, 9, 12, 0.2) 0%, rgba(7, 9, 12, 0.85) 100%);
+  background: linear-gradient(180deg, var(--overlay) 0%, var(--overlay) 100%);
 }
 
 .vlp-course-card-title {
@@ -374,9 +379,9 @@ body:has(.video-learning-page) .site-header-spacer {
   z-index: 1;
   font-size: 15px;
   font-weight: 700;
-  color: #ffffff;
+  color: var(--ink-inverse);
   line-height: 1.3;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+  text-shadow: 0 2px 4px var(--overlay);
 }
 
 /* Progress block */
@@ -406,7 +411,6 @@ body:has(.video-learning-page) .site-header-spacer {
   height: 100%;
   background: var(--cobalt);
   border-radius: 2px;
-  transition: width 0.3s ease;
 }
 
 /* Content label */
@@ -486,7 +490,11 @@ body:has(.video-learning-page) .site-header-spacer {
   border-radius: 8px;
   font-size: 13px;
   text-decoration: none;
-  transition: all 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.15s ease;
   border: 1px solid transparent;
   color: var(--muted);
 }
@@ -530,7 +538,7 @@ body:has(.video-learning-page) .site-header-spacer {
 
 .vlp-lesson-icon.is-active {
   background: var(--cobalt);
-  color: #ffffff;
+  color: var(--ink-inverse);
 }
 
 .vlp-lesson-icon.is-completed {
@@ -655,7 +663,7 @@ body:has(.video-learning-page) .site-header-spacer {
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 9;
-  background: #000000;
+  background: var(--background);
   border-radius: 14px;
   overflow: hidden;
   border: 1px solid var(--line);
@@ -667,7 +675,7 @@ body:has(.video-learning-page) .site-header-spacer {
   height: 100%;
   display: block;
   object-fit: cover;
-  background: #000;
+  background: var(--background);
 }
 
 /* Watermark */
@@ -686,9 +694,9 @@ body:has(.video-learning-page) .site-header-spacer {
 .vlp-watermark span {
   font-size: 13px;
   font-weight: 700;
-  color: #ffffff;
+  color: var(--ink-inverse);
   letter-spacing: -0.02em;
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+  text-shadow: 0 2px 6px var(--overlay);
 }
 
 /* Big center play button */
@@ -699,23 +707,23 @@ body:has(.video-learning-page) .site-header-spacer {
   align-items: center;
   justify-content: center;
   z-index: 15;
-  background: rgba(0, 0, 0, 0.25);
+  background: var(--overlay);
   cursor: pointer;
   transition: background 0.2s ease;
 }
 
 .vlp-center-play-wrap:hover {
-  background: rgba(0, 0, 0, 0.15);
+  background: color-mix(in srgb, var(--overlay) 60%, transparent);
 }
 
 .vlp-center-play-btn {
   width: 68px;
   height: 68px;
   border-radius: 9999px;
-  background: rgba(0, 0, 0, 0.65);
+  background: var(--overlay);
   backdrop-filter: blur(10px);
-  border: 1.5px solid rgba(255, 255, 255, 0.25);
-  color: #ffffff;
+  border: 1.5px solid color-mix(in srgb, var(--ink-inverse) 22%, transparent);
+  color: var(--ink-inverse);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -737,12 +745,7 @@ body:has(.video-learning-page) .site-header-spacer {
   bottom: 0;
   left: 0;
   right: 0;
-  background: linear-gradient(
-    180deg,
-    transparent 0%,
-    rgba(0, 0, 0, 0.85) 70%,
-    rgba(0, 0, 0, 0.95) 100%
-  );
+  background: linear-gradient(180deg, transparent 0%, var(--overlay) 70%, var(--overlay) 100%);
   padding: 24px 18px 12px 18px;
   z-index: 20;
   display: flex;
@@ -761,11 +764,10 @@ body:has(.video-learning-page) .site-header-spacer {
 .vlp-scrubber-track {
   width: 100%;
   height: 5px;
-  background: rgba(255, 255, 255, 0.2);
+  background: color-mix(in srgb, var(--ink-inverse) 22%, transparent);
   border-radius: 3px;
   position: relative;
   cursor: pointer;
-  transition: height 0.15s ease;
 }
 
 .vlp-scrubber-track:hover {
@@ -787,7 +789,7 @@ body:has(.video-learning-page) .site-header-spacer {
   width: 12px;
   height: 12px;
   border-radius: 9999px;
-  background: #ffffff;
+  background: var(--ink-inverse);
   box-shadow: none;
   transition: transform 0.15s ease;
 }
@@ -813,7 +815,7 @@ body:has(.video-learning-page) .site-header-spacer {
 .vlp-ctrl-btn {
   background: transparent;
   border: none;
-  color: #ffffff;
+  color: var(--ink-inverse);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -832,7 +834,7 @@ body:has(.video-learning-page) .site-header-spacer {
 
 .vlp-time-readout {
   font-size: 12px;
-  color: #d1d5db;
+  color: var(--ink-inverse);
   font-variant-numeric: tabular-nums;
   margin-left: 4px;
 }
@@ -844,7 +846,7 @@ body:has(.video-learning-page) .site-header-spacer {
 .vlp-speed-btn {
   background: transparent;
   border: none;
-  color: #ffffff;
+  color: var(--ink-inverse);
   cursor: pointer;
   font-size: 12px;
   font-weight: 600;
@@ -886,7 +888,11 @@ body:has(.video-learning-page) .site-header-spacer {
   border-radius: 4px;
   cursor: pointer;
   text-align: left;
-  transition: all 0.12s ease;
+  transition:
+    background-color 0.12s ease,
+    border-color 0.12s ease,
+    color 0.12s ease,
+    transform 0.12s ease;
 }
 
 .vlp-speed-option:hover {
@@ -939,7 +945,11 @@ body:has(.video-learning-page) .site-header-spacer {
   font-weight: 500;
   cursor: pointer;
   text-decoration: none;
-  transition: all 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.15s ease;
 }
 
 .vlp-prev-btn:hover:not(:disabled) {
@@ -967,7 +977,11 @@ body:has(.video-learning-page) .site-header-spacer {
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.15s ease;
   box-shadow: none;
 }
 
@@ -1174,7 +1188,11 @@ body:has(.video-learning-page) .site-header-spacer {
   font-weight: 500;
   text-decoration: none;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.15s ease;
 }
 
 .vlp-resource-dl-btn:hover {
@@ -1195,7 +1213,7 @@ body:has(.video-learning-page) .site-header-spacer {
     position: static;
     height: auto;
     border-right: none;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    border-bottom: 1px solid var(--line);
   }
 
   .vlp-main {
@@ -1263,7 +1281,11 @@ body:has(.video-learning-page) .site-header-spacer {
 }
 
 :root[data-theme="light"] .vlp-course-card-gradient {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.92) 100%);
+  background: linear-gradient(
+    180deg,
+    var(--line) 0%,
+    color-mix(in srgb, var(--surface) 92%, transparent) 100%
+  );
 }
 
 :root[data-theme="light"] .vlp-course-card-title {
@@ -1304,5 +1326,15 @@ body:has(.video-learning-page) .site-header-spacer {
   }
   .vlp-player-container {
     max-width: 1680px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

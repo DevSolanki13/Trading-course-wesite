@@ -1,6 +1,7 @@
+/* Hallmark: indianXtrade | theme: FinGrad Obsidian & Crisp Light | signature: Manrope + IBM Plex Mono */
 /* Shared tables, course rows and learner panels. Keep workspace-only rules in admin.css. */
 :root {
-  --cobalt: var(--accent, #14b8a6);
+  --cobalt: var(--accent);
 }
 /* Theme-aware Brand Logo & Mark Switching */
 .brand-mark-wrap,
@@ -134,11 +135,15 @@
   border-radius: 10px;
   border: 1px solid transparent;
   gap: 0;
-  transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+  transition:
+    background-color 0.15s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.15s cubic-bezier(0.16, 1, 0.3, 1),
+    color 0.15s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.15s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .admin-sidebar > a.admin-brand:hover {
-  background: var(--raised, rgba(255, 255, 255, 0.04));
-  border-color: var(--line, rgba(255, 255, 255, 0.08));
+  background: var(--raised, var(--raised));
+  border-color: var(--line, var(--line));
 }
 .admin-sidebar button.is-active,
 .admin-sidebar button[aria-current="page"] {
@@ -407,12 +412,12 @@
   background: var(--cobalt, var(--accent));
 }
 .admin-status-pill.is-danger {
-  background: rgba(239, 68, 68, 0.1);
-  border: 1px solid rgba(239, 68, 68, 0.25);
-  color: #f87171;
+  background: var(--danger-soft);
+  border: 1px solid var(--danger-soft);
+  color: var(--danger);
 }
 .admin-status-pill.is-danger .admin-status-dot {
-  background: #ef4444;
+  background: var(--danger);
 }
 .admin-search-bar {
   display: flex;
@@ -473,7 +478,11 @@
   background: color-mix(in srgb, var(--foreground) 10%, transparent);
   color: var(--muted);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.15s ease;
 }
 .admin-search-clear:hover {
   background: color-mix(in srgb, var(--foreground) 20%, transparent);
@@ -494,8 +503,7 @@
 .admin-table-wrap th {
   font-size: 10px;
   font-weight: 650;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0;
   color: var(--muted);
   white-space: nowrap;
 }
@@ -565,6 +573,12 @@
 }
 .admin-pagination button:disabled {
   opacity: 0.45;
+  background: var(--raised);
+  color: var(--muted);
+  cursor: not-allowed;
+  background: var(--raised);
+  color: var(--muted);
+  cursor: not-allowed;
 }
 .admin-filter-row,
 .admin-inline-form,
@@ -685,7 +699,7 @@
 [data-theme="light"] .admin-form input:not([type="checkbox"]):not([type="file"]),
 [data-theme="light"] .admin-form select,
 [data-theme="light"] .admin-form textarea {
-  background-color: #ffffff;
+  background-color: var(--ink-inverse);
   color: var(--foreground);
   border-color: var(--line);
 }
@@ -695,8 +709,8 @@
 [data-theme="light"] .admin-range select option,
 [data-theme="light"] .admin-filter-row select option,
 [data-theme="light"] .admin-form select option {
-  background-color: #ffffff;
-  color: #131722;
+  background-color: var(--ink-inverse);
+  color: var(--foreground);
 }
 .admin-form textarea {
   resize: vertical;
@@ -1050,7 +1064,7 @@
   flex-shrink: 0;
   border-radius: 8px;
   overflow: hidden;
-  background: var(--raised, #1b1e26);
+  background: var(--raised, var(--raised));
   border: 1px solid var(--line);
   display: flex;
   align-items: center;
@@ -1146,8 +1160,7 @@
   align-items: center;
   gap: 5px;
   font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0;
   color: var(--muted);
 }
 .admin-course-col-val {
@@ -1207,7 +1220,7 @@
     overflow: hidden;
     flex-shrink: 0;
     border: 1px solid var(--line);
-    background: var(--raised, #1b1e26);
+    background: var(--raised, var(--raised));
   }
 
   .admin-course-card-info {
@@ -1274,8 +1287,7 @@
     align-items: center;
     gap: 4px;
     font-size: 10px;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0;
     color: var(--muted);
     white-space: nowrap;
   }
@@ -1365,14 +1377,14 @@
   }
 }
 .button-danger {
-  background: rgba(239, 68, 68, 0.12);
-  color: #ef4444;
-  border: 1px solid rgba(239, 68, 68, 0.3);
+  background: var(--danger-soft);
+  color: var(--danger);
+  border: 1px solid var(--danger-soft);
 }
 .button-danger:hover:not(:disabled) {
-  background: #ef4444;
-  color: #fff;
-  border-color: #ef4444;
+  background: var(--danger);
+  color: var(--ink-inverse);
+  border-color: var(--danger);
 }
 .button-danger:disabled {
   opacity: 0.5;

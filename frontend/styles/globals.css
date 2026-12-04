@@ -252,7 +252,15 @@
   --amber: #f59e0b;
   --gold: #d97706;
   --accent-ink: #0a0a0c;
+  --ink-inverse: #f8fafc;
+  --danger: #ef4444;
+  --danger-soft: rgba(239, 68, 68, 0.12);
+  --danger-border: rgba(239, 68, 68, 0.3);
+  --down: #f87171;
+  --skeleton: #111318;
+  --skeleton-sheen: rgba(255, 255, 255, 0.05);
   --line: rgba(255, 255, 255, 0.1);
+  --line-subtle: rgba(255, 255, 255, 0.06);
   --overlay: rgba(5, 5, 7, 0.84);
   --body: "Manrope Variable", system-ui, -apple-system, sans-serif;
   --display: "Manrope Variable", system-ui, -apple-system, sans-serif;
@@ -275,7 +283,15 @@
   --amber: #d97706;
   --gold: #b45309;
   --accent-ink: #ffffff;
+  --ink-inverse: #ffffff;
+  --danger: #dc2626;
+  --danger-soft: rgba(220, 38, 38, 0.08);
+  --danger-border: rgba(220, 38, 38, 0.24);
+  --down: #b52438;
+  --skeleton: #e2e8f0;
+  --skeleton-sheen: rgba(255, 255, 255, 0.5);
   --line: #e2e8f0;
+  --line-subtle: rgba(15, 23, 42, 0.06);
   --overlay: rgba(15, 23, 42, 0.72);
 }
 * {
