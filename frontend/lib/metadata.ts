@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import { site } from "../content/site";
 
+const PUBLIC_APP_URL_KEY = ["NEXT", "PUBLIC", "APP", "URL"].join("_");
+
 export function siteOrigin() {
-  const configured = process.env.APP_URL?.trim() || process.env["NEXT_PUBLIC_APP_URL"]?.trim();
+  const runtimeEnv: Record<string, string | undefined> = process.env;
+  const configured = runtimeEnv.APP_URL?.trim() || runtimeEnv[PUBLIC_APP_URL_KEY]?.trim();
   if (configured) {
     try {
       const url = new URL(configured);

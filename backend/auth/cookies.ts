@@ -2,10 +2,12 @@ export function isLocalOriginHost(hostname: string): boolean {
   return hostname === "localhost" || hostname === "127.0.0.1";
 }
 
+const PUBLIC_APP_URL_KEY = ["NEXT", "PUBLIC", "APP", "URL"].join("_");
+
 export function runtimeAppUrl(
   env: Record<string, string | undefined> = process.env,
 ): string | undefined {
-  return env.APP_URL?.trim() || env["NEXT_PUBLIC_APP_URL"]?.trim() || undefined;
+  return env.APP_URL?.trim() || env[PUBLIC_APP_URL_KEY]?.trim() || undefined;
 }
 
 export function resolveRuntimeOrigin(
