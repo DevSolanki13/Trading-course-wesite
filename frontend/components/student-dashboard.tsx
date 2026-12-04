@@ -590,7 +590,7 @@ export function StudentDashboard({
                       <h3
                         style={{
                           fontSize: "18px",
-                          color: "var(--danger, #ff4d4f)",
+                          color: "var(--danger)",
                           margin: "0 0 8px",
                         }}
                       >
@@ -642,7 +642,7 @@ export function StudentDashboard({
                   >
                     <div style={{ maxWidth: "480px", margin: "60px auto" }}>
                       <div className="admin-loading-spinner" style={{ margin: "0 auto 16px" }} />
-                      <h3 style={{ fontSize: "18px", margin: "0 0 8px" }}>Loading classroom...</h3>
+                      <h3 style={{ fontSize: "18px", margin: "0 0 8px" }}>Loading classroom…</h3>
                       <p style={{ color: "var(--muted)", fontSize: "14px", margin: 0 }}>
                         Preparing lesson materials and authorized stream.
                       </p>
@@ -776,7 +776,6 @@ export function StudentDashboard({
                           </>
                         ) : (
                           <>
-                            <span className="student-spotlight-badge">Precision Academy</span>
                             <h3>Start Your Trading Track</h3>
                             <p>
                               Get structured access to price action modules, risk management, and
@@ -1005,9 +1004,10 @@ export function StudentDashboard({
                               <button
                                 type="button"
                                 className="button button-secondary button-sm"
+                                style={{ whiteSpace: "nowrap" }}
                                 onClick={() => setCourseFilter("all")}
                               >
-                                Show all enrolled courses
+                                Show all courses
                               </button>
                             )}
                           </div>

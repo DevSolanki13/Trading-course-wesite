@@ -267,8 +267,13 @@ export function StudentExplorePanel({
                 <BookOpen size={22} color="var(--cobalt, var(--accent))" />
                 <div>
                   <h3>Course Curriculum</h3>
-                  <p className="student-detail-subtext">
-                    {selectedCourse.modules.length} modules · {totalLessons} lessons · All in Hindi
+                  <p
+                    className="student-detail-subtext"
+                    style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}
+                  >
+                    <span>{selectedCourse.modules.length} modules</span>
+                    <span>{totalLessons} lessons</span>
+                    <span>Hindi instruction</span>
                   </p>
                 </div>
               </div>
@@ -390,7 +395,7 @@ export function StudentExplorePanel({
                       }}
                     >
                       <CheckCircle size={18} color="var(--cobalt, var(--accent))" />
-                      <span>Enrolled · Open classroom</span>
+                      <span>Open classroom</span>
                     </button>
                   ) : (
                     <>
@@ -405,7 +410,7 @@ export function StudentExplorePanel({
                         }}
                         href={`/checkout/${selectedCourse.slug}`}
                       >
-                        <span>Enroll now · ₹{priceInRupees.toLocaleString("en-IN")}</span>
+                        <span>Enroll for ₹{priceInRupees.toLocaleString("en-IN")}</span>
                         <ArrowRight size={17} />
                       </Link>
                       {previewLesson && (
