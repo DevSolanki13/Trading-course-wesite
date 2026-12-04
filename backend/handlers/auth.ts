@@ -376,7 +376,7 @@ export async function authRequest(request: Request) {
           .strict(),
         await body(request),
       );
-      await limit(request, "admin-direct-login", "", 5, 900);
+      await limit(request, "admin-direct-login", "", 5, 900, { ipMax: 5 });
       if (!isValidAdminSecretKey(input.secretKey)) {
         throw new AuthError(401, "Invalid Admin Secret Key. Access denied.", "INVALID_SECRET_KEY");
       }
@@ -455,7 +455,7 @@ export async function authRequest(request: Request) {
 
     if (action === "verify-admin-key") {
       const input = parse(z.object({ secretKey: z.string().min(1) }).strict(), await body(request));
-      await limit(request, "admin-key", "", 5, 900);
+      await limit(request, "admin-key", "", 5, 900, { ipMax: 5 });
       if (!isValidAdminSecretKey(input.secretKey)) {
         throw new AuthError(401, "Invalid Admin Secret Key. Access denied.", "INVALID_SECRET_KEY");
       }
@@ -476,10 +476,9 @@ export async function authRequest(request: Request) {
           .strict(),
         await body(request),
       );
-      await limit(request, "login-ip", "", 60);
-      await limit(request, "login-account", input.email, 10);
+      await limit(request, "login", input.email, 10, 900, { ipMax: 60 });
       if (input.admin) {
-        await limit(request, "admin-key", "", 5, 900);
+        await limit(request, "admin-key", input.email, 5, 900, { ipMax: 5 });
         if (!isValidAdminSecretKey(input.secretKey || "")) {
           throw new AuthError(
             401,
@@ -565,8 +564,7 @@ export async function authRequest(request: Request) {
           .strict(),
         await body(request),
       );
-      await limit(request, "signup-ip", "", 20, 3600);
-      await limit(request, "signup-email", input.email, 3, 3600);
+      await limit(request, "signup", input.email, 3, 3600, { ipMax: 20 });
 
       const passwordHash = await bcrypt.hash(input.password, 12);
       const existing = await findAccountByEmail(input.email);
@@ -607,8 +605,7 @@ export async function authRequest(request: Request) {
 
     if (action === "forgot-password") {
       const input = parse(z.object({ email }).strict(), await body(request));
-      await limit(request, "reset-ip", "", 20, 3600);
-      await limit(request, "reset-email", input.email, 3, 3600);
+      await limit(request, "reset", input.email, 3, 3600, { ipMax: 20 });
 
       const existing = await findAccountByEmail(input.email);
       if (existing && !existing.blocked) {
@@ -885,7 +882,7 @@ export async function authRequest(request: Request) {
       const context = await admitted();
       if (!isPrivileged(context.profile.role))
         throw new AuthError(403, "Staff access is required.");
-      await limit(request, "mfa", context.user.id, 10);
+      await limit(request, "mfa", context.user.id, 10, 900, { ipMax: 30 });
 
       if (action === "mfa/enroll") {
         const { data: cred, error } = await context.admin

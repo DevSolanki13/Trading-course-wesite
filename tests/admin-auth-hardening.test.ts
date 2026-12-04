@@ -209,6 +209,7 @@ beforeEach(async () => {
     AUTH_JWT_SECRET: STRONG_JWT_SECRET,
     RATE_LIMIT_SECRET: STRONG_JWT_SECRET,
     ADMIN_SECRET_KEY: STRONG_ADMIN_KEY,
+    TRUSTED_PROXY: "true",
   };
   delete process.env.ENABLE_AGENT_DIRECT_LOGIN;
   delete process.env.PROVIDER_TEST_EMAIL;
