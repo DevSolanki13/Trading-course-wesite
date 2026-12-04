@@ -1,6 +1,6 @@
 /* Shared tables, course rows and learner panels. Keep workspace-only rules in admin.css. */
 :root {
-  --cobalt: var(--accent, #2563eb);
+  --cobalt: var(--accent, #14b8a6);
 }
 /* Theme-aware Brand Logo & Mark Switching */
 .brand-mark-wrap,

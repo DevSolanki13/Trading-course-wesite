@@ -1,5 +1,5 @@
 .landing-page {
-  --cobalt: var(--accent, #2563eb);
+  --cobalt: var(--accent, #14b8a6);
   overflow: hidden;
   background: var(--background);
   background-image:

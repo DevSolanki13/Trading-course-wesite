@@ -11,7 +11,7 @@ body:has(.video-learning-page) .site-header-spacer {
 }
 
 .video-learning-page {
-  --cobalt: var(--accent, #2563eb);
+  --cobalt: var(--accent, #14b8a6);
   min-height: 100vh;
   background-color: var(--background);
   color: var(--foreground);
