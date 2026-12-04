@@ -2,10 +2,12 @@ name: Deploy Academy VPS
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   check:
+    if: github.ref == 'refs/heads/main'
     uses: ./.github/workflows/check.yml
 
   publish-academy-vps:
