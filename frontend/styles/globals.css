@@ -811,10 +811,16 @@ body:has(.landing-page) .site-header .theme-toggle {
   font-weight: 650;
   line-height: 1.4;
   transition:
-    background 0.2s,
-    color 0.2s,
-    transform 0.2s;
+    background-color 0.2s ease-in-out,
+    border-color 0.2s ease-in-out,
+    color 0.2s ease-in-out,
+    transform 0.16s ease-in-out,
+    opacity 0.2s ease-in-out;
   white-space: nowrap;
+}
+
+.button:active:not(:disabled) {
+  transform: scale(0.95);
 }
 
 .button-primary {
@@ -824,7 +830,6 @@ body:has(.landing-page) .site-header .theme-toggle {
 
 .button-primary:hover:not(:disabled) {
   background: var(--brand-hover);
-  transform: translateY(-2px);
 }
 
 .button-primary:disabled {
@@ -1131,11 +1136,11 @@ body:has(.landing-page) .site-header .theme-toggle {
 
 .foundation-blocks i {
   width: 46px;
-  border: 1px solid #a6beff;
+  border: 1px solid var(--line);
   display: block;
   height: 82px;
-  background: linear-gradient(135deg, #90acff2b, #193c8280);
-  box-shadow: 8px 8px 0 #0002;
+  background: var(--raised);
+  box-shadow: var(--panel-shadow);
 }
 
 .foundation-blocks i:nth-child(2) {
@@ -2038,7 +2043,9 @@ body:has(.landing-page) .site-header .theme-toggle {
   border: none;
   border-radius: 6px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
 
 .admin-view-switcher .switcher-btn:hover {
@@ -3973,7 +3980,7 @@ h3 {
 }
 
 .site-header.is-scrolled {
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--panel-shadow);
   background: color-mix(in srgb, var(--background) 96%, transparent);
 }
 
@@ -4019,9 +4026,7 @@ body:has(.landing-page) .site-header.is-scrolled .header-inner {
 .landing-section-label,
 .preview-price-label {
   color: var(--gold);
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-  font: 11px var(--mono);
+  font: 500 12px/1.4 var(--body);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -4132,11 +4137,9 @@ body:has(.landing-page) .site-header.is-scrolled .header-inner {
 .profile-dropdown-role {
   display: inline-block;
   align-self: flex-start;
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 8px;
   border-radius: 99px;
   margin-top: 4px;
   background: color-mix(in srgb, var(--accent) 12%, transparent);

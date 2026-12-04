@@ -67,12 +67,8 @@ export function StudentDashboard({
   const [view, setView] = useState<"courses" | "explore" | "billing" | "account">(
     ordersOnly ? "billing" : initialView,
   );
-  const [visitedViews, setVisitedViews] = useState<
-    Set<"courses" | "explore" | "billing" | "account">
-  >(() => new Set([ordersOnly ? "billing" : initialView]));
   const activateView = (targetView: "courses" | "explore" | "billing" | "account") => {
     setView(targetView);
-    setVisitedViews((prev) => (prev.has(targetView) ? prev : new Set(prev).add(targetView)));
   };
   const [courseFilter, setCourseFilter] = useState<"all" | "in_progress" | "completed">("all");
   const [courseSort, setCourseSort] = useState<"newest" | "progress" | "title">("newest");
@@ -560,8 +556,8 @@ export function StudentDashboard({
           {/* =====================================================================
               VIEW: MY COURSES (Combined Overview + Courses)
               ===================================================================== */}
-          {visitedViews.has("courses") && (
-            <div hidden={view !== "courses"} aria-hidden={view !== "courses"}>
+          {view === "courses" && (
+            <div key="courses" className="student-tab-panel-enter">
               {activeCourse ? (
                 activeLessonContent ? (
                   <div className="student-active-player-wrap">
@@ -820,7 +816,10 @@ export function StudentDashboard({
                       </div>
 
                       {filteredCourses.length ? (
-                        <div className="student-course-grid">
+                        <div
+                          key={courseFilter}
+                          className="student-course-grid student-tab-panel-enter"
+                        >
                           {filteredCourses.map((course) => {
                             const allLessons = course.modules.flatMap((m) => m.lessons);
                             const completedLessons = allLessons.filter((l) => l.completed).length;
@@ -961,7 +960,10 @@ export function StudentDashboard({
                           })}
                         </div>
                       ) : (
-                        <div className="student-empty-state">
+                        <div
+                          key={courseFilter}
+                          className="student-empty-state student-tab-panel-enter"
+                        >
                           <div className="student-empty-icon">
                             <GraduationCap size={36} weight="duotone" aria-hidden="true" />
                           </div>
@@ -1007,8 +1009,8 @@ export function StudentDashboard({
           {/* =====================================================================
               VIEW: EXPLORE COURSES
               ===================================================================== */}
-          {visitedViews.has("explore") && (
-            <div hidden={view !== "explore"} aria-hidden={view !== "explore"}>
+          {view === "explore" && (
+            <div key="explore" className="student-tab-panel-enter">
               <StudentExplorePanel
                 exploreQuery={exploreQuery}
                 setExploreQuery={setExploreQuery}
@@ -1026,8 +1028,8 @@ export function StudentDashboard({
           {/* =====================================================================
               VIEW: BILLING & RECEIPTS
               ===================================================================== */}
-          {visitedViews.has("billing") && (
-            <div hidden={view !== "billing"} aria-hidden={view !== "billing"}>
+          {view === "billing" && (
+            <div key="billing" className="student-tab-panel-enter">
               <StudentBillingPanel
                 orders={orders}
                 syncing={billingSyncing}
@@ -1041,8 +1043,8 @@ export function StudentDashboard({
           {/* =====================================================================
               VIEW: PROFILE & SETTINGS
               ===================================================================== */}
-          {visitedViews.has("account") && (
-            <div hidden={view !== "account"} aria-hidden={view !== "account"}>
+          {view === "account" && (
+            <div key="account" className="student-tab-panel-enter">
               <StudentProfilePanel
                 user={user}
                 local={local}

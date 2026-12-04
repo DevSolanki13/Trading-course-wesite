@@ -84,9 +84,7 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  font: 11px var(--mono);
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
+  font: 500 12px/1.4 var(--body);
 }
 
 .diwali-greeting > span::before,
@@ -185,9 +183,8 @@
   }
 
   .diwali-greeting > span {
-    gap: 10px;
-    font-size: 10px;
-    letter-spacing: 0.16em;
+    gap: 12px;
+    font-size: 11px;
   }
 
   .diwali-greeting > span::before,

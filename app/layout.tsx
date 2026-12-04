@@ -19,16 +19,14 @@ export async function generateMetadata(): Promise<Metadata> {
     icons: {
       icon: [
         {
-          url: "/favicon-dark.png",
-          type: "image/png",
-          sizes: "32x32",
-          media: "(prefers-color-scheme: dark)",
-        },
-        {
           url: "/favicon-light.png",
           type: "image/png",
           sizes: "32x32",
-          media: "(prefers-color-scheme: light)",
+        },
+        {
+          url: "/favicon-light-48.png",
+          type: "image/png",
+          sizes: "48x48",
         },
         {
           url: "/favicon.ico",
@@ -69,7 +67,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
           nonce={nonce}
           suppressHydrationWarning
           dangerouslySetInnerHTML={{
-            __html: `try{var t=localStorage.getItem('market-method-theme');if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t;window.addEventListener('DOMContentLoaded',function(){var f=document.querySelectorAll('link[rel=\"icon\"]');f.forEach(function(el){el.href=t==='light'?'/favicon-light.png':'/favicon-dark.png';});});}}catch(e){}`,
+            __html: `try{var t=localStorage.getItem('market-method-theme');if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t;}}catch(e){}`,
           }}
         />
       </head>

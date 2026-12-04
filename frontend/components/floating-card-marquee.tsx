@@ -247,7 +247,7 @@ export function FloatingCardMarquee() {
       }}
     >
       <div className="marquee-toolbar">
-        <div className="sample-label">YOUR LEARNING, AT A GLANCE</div>
+        <div className="sample-label">Your learning, at a glance</div>
         <button
           type="button"
           className="marquee-pause"
@@ -337,7 +337,7 @@ export function FloatingCardMarquee() {
           ))}
         </div>
       </div>
-      <p className="marquee-note">Trading education · Concepts, not trade signals</p>
+      <p className="marquee-note">Trading education, concepts not trade signals</p>
     </section>
   );
 }
