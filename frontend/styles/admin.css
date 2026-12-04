@@ -1281,6 +1281,18 @@ body:has(.admin-page) .site-footer {
   flex-direction: row !important;
   align-items: center !important;
   gap: 10px !important;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.admin-form label.admin-checkbox input[type="checkbox"] {
+  width: 16px !important;
+  height: 16px !important;
+  min-height: 16px !important;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
 }
 
 .admin-editor-card input:not([type="checkbox"]):not([type="file"]),
@@ -1289,7 +1301,7 @@ body:has(.admin-page) .site-footer {
 .admin-form input:not([type="checkbox"]):not([type="file"]),
 .admin-form select,
 .admin-form textarea,
-.admin-lesson-editor input,
+.admin-lesson-editor input:not([type="checkbox"]):not([type="file"]),
 .admin-lesson-editor select,
 .admin-lesson-editor textarea {
   display: block !important;
@@ -1378,7 +1390,7 @@ body:has(.admin-page) .site-footer {
 :root[data-theme="light"] .admin-form input:not([type="checkbox"]):not([type="file"]),
 :root[data-theme="light"] .admin-form select,
 :root[data-theme="light"] .admin-form textarea,
-:root[data-theme="light"] .admin-lesson-editor input,
+:root[data-theme="light"] .admin-lesson-editor input:not([type="checkbox"]):not([type="file"]),
 :root[data-theme="light"] .admin-lesson-editor select,
 :root[data-theme="light"] .admin-lesson-editor textarea,
 [data-theme="light"] .admin-editor-card input:not([type="checkbox"]):not([type="file"]),
@@ -1387,7 +1399,7 @@ body:has(.admin-page) .site-footer {
 [data-theme="light"] .admin-form input:not([type="checkbox"]):not([type="file"]),
 [data-theme="light"] .admin-form select,
 [data-theme="light"] .admin-form textarea,
-[data-theme="light"] .admin-lesson-editor input,
+[data-theme="light"] .admin-lesson-editor input:not([type="checkbox"]):not([type="file"]),
 [data-theme="light"] .admin-lesson-editor select,
 [data-theme="light"] .admin-lesson-editor textarea {
   background-color: var(--ink-inverse) !important;
@@ -1491,29 +1503,52 @@ body:has(.admin-page) .site-footer {
 }
 
 .admin-price-input-row {
-  position: relative;
   display: flex;
   align-items: center;
+  gap: 8px;
   width: 100%;
+  min-height: 44px;
+  padding: 0 10px 0 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-sizing: border-box;
+  transition: border-color 0.2s ease-in-out;
+}
+
+.admin-price-input-row:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .admin-price-prefix {
-  position: absolute;
-  left: 14px;
+  flex-shrink: 0;
   font-size: 14px;
+  font-weight: 500;
   color: var(--muted);
-  pointer-events: none;
-  z-index: 2;
+  user-select: none;
 }
 
 .admin-price-input-row input {
-  padding-left: 30px !important;
-  padding-right: 145px !important;
+  flex: 1;
+  min-width: 0;
+  border: 0 !important;
+  background: transparent !important;
+  padding: 10px 4px !important;
+  outline: none !important;
+  box-shadow: none !important;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.admin-price-input-row input::-webkit-inner-spin-button,
+.admin-price-input-row input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
 .admin-price-badge {
-  position: absolute;
-  right: 10px;
+  flex-shrink: 0;
   font-size: 11px;
   font-weight: 500;
   color: var(--muted);
@@ -1521,8 +1556,7 @@ body:has(.admin-page) .site-footer {
   padding: 4px 10px;
   border-radius: 6px;
   border: 1px solid var(--line);
-  pointer-events: none;
-  z-index: 2;
+  white-space: nowrap;
 }
 
 .admin-access-row {
@@ -1886,6 +1920,21 @@ body:has(.admin-page) .site-footer {
   border-radius: 8px;
   color: var(--muted);
   text-align: center;
+  cursor: pointer;
+  transition:
+    border-color 0.2s ease-in-out,
+    background-color 0.2s ease-in-out;
+}
+
+.admin-upload-zone:hover,
+.admin-upload-zone.is-dragging {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.admin-upload-zone.is-busy {
+  cursor: progress;
+  opacity: 0.78;
 }
 
 .admin-upload-zone svg {
@@ -1907,6 +1956,35 @@ body:has(.admin-page) .site-footer {
 
 .admin-upload-zone small {
   font-size: 11px;
+}
+
+.admin-upload-progress {
+  width: min(260px, 100%);
+  height: 6px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.admin-upload-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 0.2s ease-in-out;
+}
+
+.admin-upload-progress.is-indeterminate .admin-upload-progress-fill {
+  width: 40%;
+  animation: adminUploadSweep 1.2s ease-in-out infinite;
+}
+
+@keyframes adminUploadSweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
 }
 
 .admin-video-section + .admin-form-grid {

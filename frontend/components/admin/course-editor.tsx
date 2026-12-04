@@ -2,17 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import {
-  ArrowDown,
-  ArrowUp,
-  Clock,
-  Eye,
-  FileText,
-  Info,
-  ListBullets,
-  Plus,
-  Trash,
-} from "@phosphor-icons/react";
+import { Clock, Eye, FileText, Info, ListBullets, Plus, Trash } from "@phosphor-icons/react";
 import { AdminError, adminApi, formNumber, formText, operation } from "../../lib/admin-api";
 import type { AdminCourse } from "../../../shared/admin";
 import {
@@ -177,6 +167,10 @@ export function CourseEditor({
   }
 
   const modules = [...(course?.modules ?? [])].sort((a, b) => a.position - b.position);
+  const [busyVideos, setBusyVideos] = useState(0);
+  const handleVideoBusyChange = (active: boolean) => {
+    setBusyVideos((count) => Math.max(0, count + (active ? 1 : -1)));
+  };
 
   async function reorder(
     kind: "modules" | "lessons",
@@ -750,8 +744,7 @@ export function CourseEditor({
         <div className="admin-curriculum-wrap">
           <div className="admin-curriculum">
             <p className="admin-help">
-              Drag module or lesson rows to reorder, or use the arrow buttons. Save a lesson before
-              publishing its course.
+              Drag module or lesson rows to reorder. Save a lesson before publishing its course.
             </p>
             {modules.map((m, index) => (
               <article
@@ -797,42 +790,13 @@ export function CourseEditor({
                         key={m.title}
                       />
                     </label>
-                    <button className="button button-secondary" disabled={pending}>
+                    <button
+                      className="button button-secondary"
+                      disabled={pending || busyVideos > 0}
+                    >
                       Save module
                     </button>
                   </form>
-                  <div className="admin-actions">
-                    <button
-                      className="icon-button"
-                      disabled={pending || index === 0}
-                      aria-label={`Move module ${m.title} up`}
-                      onClick={() =>
-                        reorder(
-                          "modules",
-                          modules.map((x) => x.id),
-                          index,
-                          index - 1,
-                        )
-                      }
-                    >
-                      <ArrowUp size={17} />
-                    </button>
-                    <button
-                      className="icon-button"
-                      disabled={pending || index === modules.length - 1}
-                      aria-label={`Move module ${m.title} down`}
-                      onClick={() =>
-                        reorder(
-                          "modules",
-                          modules.map((x) => x.id),
-                          index,
-                          index + 1,
-                        )
-                      }
-                    >
-                      <ArrowDown size={17} />
-                    </button>
-                  </div>
                 </div>
                 <LessonList
                   module={m}
@@ -840,6 +804,7 @@ export function CourseEditor({
                   pending={pending}
                   run={run}
                   reorder={reorder}
+                  onVideoBusyChange={handleVideoBusyChange}
                 />
               </article>
             ))}
@@ -853,7 +818,7 @@ export function CourseEditor({
                   await run("module_save", {
                     courseId: course.id,
                     version: course.version,
-                    title: formText(f, "title"),
+                    title: formText(f, "newModuleTitle"),
                   })
                 )
                   form.reset();
@@ -861,9 +826,9 @@ export function CourseEditor({
             >
               <label>
                 New module title
-                <input name="title" required minLength={2} maxLength={150} />
+                <input name="newModuleTitle" required minLength={2} maxLength={150} />
               </label>
-              <button className="button button-primary" disabled={pending}>
+              <button className="button button-primary" disabled={pending || busyVideos > 0}>
                 <Plus size={16} /> Add module
               </button>
             </form>

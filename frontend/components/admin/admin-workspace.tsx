@@ -59,8 +59,6 @@ import {
   ShieldCheck,
   SignOut,
   MegaphoneSimple,
-  Article,
-  Pulse,
   List,
   X,
 } from "@phosphor-icons/react";
@@ -83,8 +81,6 @@ const allViews = [
   { id: "refunds", label: "Refunds", Icon: ClipboardText },
   { id: "coupons", label: "Coupons", Icon: Ticket, admin: true },
   { id: "announcements", label: "Announcements", Icon: MegaphoneSimple, admin: true },
-  { id: "content", label: "Site content", Icon: Article, admin: true },
-  { id: "operations", label: "Operations & audit", Icon: Pulse, admin: true },
   { id: "team", label: "Admins & Team", Icon: ShieldCheck, admin: true },
   { id: "settings", label: "Settings", Icon: Gear, admin: true },
   { id: "profile", label: "Profile & account", Icon: UserCircle },

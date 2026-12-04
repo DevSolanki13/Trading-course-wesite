@@ -2,19 +2,32 @@ import "server-only";
 import { requireEnv } from "../config/env";
 import { AuthError } from "../auth/http";
 async function provider(path: string, method = "GET") {
+  let r: Response;
   try {
-    const r = await fetch(`https://dev.vdocipher.com/api/${path}`, {
+    r = await fetch(`https://dev.vdocipher.com/api/${path}`, {
       method,
       headers: { Authorization: `Apisecret ${requireEnv("VDOCIPHER_API_SECRET")}` },
       cache: "no-store",
       redirect: "error",
       signal: AbortSignal.timeout(15000),
     });
-    if (!r.ok) throw new Error("PROVIDER_FAILED");
-    return await r.json();
   } catch {
     throw new AuthError(503, "The video provider is temporarily unavailable. Retry later.");
   }
+  if (!r.ok) {
+    let detail = "";
+    try {
+      const errBody = (await r.json()) as { message?: string; error?: string };
+      detail = String(errBody.message || errBody.error || "")
+        .trim()
+        .slice(0, 140);
+    } catch {}
+    throw new AuthError(
+      r.status >= 400 && r.status < 500 ? 400 : 503,
+      detail ? `VdoCipher error: ${detail}` : `VdoCipher returned HTTP ${r.status}. Retry later.`,
+    );
+  }
+  return await r.json();
 }
 export async function videoStatus(id: string) {
   const d = await provider(`videos/${encodeURIComponent(id)}`);
