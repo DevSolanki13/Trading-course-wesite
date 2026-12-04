@@ -1,4 +1,5 @@
 import { AdminDirectTerminal } from "@/frontend/components/admin/admin-direct-terminal";
+import AuthPage from "@/frontend/pages/auth-page";
 
 export const metadata = {
   title: "Admin Portal Sign-In",
@@ -19,5 +20,9 @@ export default async function AdminLogin({
         ? query.next
         : "/admin";
 
-  return <AdminDirectTerminal next={next} />;
+  return query.method === "staff" ? (
+    <AuthPage mode="login" admin next={next} />
+  ) : (
+    <AdminDirectTerminal next={next} />
+  );
 }

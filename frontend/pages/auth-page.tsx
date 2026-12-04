@@ -46,7 +46,7 @@ export default function AuthPage({
           </h1>
           <p>
             {admin
-              ? "Staff access uses a verified account and an authenticator code. Student accounts cannot access this workspace."
+              ? "Sign in with your staff email, password, and admin passkey."
               : "Keep your learning in one place. Manage your profile, account security and active devices."}
           </p>
           <ul>
