@@ -72,15 +72,7 @@ export function AdminDirectTerminal({ next = "/admin" }: { next?: string }) {
         >
           {/* Eyebrow Pill */}
           <div className="admin-terminal-pill">
-            <span
-              style={{
-                width: "6px",
-                height: "6px",
-                borderRadius: "50%",
-                background: "currentColor",
-                boxShadow: "0 0 8px currentColor",
-              }}
-            />
+            <span className="admin-terminal-pill-dot" />
             Restricted Admin Terminal
           </div>
 
@@ -128,11 +120,11 @@ export function AdminDirectTerminal({ next = "/admin" }: { next?: string }) {
         {successMsg && (
           <div
             style={{
-              background: "rgba(0, 223, 143, 0.12)",
-              border: "1px solid rgba(0, 223, 143, 0.35)",
+              background: "color-mix(in srgb, var(--cobalt, var(--accent)) 10%, transparent)",
+              border: "1px solid color-mix(in srgb, var(--cobalt, var(--accent)) 32%, transparent)",
               borderRadius: "10px",
               padding: "12px 14px",
-              color: "var(--accent, #00df8f)",
+              color: "var(--cobalt, var(--accent))",
               fontSize: "13px",
               marginBottom: "22px",
               textAlign: "left",
@@ -172,7 +164,7 @@ export function AdminDirectTerminal({ next = "/admin" }: { next?: string }) {
               />
               <Key
                 size={18}
-                color="var(--accent, #00df8f)"
+                color="var(--gold)"
                 style={{
                   position: "absolute",
                   left: "14px",
@@ -213,7 +205,7 @@ export function AdminDirectTerminal({ next = "/admin" }: { next?: string }) {
               checked={remember}
               onChange={(e) => setRemember(e.target.checked)}
               style={{
-                accentColor: "var(--accent, #00df8f)",
+                accentColor: "var(--cobalt, var(--accent))",
                 width: "16px",
                 height: "16px",
                 cursor: "pointer",
@@ -226,31 +218,10 @@ export function AdminDirectTerminal({ next = "/admin" }: { next?: string }) {
           <button
             type="submit"
             disabled={loading}
+            className="admin-terminal-submit"
             style={{
-              width: "100%",
-              minHeight: "48px",
-              padding: "13px 20px",
-              background: "linear-gradient(135deg, #00df8f 0%, #00b975 100%)",
-              color: "#03170c",
-              border: "none",
-              borderRadius: "10px",
-              fontWeight: 700,
-              fontSize: "14px",
-              letterSpacing: "-0.01em",
               cursor: loading ? "wait" : "pointer",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: "8px",
-              boxShadow: "0 2px 4px rgba(0,0,0,0.15), 0 0 20px rgba(0, 223, 143, 0.28)",
-              transition: "transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease",
               opacity: loading ? 0.75 : 1,
-            }}
-            onMouseEnter={(e) => {
-              if (!loading) e.currentTarget.style.transform = "translateY(-1px)";
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.transform = "none";
             }}
           >
             {loading ? (
