@@ -90,7 +90,10 @@ function timingSafeSecretEqual(candidate: string, expected: string): boolean {
   return timingSafeEqual(candidateDigest, expectedDigest);
 }
 
-export function isValidAdminSecretKey(providedKey: string): boolean {
+export function isValidAdminSecretKey(
+  providedKey: string,
+  { requireStandaloneStrength = true } = {},
+): boolean {
   if (!providedKey) return false;
   const configuredKey = process.env.ADMIN_SECRET_KEY;
   const isProd =
@@ -107,16 +110,21 @@ export function isValidAdminSecretKey(providedKey: string): boolean {
   ]);
 
   if (isProd) {
-    if (!configuredKey || configuredKey.length < 16 || insecureSampleKeys.has(configuredKey)) {
+    if (!configuredKey || insecureSampleKeys.has(configuredKey)) {
       throw new AuthError(
         503,
         "Admin secret key is not securely configured in production.",
         "INSECURE_CONFIGURATION",
       );
     }
-    return (
-      timingSafeSecretEqual(providedKey, configuredKey) && !insecureSampleKeys.has(providedKey)
-    );
+    if (requireStandaloneStrength && configuredKey.length < 16) {
+      throw new AuthError(
+        403,
+        "Sign in with your staff email and password to use this passkey.",
+        "STAFF_CREDENTIALS_REQUIRED",
+      );
+    }
+    return timingSafeSecretEqual(providedKey, configuredKey);
   }
 
   const expected = configuredKey || "indianxtrade-admin";
@@ -136,13 +144,16 @@ async function getStoredAdminPasskeyHash(): Promise<string | null> {
   }
 }
 
-export async function verifyAdminPasskey(providedKey: string): Promise<boolean> {
+export async function verifyAdminPasskey(
+  providedKey: string,
+  options?: Parameters<typeof isValidAdminSecretKey>[1],
+): Promise<boolean> {
   if (!providedKey) return false;
   const storedHash = await getStoredAdminPasskeyHash();
   if (storedHash) {
     return verifyPassword(providedKey, storedHash);
   }
-  return isValidAdminSecretKey(providedKey);
+  return isValidAdminSecretKey(providedKey, options);
 }
 
 async function findPrimaryAdminAccount(): Promise<AuthAccountRow | null> {
@@ -567,7 +578,9 @@ export async function authRequest(request: Request) {
       );
       await limit(request, "admin-passkey-change", context.user.id, 5, 900, { ipMax: 10 });
 
-      const currentValid = await verifyAdminPasskey(input.currentPasskey || "");
+      const currentValid = await verifyAdminPasskey(input.currentPasskey || "", {
+        requireStandaloneStrength: false,
+      });
       if (!currentValid) {
         throw new AuthError(401, "Current admin passkey is incorrect.", "INVALID_SECRET_KEY");
       }
@@ -621,7 +634,9 @@ export async function authRequest(request: Request) {
       await limit(request, "login", input.email, 10, 900, { ipMax: 60 });
       if (input.admin) {
         await limit(request, "admin-key", input.email, 5, 900, { ipMax: 5 });
-        if (!(await verifyAdminPasskey(input.secretKey || ""))) {
+        if (
+          !(await verifyAdminPasskey(input.secretKey || "", { requireStandaloneStrength: false }))
+        ) {
           throw new AuthError(
             401,
             "Invalid Admin Secret Key. Staff sign-in denied.",

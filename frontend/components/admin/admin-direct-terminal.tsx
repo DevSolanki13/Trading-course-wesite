@@ -241,6 +241,11 @@ export function AdminDirectTerminal({ next = "/admin" }: { next?: string }) {
 
         {/* Back Link */}
         <div style={{ marginTop: "28px", textAlign: "center" }}>
+          <p>
+            <Link href={{ pathname: "/admin/login", query: { method: "staff", next } }}>
+              Sign in with staff email and password
+            </Link>
+          </p>
           <Link href="/" className="admin-terminal-back">
             <ArrowLeft size={14} /> Back to storefront
           </Link>

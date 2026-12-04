@@ -553,6 +553,31 @@ test("valid admin/support login sets verified HMAC cookie and non-admin login cl
   assert.equal(getCookieJar().has(ADMIN_KEY_COOKIE), false);
 });
 
+test("a short configured admin passkey requires valid staff credentials", async () => {
+  const email = `staff-passkey-${randomUUID()}@example.test`;
+  const password = "StaffPasswordOnlyForTests123";
+  const secretKey = "staff-test-key";
+  const userId = await createConfirmedUser({ email, password, role: "admin" });
+  process.env.ADMIN_SECRET_KEY = secretKey;
+
+  const keyOnly = await authRequest(jsonPost("admin-passkey-login", { secretKey }, "203.0.113.61"));
+  assert.equal(keyOnly.status, 403);
+  assert.equal((await keyOnly.json()).code, "STAFF_CREDENTIALS_REQUIRED");
+  assert.equal(getCookieJar().has(ADMIN_KEY_COOKIE), false);
+
+  const incorrectPassword = await authRequest(
+    jsonPost("login", { email, password: "WrongPassword", secretKey, admin: true }, "203.0.113.62"),
+  );
+  assert.equal(incorrectPassword.status, 401);
+  assert.equal(getCookieJar().has(ADMIN_KEY_COOKIE), false);
+
+  const staffLogin = await authRequest(
+    jsonPost("login", { email, password, secretKey, admin: true }, "203.0.113.63"),
+  );
+  assert.equal(staffLogin.status, 200);
+  assert.equal((await privileged(true)).user.id, userId);
+});
+
 test("passkey-only admin login works without email/password and DB passkey overrides .env fallback", async () => {
   const adminEmail = `passkey-admin-${randomUUID()}@example.test`;
   const adminId = await createConfirmedUser({
