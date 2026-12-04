@@ -1,6 +1,6 @@
 # VPS Deployment Guide (Ubuntu + PostgreSQL, Zero Supabase)
 
-Share this guide with whoever deploys the application onto the production Ubuntu VPS. All codebase migration work (Phases 1–4) and server automation templates (`deploy/`) are already included in the repository.
+Share this guide with whoever deploys the application onto the production Ubuntu VPS. All codebase migration work and server automation templates (`deploy/`) are already included in the repository.
 
 ---
 
@@ -8,11 +8,15 @@ Share this guide with whoever deploys the application onto the production Ubuntu
 
 - **OS:** Ubuntu 22.04 LTS or 24.04 LTS (1–2 vCPU, 2 GB+ RAM recommended)
 - **Domain:** An `A` DNS record pointing your domain (e.g., `academy.indianxtrade.com`) to the VPS Public IPv4 address.
-- **Firewall (`ufw`):** Open ports `22` (SSH), `80` (HTTP), and `443` (HTTPS). Keep PostgreSQL port `5432` **closed** to the public internet.
+- **Firewall (`ufw`):** Open only ports `22` (SSH), `80` (HTTP), and `443` (HTTPS). Keep PostgreSQL (`5432`) and Next.js (`3000`) **closed** to the public internet—Next.js binds strictly to `127.0.0.1:3000` behind Nginx (`TRUSTED_PROXY=true`).
 
 ```bash
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
 sudo ufw allow OpenSSH
 sudo ufw allow 'Nginx Full'
+sudo ufw deny 3000/tcp
+sudo ufw deny 5432/tcp
 sudo ufw enable
 ```
 
@@ -34,59 +38,99 @@ sudo DOMAIN=academy.indianxtrade.com bash deploy/setup-vps.sh
 
 What `deploy/setup-vps.sh` automates:
 
-1. Installs Node.js 22 LTS, PostgreSQL, Nginx, Certbot, and PM2.
-2. Creates the local `academy_db` database and `academy_user` role with `pgcrypto` enabled.
-3. Generates `.env` from `.env.example` with strong random secrets (`AUTH_JWT_SECRET`, `RATE_LIMIT_SECRET`, `CRON_SECRET`, `ADMIN_SECRET_KEY`).
-4. Runs `npm ci`, applies all 36 SQL migrations (`npm run db:migrate -- --apply`), verifies RLS/security (`npm run db:verify`), and runs `npm run build`.
-5. Installs `deploy/nginx.conf` (preserving `X-Real-IP` and `X-Forwarded-Proto`) and starts the single-instance PM2 server (`deploy/ecosystem.config.cjs`).
+1. Installs Node.js 22 LTS, PostgreSQL, Nginx, Certbot, UFW, and PM2.
+2. Applies OS socket/FD tuning: `/etc/sysctl.d/99-academy-tuning.conf` (`net.core.somaxconn = 2048`, `net.ipv4.tcp_max_syn_backlog = 2048`), systemd `LimitNOFILE=65535` for Nginx (`/etc/systemd/system/nginx.service.d/limits.conf`), and `worker_connections 2048;` / `worker_rlimit_nofile 65535;` in `/etc/nginx/nginx.conf`.
+3. Creates the local `academy_db` database and `academy_user` role with `pgcrypto` enabled.
+4. Generates `.env` from `.env.example` with strong random secrets (`AUTH_JWT_SECRET`, `RATE_LIMIT_SECRET`, `CRON_SECRET`, `ADMIN_SECRET_KEY`) and `TRUSTED_PROXY=true`.
+5. Runs `npm ci`, applies all SQL migrations (`npm run db:migrate -- --apply`), verifies RLS/security (`npm run db:verify`), and runs `npm run build`.
+6. Configures `/var/cache/nginx/academy_thumbnails`, installs `deploy/nginx.conf` (upstream keepalive, per-location `X-Real-IP` / `X-Forwarded-For` / `X-Forwarded-Proto` headers, auth/admin rate limits, immutable thumbnail cache, `listen 80 backlog=1024`), locks down UFW (denying external `3000/tcp` and `5432/tcp`), and starts the single-instance PM2 server (`deploy/ecosystem.config.cjs`).
 
-> **Why single PM2 instance (`instances: 1`)?** Next.js ISR/on-demand revalidation caches stay consistent in memory without needing Redis. Only scale to cluster mode if you configure a shared Next.js cache handler.
+> **Why single PM2 instance (`instances: 1`, `exec_mode: "fork"`)?** Next.js in-process `unstable_cache` / `revalidateTag` caches stay coherent in memory without needing Redis. Only scale to cluster mode if you configure a shared Next.js cache handler.
+
+> **Why `--keepAliveTimeout 65000` & `--hostname 127.0.0.1` in `ecosystem.config.cjs`?** Binding to `127.0.0.1` ensures Next.js is never reachable directly from the public internet, and `65000` ms exceeds Nginx's 60s upstream keepalive timeout so Nginx `upstream nextjs_upstream { keepalive 64; }` never hits stale half-closed sockets.
 
 ---
 
-## 3. Fill Environment Variables (`.env`)
+## 3. Fill Environment Variables (`.env`) & Runtime Checklist
 
-Edit `/var/www/indianxtrade-academy/.env` and add your live service credentials:
+Edit `/var/www/indianxtrade-academy/.env` and verify these required runtime settings and live service credentials:
 
-| Variable                                                                      | Purpose                                                                           |
-| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_APP_URL`                                                         | `https://academy.indianxtrade.com` (locked origin for cookies, OAuth, and emails) |
-| `PROJECT_STAGE`                                                               | `vps` (or `production`)                                                           |
-| `ALLOW_INDEXING`                                                              | `false` on staging; set `true` when ready for Google Search (`robots.txt`)        |
-| `DB_MODE`                                                                     | `postgres`                                                                        |
-| `LOCAL_DEMO`                                                                  | `false`                                                                           |
-| `ALLOW_MOCK_PAYMENTS` / `ALLOW_TEST_PAYMENTS`                                 | `false`                                                                           |
-| `GOOGLE_OAUTH_CONFIGURED`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`         | Direct Google OAuth 2.0 credentials                                               |
-| `PAYMENT_MODE`, `PAYMENT_PROVIDER`                                            | `upi` or `razorpay` (can also be toggled in Admin Settings)                       |
-| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`           | Razorpay credentials                                                              |
-| `UPI_PAYMENTS_ENABLED`, `UPI_COLLECTION_VPA`, `UPI_PAYEE_NAME`, ...           | Direct UPI / collector settings                                                   |
-| `VDOCIPHER_API_SECRET`                                                        | DRM video playback                                                                |
-| `RESEND_API_KEY`, `RESEND_FROM_EMAIL` (or `GMAIL_USER`, `GMAIL_APP_PASSWORD`) | Email verification, OTP, and receipts                                             |
-| `OPERATIONS_ENABLED`                                                          | `true` (required for `/api/operations/run` worker)                                |
-| `NOTIFICATION_DELIVERY_ENABLED`                                               | `true` (to send queued emails automatically)                                      |
+| Variable                                                                      | Purpose                                                                                                                                 |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_APP_URL`                                                         | `https://academy.indianxtrade.com` (locked canonical origin for cookies, OAuth, emails; set `APP_URL` as well if overriding externally) |
+| `ADMIN_SECRET_KEY`                                                            | Strong 16+ char admin gate secret (auto-generated by `setup-vps.sh`; never use sample values)                                           |
+| `TRUSTED_PROXY`                                                               | `true` (set in `deploy/ecosystem.config.cjs` and `.env`; relies on UFW blocking `3000/tcp` so only Nginx supplies `X-Real-IP`)          |
+| `UV_THREADPOOL_SIZE`                                                          | `8` (configured in `deploy/ecosystem.config.cjs` for crypto/Sharp/PG concurrency)                                                       |
+| `BCRYPT_WORKERS` / `MAX_BCRYPT_QUEUE`                                         | Optional runtime tuning defaults (`2` / `32` in `deploy/ecosystem.config.cjs`)                                                          |
+| `PROJECT_STAGE`                                                               | `vps` (or `production`)                                                                                                                 |
+| `ALLOW_INDEXING`                                                              | `false` on staging; set `true` when ready for Google Search (`robots.txt`)                                                              |
+| `DB_MODE`                                                                     | `postgres`                                                                                                                              |
+| `LOCAL_DEMO`                                                                  | `false`                                                                                                                                 |
+| `ALLOW_MOCK_PAYMENTS` / `ALLOW_TEST_PAYMENTS`                                 | `false`                                                                                                                                 |
+| `GOOGLE_OAUTH_CONFIGURED`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`         | Direct Google OAuth 2.0 credentials                                                                                                     |
+| `PAYMENT_MODE`, `PAYMENT_PROVIDER`                                            | `upi` or `razorpay` (can also be toggled in Admin Settings)                                                                             |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`           | Razorpay credentials                                                                                                                    |
+| `UPI_PAYMENTS_ENABLED`, `UPI_COLLECTION_VPA`, `UPI_PAYEE_NAME`, ...           | Direct UPI / collector settings                                                                                                         |
+| `VDOCIPHER_API_SECRET`                                                        | DRM video playback                                                                                                                      |
+| `RESEND_API_KEY`, `RESEND_FROM_EMAIL` (or `GMAIL_USER`, `GMAIL_APP_PASSWORD`) | Email verification, OTP, and receipts                                                                                                   |
+| `OPERATIONS_ENABLED`                                                          | `true` (required for `/api/operations/run` worker)                                                                                      |
+| `NOTIFICATION_DELIVERY_ENABLED`                                               | `true` (to send queued emails automatically)                                                                                            |
 
-After editing `.env`, verify and restart:
+After editing `.env` (or pulling new releases), run migrations, verify environment config, and reload PM2:
 
 ```bash
+npm run db:migrate -- --apply
 npm run env:check
 pm2 restart indianxtrade-academy --update-env
 ```
 
 ---
 
-## 4. Enable HTTPS (Let's Encrypt SSL)
+## 4. Enable HTTPS (Let's Encrypt SSL + HSTS)
+
+`deploy/nginx.conf` intentionally starts with HTTP (`listen 80 backlog=1024;`) so `nginx -t` and Certbot ACME HTTP-01 verification pass before certificates exist, and uses `map $scheme $hsts_header` so HSTS activates automatically over HTTPS.
 
 Once your DNS `A` record resolves to the VPS IP:
 
 ```bash
-sudo certbot --nginx -d academy.indianxtrade.com
+sudo certbot --nginx --hsts -d academy.indianxtrade.com
 ```
 
-Certbot automatically configures HTTPS and auto-renewal.
+Certbot configures TLS, redirects HTTP to HTTPS, and schedules auto-renewal.
 
 ---
 
-## 5. Set Up VPS Cron Jobs (Operations, Cleanup, Backups)
+## 5. Manual OS & Nginx Verification (If Not Using `setup-vps.sh`)
+
+If configuring a server manually, verify these host settings match `deploy/setup-vps.sh`:
+
+1. `/etc/sysctl.d/99-academy-tuning.conf`:
+   ```ini
+   net.core.somaxconn = 2048
+   net.ipv4.tcp_max_syn_backlog = 2048
+   ```
+   Apply with `sudo sysctl -p /etc/sysctl.d/99-academy-tuning.conf`.
+2. `/etc/systemd/system/nginx.service.d/limits.conf`:
+   ```ini
+   [Service]
+   LimitNOFILE=65535
+   ```
+   And in `/etc/nginx/nginx.conf`: `worker_rlimit_nofile 65535;` and `events { worker_connections 2048; }`.
+3. Thumbnail cache directory:
+   ```bash
+   sudo mkdir -p /var/cache/nginx/academy_thumbnails
+   sudo chown -R www-data:www-data /var/cache/nginx/academy_thumbnails
+   sudo nginx -t && sudo systemctl restart nginx
+   ```
+4. Confirm Next.js listens only on loopback (`127.0.0.1:3000`) and UFW blocks external access to `3000/tcp`:
+   ```bash
+   ss -tlnp | grep 3000
+   sudo ufw status verbose
+   ```
+
+---
+
+## 6. Set Up VPS Cron Jobs (Operations, Cleanup, Backups)
 
 Open root crontab (`sudo crontab -e`) and add:
 
@@ -105,7 +149,7 @@ _(Recommended: also sync `/var/backups/indianxtrade-academy/` off-VPS to S3 / Cl
 
 ---
 
-## 6. Update External Dashboards
+## 7. Update External Dashboards
 
 1. **Google Cloud Console (OAuth 2.0):**
    - Go to **APIs & Services → Credentials → OAuth 2.0 Client IDs**.
@@ -121,7 +165,7 @@ _(Recommended: also sync `/var/backups/indianxtrade-academy/` off-VPS to S3 / Cl
 
 ---
 
-## 7. Create the First Admin Account & Smoke Test
+## 8. Create the First Admin Account & Smoke Test
 
 1. Open `https://academy.indianxtrade.com/signup` in a browser and register the owner email, then verify the email link.
 2. Promote that verified user to `admin` on the VPS:
