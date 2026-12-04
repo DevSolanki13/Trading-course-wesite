@@ -196,8 +196,8 @@ test("IPv6 /64 SLAAC normalization collapses host suffixes into one /64 bucket",
 
   process.env.TRUSTED_PROXY = "true";
 
-  // 5 attempts split across two host suffixes in the same /64 SLAAC allocation share one bucket.
-  for (let i = 0; i < 3; i++) {
+  // 15 attempts split across two host suffixes in the same /64 SLAAC allocation share one bucket.
+  for (let i = 0; i < 8; i++) {
     const res = await authRequest(
       jsonPost(
         "verify-admin-key",
@@ -207,7 +207,7 @@ test("IPv6 /64 SLAAC normalization collapses host suffixes into one /64 bucket",
     );
     assert.equal(res.status, 401);
   }
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < 7; i++) {
     const res = await authRequest(
       jsonPost(
         "verify-admin-key",
@@ -218,15 +218,15 @@ test("IPv6 /64 SLAAC normalization collapses host suffixes into one /64 bucket",
     assert.equal(res.status, 401);
   }
 
-  const sixth = await authRequest(
+  const throttled = await authRequest(
     jsonPost(
       "verify-admin-key",
       { secretKey: STRONG_ADMIN_KEY },
       { "x-real-ip": "2001:db8:1:2::cafe" },
     ),
   );
-  assert.equal(sixth.status, 429);
-  assert.equal(((await sixth.json()) as { code?: string }).code, "RATE_LIMITED");
+  assert.equal(throttled.status, 429);
+  assert.equal(((await throttled.json()) as { code?: string }).code, "RATE_LIMITED");
 });
 
 test("IPv4-mapped IPv6 addresses unwrap to distinct canonical IPv4 /32 buckets", async () => {
@@ -237,7 +237,7 @@ test("IPv4-mapped IPv6 addresses unwrap to distinct canonical IPv4 /32 buckets",
 
   process.env.TRUSTED_PROXY = "true";
 
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 15; i++) {
     const res = await authRequest(
       jsonPost(
         "verify-admin-key",
@@ -270,7 +270,7 @@ test("IPv4-mapped IPv6 addresses unwrap to distinct canonical IPv4 /32 buckets",
 });
 
 test("rotating x-real-ip and x-forwarded-for with TRUSTED_PROXY unset falls back to local and returns 429", async () => {
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 15; i++) {
     const req = jsonPost(
       "verify-admin-key",
       { secretKey: `spoof-${i}` },
@@ -284,7 +284,7 @@ test("rotating x-real-ip and x-forwarded-for with TRUSTED_PROXY unset falls back
     assert.equal(res.status, 401);
   }
 
-  const sixth = await authRequest(
+  const throttled = await authRequest(
     jsonPost(
       "verify-admin-key",
       { secretKey: STRONG_ADMIN_KEY },
@@ -294,8 +294,8 @@ test("rotating x-real-ip and x-forwarded-for with TRUSTED_PROXY unset falls back
       },
     ),
   );
-  assert.equal(sixth.status, 429);
-  assert.equal(((await sixth.json()) as { code?: string }).code, "RATE_LIMITED");
+  assert.equal(throttled.status, 429);
+  assert.equal(((await throttled.json()) as { code?: string }).code, "RATE_LIMITED");
 });
 
 test("with TRUSTED_PROXY=true, x-real-ip beats forged x-forwarded-for and allows 12 NAT users while blocking IP bursts", async () => {

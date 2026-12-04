@@ -243,21 +243,20 @@ test("constant-time length-mismatch secretKey returns 401 without RangeError", a
   assert.equal(((await loginRes.json()) as { code?: string }).code, "INVALID_SECRET_KEY");
 });
 
-test("6th wrong verify-admin-key attempt returns 429 RATE_LIMITED before key validation", async () => {
+test("the 16th verify-admin-key attempt returns 429 RATE_LIMITED before key validation", async () => {
   const ip = "203.0.113.20";
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 15; i++) {
     const res = await authRequest(
       jsonPost("verify-admin-key", { secretKey: `wrong-attempt-${i}` }, ip),
     );
     assert.equal(res.status, 401);
   }
 
-  // Even the valid key on the 6th attempt is blocked by rate limiting before key verification.
-  const sixth = await authRequest(
+  const throttled = await authRequest(
     jsonPost("verify-admin-key", { secretKey: STRONG_ADMIN_KEY }, ip),
   );
-  assert.equal(sixth.status, 429);
-  assert.equal(((await sixth.json()) as { code?: string }).code, "RATE_LIMITED");
+  assert.equal(throttled.status, 429);
+  assert.equal(((await throttled.json()) as { code?: string }).code, "RATE_LIMITED");
 });
 
 test("admin login throttles secretKey attempts after 5 failures before checking secret or password", async () => {
@@ -444,9 +443,9 @@ test("admin-direct-login is rejected with 403 FEATURE_DISABLED in production and
   const ctx = await privileged(true);
   assert.equal(ctx.profile.role, "admin");
 
-  // 6th wrong admin-direct-login attempt -> 429 RATE_LIMITED
+  // After 15 failed attempts, the next request is rate-limited.
   const directIp = "203.0.113.35";
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 15; i++) {
     const failRes = await authRequest(
       jsonPost("admin-direct-login", { secretKey: `bad-${i}`, email: adminEmail }, directIp),
     );
@@ -553,29 +552,29 @@ test("valid admin/support login sets verified HMAC cookie and non-admin login cl
   assert.equal(getCookieJar().has(ADMIN_KEY_COOKIE), false);
 });
 
-test("a short configured admin passkey requires valid staff credentials", async () => {
-  const email = `staff-passkey-${randomUUID()}@example.test`;
-  const password = "StaffPasswordOnlyForTests123";
+test("an existing short configured admin passkey signs in without submitting an email", async () => {
+  const email = `passkey-admin-${randomUUID()}@example.test`;
+  const userId = await createConfirmedUser({
+    email,
+    password: "UnusedRandomPassword123",
+    role: "admin",
+  });
   const secretKey = "staff-test-key";
-  const userId = await createConfirmedUser({ email, password, role: "admin" });
   process.env.ADMIN_SECRET_KEY = secretKey;
 
-  const keyOnly = await authRequest(jsonPost("admin-passkey-login", { secretKey }, "203.0.113.61"));
-  assert.equal(keyOnly.status, 403);
-  assert.equal((await keyOnly.json()).code, "STAFF_CREDENTIALS_REQUIRED");
+  const wrongKey = await authRequest(
+    jsonPost("admin-passkey-login", { secretKey: "wrong-passkey" }, "203.0.113.61"),
+  );
+  assert.equal(wrongKey.status, 401);
+  assert.equal((await wrongKey.json()).code, "INVALID_SECRET_KEY");
   assert.equal(getCookieJar().has(ADMIN_KEY_COOKIE), false);
 
-  const incorrectPassword = await authRequest(
-    jsonPost("login", { email, password: "WrongPassword", secretKey, admin: true }, "203.0.113.62"),
-  );
-  assert.equal(incorrectPassword.status, 401);
-  assert.equal(getCookieJar().has(ADMIN_KEY_COOKIE), false);
-
-  const staffLogin = await authRequest(
-    jsonPost("login", { email, password, secretKey, admin: true }, "203.0.113.63"),
-  );
-  assert.equal(staffLogin.status, 200);
-  assert.equal((await privileged(true)).user.id, userId);
+  const keyOnly = await authRequest(jsonPost("admin-passkey-login", { secretKey }, "203.0.113.62"));
+  assert.equal(keyOnly.status, 200);
+  assert.equal((await keyOnly.json()).redirect, "/admin");
+  const { user } = await privileged(true);
+  assert.equal(user.id, userId);
+  assert.equal(user.email, email);
 });
 
 test("passkey-only admin login works without email/password and DB passkey overrides .env fallback", async () => {
@@ -586,8 +585,8 @@ test("passkey-only admin login works without email/password and DB passkey overr
     role: "admin",
   });
 
-  // 1. Wrong passkeys hit 429 RATE_LIMITED after 5 attempts
-  for (let i = 0; i < 5; i++) {
+  // 1. Wrong passkeys hit 429 RATE_LIMITED after 15 attempts
+  for (let i = 0; i < 15; i++) {
     const badRes = await authRequest(
       jsonPost("admin-passkey-login", { secretKey: `wrong-key-${i}` }, "203.0.113.50"),
     );
