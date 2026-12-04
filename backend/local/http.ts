@@ -150,11 +150,24 @@ export async function localAuthRequest(request: Request) {
   } catch (error) {
     if (error instanceof z.ZodError)
       return json({ error: "Check your email, password and name." }, 400);
-    if (error && typeof error === "object" && "status" in error)
+    if (error && typeof error === "object" && "status" in error) {
+      const retryAfter =
+        "retryAfter" in error &&
+        typeof error.retryAfter === "number" &&
+        Number.isFinite(error.retryAfter) &&
+        error.retryAfter > 0
+          ? Math.ceil(error.retryAfter)
+          : undefined;
+      const code = "code" in error && typeof error.code === "string" ? error.code : undefined;
       return json(
-        { error: error instanceof Error ? error.message : "Sign in failed." },
+        {
+          error: error instanceof Error ? error.message : "Sign in failed.",
+          ...(code ? { code } : {}),
+        },
         Number(error.status),
+        retryAfter !== undefined ? { "Retry-After": String(retryAfter) } : undefined,
       );
+    }
     if (error && typeof error === "object" && "code" in error && error.code === "23505")
       return json(
         { error: "An account already exists for this email. Sign in or reset its password." },

@@ -21,9 +21,13 @@ const nextConfig: NextConfig = {
     return config;
   },
   poweredByHeader: false,
-  serverExternalPackages: ["@electric-sql/pglite"],
+  serverExternalPackages: ["@electric-sql/pglite", "bcryptjs"],
   outputFileTracingIncludes: {
-    "/*": ["./public/brand/indianxtrade-logo-light.jpg"],
+    "/*": [
+      "./public/brand/indianxtrade-logo-light.jpg",
+      "./backend/auth/password-worker.cjs",
+      "./node_modules/bcryptjs/**/*",
+    ],
     "/api/orders/*/document": ["./backend/assets/fonts/*.ttf"],
   },
   outputFileTracingExcludes: {

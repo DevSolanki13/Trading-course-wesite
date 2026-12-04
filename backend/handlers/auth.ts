@@ -4,9 +4,9 @@ import { z } from "zod";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import bcrypt from "bcryptjs";
 import { Secret, TOTP } from "otpauth";
 import QRCode from "qrcode";
+import { hashPassword, verifyPassword } from "../auth/password";
 import { createPgAdminClient, getPostgresPool } from "../database/postgres";
 import { requireEnv } from "../config/env";
 import { configuredValue } from "../config/environment";
@@ -63,8 +63,8 @@ const genericEmail = {
     "If this address is eligible, an email will arrive shortly. Check your inbox and spam folder.",
 };
 
-// Constant bcrypt dummy hash (~2b$10) so unknown-email login checks take similar time.
-const DUMMY_BCRYPT_HASH = "$2b$10$CwTycUXWue0Thq9StjUM0uJ8uX2Z6H8lS3N5Q7L1q9P0e2Z5V5eS.";
+// Constant bcrypt dummy hash (~2b$12) so unknown-email login checks take similar time.
+const DUMMY_BCRYPT_HASH = "$2b$12$C6UzMDM.H6dfI/f/IKcEe.5RbbA6IFo2BR0Wv.KFNAGC2Q5qRfK3G";
 
 async function options(request?: Request) {
   const google =
@@ -489,7 +489,7 @@ export async function authRequest(request: Request) {
       }
 
       const account = await findAccountByEmail(input.email);
-      const validPassword = await bcrypt.compare(
+      const validPassword = await verifyPassword(
         input.password,
         account?.password_hash ?? DUMMY_BCRYPT_HASH,
       );
@@ -566,7 +566,7 @@ export async function authRequest(request: Request) {
       );
       await limit(request, "signup", input.email, 3, 3600, { ipMax: 20 });
 
-      const passwordHash = await bcrypt.hash(input.password, 12);
+      const passwordHash = await hashPassword(input.password, 12);
       const existing = await findAccountByEmail(input.email);
       let userId: string | null = null;
       if (!existing) {
@@ -834,7 +834,7 @@ export async function authRequest(request: Request) {
           .select("password_hash")
           .eq("user_id", context.user.id)
           .maybeSingle();
-        const ok = await bcrypt.compare(
+        const ok = await verifyPassword(
           input.currentPassword,
           cred.data?.password_hash ?? DUMMY_BCRYPT_HASH,
         );
@@ -843,7 +843,7 @@ export async function authRequest(request: Request) {
         }
       }
 
-      const nextHash = await bcrypt.hash(input.password, 12);
+      const nextHash = await hashPassword(input.password, 12);
       const { error: saveError } = await context.admin.from("auth_credentials").upsert(
         {
           user_id: context.user.id,

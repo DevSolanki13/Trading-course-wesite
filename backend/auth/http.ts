@@ -3,16 +3,21 @@ import { createHmac } from "node:crypto";
 import { createPgAdminClient } from "../database/postgres";
 import { configuredValue } from "../config/environment";
 import { isLocalOriginHost, resolveRuntimeOrigin, runtimeAppUrl } from "./cookies";
+import { PasswordPoolOverloadError } from "./password";
 
 export { runtimeAppUrl };
 
 export class AuthError extends Error {
   status: number;
   code: string;
-  constructor(status: number, message: string, code = "AUTH_ERROR") {
+  retryAfter?: number;
+  constructor(status: number, message: string, code = "AUTH_ERROR", retryAfter?: number) {
     super(message);
     this.status = status;
     this.code = code;
+    if (retryAfter !== undefined && Number.isFinite(retryAfter) && retryAfter > 0) {
+      this.retryAfter = Math.ceil(retryAfter);
+    }
   }
 }
 export function appOrigin(request?: Request): string {
@@ -91,15 +96,24 @@ export async function body(request: Request, maximumBytes = 16384) {
     throw new AuthError(400, "Invalid request.");
   }
 }
-export function json(data: unknown, status = 200) {
+export function json(data: unknown, status = 200, extraHeaders?: Record<string, string>) {
   return Response.json(data, {
     status,
-    headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" },
+    headers: {
+      "Cache-Control": "private, no-store",
+      "Referrer-Policy": "no-referrer",
+      ...extraHeaders,
+    },
   });
 }
 export function failure(error: unknown) {
-  if (error instanceof AuthError)
-    return json({ error: error.message, code: error.code }, error.status);
+  if (error instanceof AuthError || error instanceof PasswordPoolOverloadError) {
+    const retryAfter =
+      error.retryAfter !== undefined && Number.isFinite(error.retryAfter) && error.retryAfter > 0
+        ? { "Retry-After": String(Math.ceil(error.retryAfter)) }
+        : undefined;
+    return json({ error: error.message, code: error.code }, error.status, retryAfter);
+  }
   console.error("Authentication operation failed; sensitive details withheld.");
   return json(
     {

@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { compare, hash } from "bcryptjs";
+import { hashPassword, verifyPassword } from "../auth/password.ts";
 import { localDatabase } from "./database.ts";
 import type { PurchaseUser } from "../../shared/purchase.ts";
 export const LOCAL_SESSION_COOKIE = "mm_local_session";
@@ -40,11 +40,11 @@ export async function localUpdatePassword(
   ).rows[0];
   if (!row) throw Object.assign(new Error("User credentials not found."), { status: 404 });
   if (currentPassword) {
-    const valid = await compare(currentPassword, row.password_hash);
+    const valid = await verifyPassword(currentPassword, row.password_hash);
     if (!valid)
       throw Object.assign(new Error("Your current password was not accepted."), { status: 400 });
   }
-  const passwordHash = await hash(newPassword!, 12);
+  const passwordHash = await hashPassword(newPassword!, 12);
   await db.query("update local_auth.credentials set password_hash=$1 where id=$2", [
     passwordHash,
     userId,
@@ -70,7 +70,7 @@ export async function localSignIn(email: string, password: string, remember = fa
     )
   ).rows[0];
   // Compare even for unknown addresses to avoid an immediate timing distinction.
-  const valid = await compare(
+  const valid = await verifyPassword(
     password,
     row?.password_hash ?? "$2b$12$C6UzMDM.H6dfI/f/IKcEe.5RbbA6IFo2BR0Wv.KFNAGC2Q5qRfK3G",
   );
@@ -86,7 +86,7 @@ export async function localSignIn(email: string, password: string, remember = fa
 export async function localSignUp(name: string, email: string, password: string) {
   const db = await localDatabase();
   const id = randomUUID();
-  const passwordHash = await hash(password, 12);
+  const passwordHash = await hashPassword(password, 12);
   await db.transaction(async (tx) => {
     await tx.query(
       "insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data)values($1,$2,now(),$3)",

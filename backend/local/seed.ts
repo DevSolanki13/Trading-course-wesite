@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { hash } from "bcryptjs";
+import { hashPassword } from "../auth/password.ts";
 import type { PGlite } from "@electric-sql/pglite";
 export async function seedLocal(db: PGlite) {
   if (process.env.VERCEL || ["production", "preview"].includes(process.env.VERCEL_ENV ?? ""))
@@ -20,7 +20,7 @@ export async function seedLocal(db: PGlite) {
       process.env.NODE_ENV === "production"
         ? process.env.LOCAL_SEED_PASSWORD?.trim() || randomBytes(24).toString("base64url")
         : "1234567890";
-    const digest = await hash(password, 12);
+    const digest = await hashPassword(password, 12);
     await db.transaction(async (tx) => {
       await tx.query(
         "insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data)values($1,$2,now(),$3)",
