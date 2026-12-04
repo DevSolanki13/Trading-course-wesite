@@ -365,7 +365,7 @@ export function AdminWorkspace() {
             aria-label="Current workspace: Admin"
           >
             <div className="student-workspace-info">
-              <ShieldCheck size={17} weight="duotone" color="var(--accent, #00df8f)" />
+              <ShieldCheck size={17} weight="duotone" color="var(--cobalt, var(--accent))" />
               <span>Staff workspace</span>
             </div>
             <span className="student-workspace-status">
@@ -446,7 +446,7 @@ export function AdminWorkspace() {
           aria-label="Current workspace: Admin"
         >
           <div className="student-workspace-info">
-            <ShieldCheck size={17} weight="duotone" color="var(--accent, #00df8f)" />
+            <ShieldCheck size={17} weight="duotone" color="var(--cobalt, var(--accent))" />
             <span>Staff workspace</span>
           </div>
           <span className="student-workspace-status">

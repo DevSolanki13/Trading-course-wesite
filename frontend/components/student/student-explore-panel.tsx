@@ -209,7 +209,7 @@ export function StudentExplorePanel({
             {/* What you'll learn */}
             <div className="student-detail-card">
               <div className="student-detail-card-head">
-                <GraduationCap size={22} color="var(--accent, #00df8f)" />
+                <GraduationCap size={22} color="var(--cobalt, var(--accent))" />
                 <div>
                   <h3>What you’ll master in this course</h3>
                   <p className="student-detail-subtext">
@@ -220,7 +220,7 @@ export function StudentExplorePanel({
               <ul className="student-detail-outcomes-list">
                 {outcomes.map((item, idx) => (
                   <li key={idx}>
-                    <CheckCircle size={18} weight="fill" color="var(--accent, #00df8f)" />
+                    <CheckCircle size={18} weight="fill" color="var(--cobalt, var(--accent))" />
                     <span>{item}</span>
                   </li>
                 ))}
@@ -230,7 +230,7 @@ export function StudentExplorePanel({
             {/* Course Prerequisites & Requirements Card */}
             <div className="student-detail-card">
               <div className="student-detail-card-head">
-                <ListChecks size={22} color="var(--accent, #00df8f)" />
+                <ListChecks size={22} color="var(--cobalt, var(--accent))" />
                 <div>
                   <h3>Course Prerequisites & Requirements</h3>
                   <p className="student-detail-subtext">
@@ -241,7 +241,7 @@ export function StudentExplorePanel({
               <ul className="student-detail-outcomes-list">
                 {prerequisiteList.map((item, idx) => (
                   <li key={idx}>
-                    <CheckCircle size={18} weight="fill" color="var(--accent, #00df8f)" />
+                    <CheckCircle size={18} weight="fill" color="var(--cobalt, var(--accent))" />
                     <span>{item}</span>
                   </li>
                 ))}
@@ -251,7 +251,7 @@ export function StudentExplorePanel({
             {/* Course Curriculum */}
             <div className="student-detail-card">
               <div className="student-detail-card-head">
-                <BookOpen size={22} color="var(--accent, #00df8f)" />
+                <BookOpen size={22} color="var(--cobalt, var(--accent))" />
                 <div>
                   <h3>Course Curriculum</h3>
                   <p className="student-detail-subtext">
@@ -300,9 +300,13 @@ export function StudentExplorePanel({
                           >
                             <div className="student-curriculum-lesson-info">
                               {lesson.preview ? (
-                                <Play size={16} weight="fill" color="var(--accent, #00df8f)" />
+                                <Play
+                                  size={16}
+                                  weight="fill"
+                                  color="var(--cobalt, var(--accent))"
+                                />
                               ) : (
-                                <LockSimple size={16} color="var(--muted, #8b949e)" />
+                                <LockSimple size={16} color="var(--muted)" />
                               )}
                               <span className="student-curriculum-lesson-title">
                                 {lesson.title}
@@ -372,7 +376,7 @@ export function StudentExplorePanel({
                         onOpenCourse(selectedCourse.slug, firstLesson?.id || null);
                       }}
                     >
-                      <CheckCircle size={18} color="var(--accent, #00df8f)" />
+                      <CheckCircle size={18} color="var(--cobalt, var(--accent))" />
                       <span>Enrolled · Open classroom</span>
                     </button>
                   ) : (
@@ -418,37 +422,37 @@ export function StudentExplorePanel({
 
                 <ul className="student-enroll-features-list">
                   <li>
-                    <Check size={16} color="var(--accent, #00df8f)" />
+                    <Check size={16} color="var(--cobalt, var(--accent))" />
                     <span>
                       Full access for {selectedCourse.accessPeriod} {selectedCourse.accessUnit}
                     </span>
                   </li>
                   <li>
-                    <Check size={16} color="var(--accent, #00df8f)" />
+                    <Check size={16} color="var(--cobalt, var(--accent))" />
                     <span>
                       {totalLessons} detailed lessons across {selectedCourse.modules.length} modules
                     </span>
                   </li>
                   <li>
-                    <Check size={16} color="var(--accent, #00df8f)" />
+                    <Check size={16} color="var(--cobalt, var(--accent))" />
                     <span>Hindi audio instruction & worked chart examples</span>
                   </li>
                   <li>
-                    <Check size={16} color="var(--accent, #00df8f)" />
+                    <Check size={16} color="var(--cobalt, var(--accent))" />
                     <span>Prerequisites: {prerequisiteSummary}</span>
                   </li>
                   <li>
-                    <Check size={16} color="var(--accent, #00df8f)" />
+                    <Check size={16} color="var(--cobalt, var(--accent))" />
                     <span>Instant access upon payment confirmation</span>
                   </li>
                   <li>
-                    <Check size={16} color="var(--accent, #00df8f)" />
+                    <Check size={16} color="var(--cobalt, var(--accent))" />
                     <span>7-day refund policy protection</span>
                   </li>
                 </ul>
 
                 <div className="student-enroll-trust-badge">
-                  <LockSimple size={14} color="var(--muted, #8b949e)" />
+                  <LockSimple size={14} color="var(--muted)" />
                   <span>Secure checkout via UPI</span>
                 </div>
               </div>
@@ -561,21 +565,21 @@ export function StudentExplorePanel({
 
                   <ul className="student-explore-features">
                     <li>
-                      <Check size={14} color="var(--accent, #00df8f)" />
+                      <Check size={14} color="var(--cobalt, var(--accent))" />
                       <span>
                         {c.accessPeriod} {c.accessUnit} full access
                       </span>
                     </li>
                     <li>
-                      <Check size={14} color="var(--accent, #00df8f)" />
+                      <Check size={14} color="var(--cobalt, var(--accent))" />
                       <span>{c.modules.flatMap((m) => m.lessons).length} detailed lessons</span>
                     </li>
                     <li>
-                      <Check size={14} color="var(--accent, #00df8f)" />
+                      <Check size={14} color="var(--cobalt, var(--accent))" />
                       <span>Hindi audio instruction & notes</span>
                     </li>
                     <li>
-                      <Check size={14} color="var(--accent, #00df8f)" />
+                      <Check size={14} color="var(--cobalt, var(--accent))" />
                       <span>
                         Prerequisites:{" "}
                         {c.level?.toLowerCase() === "advanced" ||
@@ -600,7 +604,7 @@ export function StudentExplorePanel({
                           onOpenCourse(c.slug, firstLesson?.id || null);
                         }}
                       >
-                        <CheckCircle size={16} color="var(--accent, #00df8f)" />
+                        <CheckCircle size={16} color="var(--cobalt, var(--accent))" />
                         <span>Enrolled · Open course</span>
                       </button>
                     ) : (

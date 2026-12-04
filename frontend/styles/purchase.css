@@ -12,7 +12,7 @@
   color: var(--gold);
 }
 .checkout-status-card[data-status="paid"] .checkout-state-icon {
-  color: var(--accent);
+  color: var(--cobalt, var(--accent));
 }
 .checkout-status-card h1 {
   margin: 0 0 16px;
@@ -34,10 +34,22 @@
 .checkout-status-card .checkout-status-actions .button {
   width: 100%;
   margin: 0;
+  border-radius: 10px;
+  box-shadow: none;
+}
+.checkout-status-card .checkout-status-actions .button-primary {
+  background: var(--brand);
+  color: var(--accent-ink);
+  border-color: var(--brand);
+}
+.checkout-status-card .checkout-status-actions .button-primary:hover:not(:disabled) {
+  background: var(--brand-hover, var(--brand));
+  border-color: var(--brand-hover, var(--brand));
 }
 .checkout-status-card .checkout-status-actions .button-secondary {
   background: var(--surface);
   color: var(--foreground);
+  border-color: var(--line);
   box-shadow: none;
 }
 .checkout-status-back {
@@ -77,7 +89,7 @@ body:has(.site-header-checkout) .site-header-spacer {
   font-size: 13px;
 }
 .checkout-back:hover {
-  color: var(--accent);
+  color: var(--cobalt, var(--accent));
 }
 .checkout-heading {
   display: flex;
@@ -153,7 +165,7 @@ body:has(.site-header-checkout) .site-header-spacer {
   width: 56px;
   height: 56px;
   border-radius: 12px;
-  color: var(--accent);
+  color: var(--cobalt, var(--accent));
   background: var(--raised);
 }
 .checkout-product-type {
@@ -217,7 +229,7 @@ body:has(.site-header-checkout) .site-header-spacer {
 }
 .checkout-price-list .checkout-discount,
 .checkout-discount dt {
-  color: var(--accent);
+  color: var(--cobalt, var(--accent));
 }
 .checkout-refund {
   margin-top: 24px;
@@ -246,7 +258,7 @@ body:has(.site-header-checkout) .site-header-spacer {
   border-radius: 12px;
 }
 .checkout-flow .checkout-phone-wrap:focus-within {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--cobalt, var(--accent));
   outline-offset: 3px;
 }
 .checkout-flow .checkout-phone-prefix {
@@ -261,7 +273,7 @@ body:has(.site-header-checkout) .site-header-spacer {
   border-block: 1px solid var(--line);
 }
 .checkout-provider > svg {
-  color: var(--accent);
+  color: var(--cobalt, var(--accent));
   flex-shrink: 0;
   margin-top: 2px;
 }
@@ -294,6 +306,19 @@ body:has(.site-header-checkout) .site-header-spacer {
   margin-top: 0;
   font-size: 14px;
 }
+.checkout-flow .button {
+  border-radius: 10px;
+  box-shadow: none;
+}
+.checkout-flow .button-primary {
+  background: var(--brand);
+  color: var(--accent-ink);
+  border-color: var(--brand);
+}
+.checkout-flow .button-primary:hover:not(:disabled) {
+  background: var(--brand-hover, var(--brand));
+  border-color: var(--brand-hover, var(--brand));
+}
 .checkout-flow .button:disabled {
   cursor: not-allowed;
 }
@@ -318,6 +343,7 @@ body:has(.site-header-checkout) .site-header-spacer {
   margin-top: 20px;
   font-size: 12px;
   color: var(--muted);
+  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 .checkout-error {
@@ -434,7 +460,7 @@ body:has(.site-header-checkout) .site-header-spacer {
   padding-block: 8px;
 }
 .purchase-sidebar a[aria-current="page"] {
-  color: var(--accent);
+  color: var(--cobalt, var(--accent));
   text-decoration: underline;
 }
 .purchase-lesson {
@@ -467,8 +493,8 @@ body:has(.site-header-checkout) .site-header-spacer {
   display: inline-block;
 }
 .learning-tabs > a[aria-current="page"] {
-  color: var(--accent);
-  border-bottom: 2px solid var(--accent);
+  color: var(--cobalt, var(--accent));
+  border-bottom: 2px solid var(--cobalt, var(--accent));
 }
 .purchase-receipt {
   max-width: 760px;
@@ -477,6 +503,7 @@ body:has(.site-header-checkout) .site-header-spacer {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 12px;
+  font-variant-numeric: tabular-nums;
 }
 .purchase-receipt h1 {
   font-size: 32px;

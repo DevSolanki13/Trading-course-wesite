@@ -13,6 +13,16 @@ body:has(.admin-page) .site-footer {
   grid-template-columns: 280px minmax(0, 1fr);
   background: var(--background);
 }
+.admin-page .button-primary {
+  background: var(--brand);
+  color: var(--accent-ink);
+  border: 1px solid var(--brand);
+  box-shadow: none;
+}
+.admin-page .button-primary:hover:not(:disabled) {
+  background: var(--brand-hover);
+  border-color: var(--brand-hover);
+}
 .admin-page > .admin-sidebar {
   position: sticky;
   top: 0;
@@ -25,7 +35,7 @@ body:has(.admin-page) .site-footer {
   flex-direction: column;
   gap: 16px;
   padding: 22px 18px 18px;
-  background: color-mix(in srgb, var(--background) 92%, #071018);
+  background: var(--surface);
   border: 0;
   border-right: 1px solid var(--line);
   border-radius: 0;
@@ -56,8 +66,8 @@ body:has(.admin-page) .site-footer {
 }
 .admin-sidebar > a.admin-brand:hover,
 .admin-brand:hover {
-  background: var(--raised, rgba(255, 255, 255, 0.04));
-  border-color: var(--line, rgba(255, 255, 255, 0.08));
+  background: var(--raised);
+  border-color: var(--line);
 }
 .admin-brand-mark,
 .admin-brand .brand-logo-wrap,
@@ -135,14 +145,13 @@ body:has(.admin-page) .site-footer {
 .admin-page > .admin-sidebar button.is-active,
 .admin-page > .admin-sidebar button[aria-current="page"] {
   color: var(--foreground);
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  border-left: 3px solid var(--accent);
-  box-shadow: inset 3px 0 0 var(--accent);
+  background: color-mix(in srgb, var(--cobalt, var(--accent)) 14%, transparent);
+  border-left: 3px solid var(--cobalt, var(--accent));
   font-weight: 600;
 }
 .admin-page > .admin-sidebar button.is-active svg,
 .admin-page > .admin-sidebar button[aria-current="page"] svg {
-  color: var(--accent);
+  color: var(--cobalt, var(--accent));
 }
 .admin-sidebar-bottom {
   display: grid;
@@ -264,8 +273,8 @@ body:has(.admin-page) .site-footer {
   color: var(--foreground);
 }
 .admin-popover-item.is-active {
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  color: var(--accent);
+  background: color-mix(in srgb, var(--cobalt, var(--accent)) 14%, transparent);
+  color: var(--cobalt, var(--accent));
   font-weight: 600;
 }
 .admin-popover-item svg {
@@ -318,20 +327,19 @@ body:has(.admin-page) .site-footer {
 }
 :root[data-theme="light"] .admin-page > .admin-sidebar button.is-active,
 :root[data-theme="light"] .admin-page > .admin-sidebar button[aria-current="page"] {
-  background: rgba(8, 120, 79, 0.12);
-  color: #065f46;
-  border-left: 3px solid var(--accent);
-  box-shadow: inset 3px 0 0 var(--accent);
+  background: color-mix(in srgb, var(--cobalt, var(--accent)) 10%, transparent);
+  color: var(--cobalt, var(--accent));
+  border-left: 3px solid var(--cobalt, var(--accent));
   font-weight: 600;
 }
 :root[data-theme="light"] .admin-page > .admin-sidebar button.is-active svg,
 :root[data-theme="light"] .admin-page > .admin-sidebar button[aria-current="page"] svg {
-  color: var(--accent);
+  color: var(--cobalt, var(--accent));
 }
 :root[data-theme="light"] .admin-user-popover {
-  background: #ffffff;
+  background: var(--surface);
   border-color: var(--line);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--panel-shadow);
 }
 :root[data-theme="light"] .admin-popover-header {
   border-bottom-color: var(--line);
@@ -341,8 +349,8 @@ body:has(.admin-page) .site-footer {
   color: var(--foreground);
 }
 :root[data-theme="light"] .admin-popover-item.is-active {
-  background: rgba(8, 120, 79, 0.12);
-  color: #065f46;
+  background: color-mix(in srgb, var(--cobalt, var(--accent)) 10%, transparent);
+  color: var(--cobalt, var(--accent));
 }
 :root[data-theme="light"] .admin-top {
   background: #ffffff;
@@ -566,9 +574,9 @@ body:has(.admin-page) .site-footer {
     height: 100%;
     min-height: 100dvh;
     z-index: 1001;
-    background: color-mix(in srgb, var(--background) 96%, #071018);
+    background: var(--surface);
     border-right: 1px solid var(--line);
-    box-shadow: 12px 0 36px rgba(0, 0, 0, 0.55);
+    box-shadow: none;
     visibility: hidden;
     transform: translateX(-100%);
     transition:
@@ -650,9 +658,9 @@ body:has(.admin-page) .site-footer {
   }
   .admin-drawer-content .admin-nav-group button.is-active,
   .admin-drawer-content .admin-nav-group button[aria-current="page"] {
-    background: color-mix(in srgb, var(--accent) 12%, transparent);
-    color: var(--accent);
-    border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+    background: color-mix(in srgb, var(--cobalt, var(--accent)) 12%, transparent);
+    color: var(--cobalt, var(--accent));
+    border-color: color-mix(in srgb, var(--cobalt, var(--accent)) 28%, transparent);
   }
   .admin-drawer-account {
     border-top: 1px solid var(--line);
@@ -947,8 +955,8 @@ body:has(.admin-page) .site-footer {
   font-size: 13px;
   font-weight: 600;
   border-radius: 8px;
-  background: var(--accent, #00df8f);
-  color: #04100c;
+  background: var(--brand);
+  color: var(--accent-ink);
   border: 0;
   cursor: pointer;
   white-space: nowrap;
@@ -957,7 +965,7 @@ body:has(.admin-page) .site-footer {
     opacity 0.15s ease;
 }
 .admin-publish-header-btn:hover:not(:disabled) {
-  background: #00f5a0;
+  background: var(--brand-hover);
 }
 .admin-publish-header-btn.button-secondary {
   background: rgba(239, 68, 68, 0.14);
@@ -977,9 +985,9 @@ body:has(.admin-page) .site-footer {
   padding: 8px 16px;
   font-size: 13px;
   font-weight: 500;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid var(--line);
   background: transparent;
-  color: #f0f2f5;
+  color: var(--foreground);
   text-decoration: none;
   white-space: nowrap;
   transition:
@@ -988,16 +996,16 @@ body:has(.admin-page) .site-footer {
     color 0.15s ease;
 }
 .admin-preview-outline-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.28);
-  color: #ffffff;
+  background: var(--raised);
+  border-color: color-mix(in srgb, var(--foreground) 24%, var(--line));
+  color: var(--foreground);
 }
 
 .admin-tabs {
   display: flex;
   align-items: center;
   gap: 32px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid var(--line);
   margin: 0 0 24px 0;
   padding: 0;
 }
@@ -1011,7 +1019,7 @@ body:has(.admin-page) .site-footer {
   padding: 10px 2px 14px 2px;
   font-size: 14px;
   font-weight: 500;
-  color: #8b949e;
+  color: var(--muted);
   cursor: pointer;
   transition:
     color 0.15s ease,
@@ -1019,12 +1027,12 @@ body:has(.admin-page) .site-footer {
   margin-bottom: -1px;
 }
 .admin-tabs button:hover:not(:disabled) {
-  color: #ffffff;
+  color: var(--foreground);
 }
 .admin-tabs button.is-active,
 .admin-tabs button[aria-current="page"] {
-  color: #ffffff;
-  border-bottom-color: var(--accent, #00df8f);
+  color: var(--foreground);
+  border-bottom-color: var(--cobalt, var(--accent));
   font-weight: 600;
 }
 .admin-tabs button:disabled {
@@ -1068,10 +1076,11 @@ body:has(.admin-page) .site-footer {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: rgba(0, 223, 143, 0.14);
-  color: var(--accent, #00df8f);
+  background: color-mix(in srgb, var(--cobalt, var(--accent)) 14%, transparent);
+  color: var(--cobalt, var(--accent));
   font-size: 12px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   flex-shrink: 0;
   margin-top: 2px;
 }
@@ -1166,10 +1175,11 @@ body:has(.admin-page) .site-footer {
 .admin-form input:focus,
 .admin-form select:focus,
 .admin-form textarea:focus {
-  outline: none !important;
+  outline: 2px solid color-mix(in srgb, var(--cobalt, var(--accent)) 30%, transparent) !important;
+  outline-offset: 1px !important;
   background: var(--surface) !important;
-  border-color: var(--accent) !important;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent) !important;
+  border-color: var(--cobalt, var(--accent)) !important;
+  box-shadow: none !important;
 }
 
 .admin-editor-card select,
@@ -1300,7 +1310,7 @@ body:has(.admin-page) .site-footer {
   padding: 4px 0;
   border: 0;
   background: transparent;
-  color: var(--accent, #00df8f);
+  color: var(--cobalt, var(--accent));
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
@@ -1395,7 +1405,7 @@ body:has(.admin-page) .site-footer {
   margin-bottom: 16px;
 }
 .admin-preview-icon {
-  color: var(--accent, #00df8f);
+  color: var(--cobalt, var(--accent));
   flex-shrink: 0;
   margin-top: 1px;
 }
@@ -1419,24 +1429,17 @@ body:has(.admin-page) .site-footer {
   padding: 20px;
   margin-bottom: 16px;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background:
-    radial-gradient(
-      circle at 75% 35%,
-      color-mix(in srgb, var(--accent) 60%, transparent),
-      transparent 25%
-    ),
-    linear-gradient(135deg, #061d1d, #062b27 50%, #071315);
+  background: var(--raised);
 }
 .admin-course-artwork span {
   max-width: 250px;
-  color: white;
+  color: var(--foreground);
   font-size: 26px;
   line-height: 1;
   font-weight: 800;
   letter-spacing: -0.03em;
-  text-shadow: 0 2px 18px #000;
 }
 .admin-course-preview-thumb {
   position: relative;
@@ -1446,9 +1449,9 @@ body:has(.admin-page) .site-footer {
   max-height: 230px;
   margin-bottom: 16px;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: #000;
+  background: var(--raised);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1460,10 +1463,10 @@ body:has(.admin-page) .site-footer {
   display: block;
 }
 .admin-course-artwork.artwork-risk {
-  background: linear-gradient(135deg, #241318, #063330);
+  background: color-mix(in srgb, var(--gold) 8%, var(--raised));
 }
 .admin-course-artwork.artwork-structure {
-  background: linear-gradient(135deg, #111d35, #063329);
+  background: color-mix(in srgb, var(--cobalt, var(--accent)) 8%, var(--raised));
 }
 .admin-preview-label {
   color: var(--muted);
@@ -1488,6 +1491,7 @@ body:has(.admin-page) .site-footer {
   border-top: 1px solid var(--line);
   font-size: 24px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   color: var(--foreground);
 }
 .admin-preview-access {
@@ -1505,12 +1509,12 @@ body:has(.admin-page) .site-footer {
   gap: 12px;
   padding: 14px 16px;
   margin-top: 16px;
-  background: rgba(59, 130, 246, 0.08);
-  border: 1px solid rgba(59, 130, 246, 0.22);
+  background: color-mix(in srgb, var(--cobalt, var(--accent)) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--cobalt, var(--accent)) 22%, transparent);
   border-radius: 10px;
 }
 .admin-tip-icon {
-  color: #3b82f6;
+  color: var(--cobalt, var(--accent));
   flex-shrink: 0;
   margin-top: 2px;
 }
@@ -1550,8 +1554,7 @@ body:has(.admin-page) .site-footer {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #f59e0b;
-  box-shadow: 0 0 0 5px rgba(245, 158, 11, 0.15);
+  background: var(--gold);
 }
 .admin-footer-status strong {
   display: block;
@@ -2370,9 +2373,9 @@ body:has(.admin-page) .site-footer {
   white-space: nowrap;
 }
 .upi-manual-badge {
-  color: #10b981 !important;
-  border-color: rgba(16, 185, 129, 0.3) !important;
-  background: rgba(16, 185, 129, 0.1) !important;
+  color: var(--cobalt, var(--accent)) !important;
+  border-color: color-mix(in srgb, var(--cobalt, var(--accent)) 30%, transparent) !important;
+  background: color-mix(in srgb, var(--cobalt, var(--accent)) 10%, transparent) !important;
   font-weight: 600 !important;
 }
 .upi-approval-dialog {

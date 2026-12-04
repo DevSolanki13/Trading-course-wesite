@@ -393,7 +393,7 @@ export function StudentDashboard({
           aria-label="Current workspace: Student"
         >
           <div className="student-workspace-info">
-            <GraduationCap size={17} weight="duotone" color="var(--accent, #00df8f)" />
+            <GraduationCap size={17} weight="duotone" color="var(--cobalt, var(--accent))" />
             <span>Student workspace</span>
           </div>
           <span className="student-workspace-status">
@@ -505,7 +505,7 @@ export function StudentDashboard({
             >
               Student
             </button>
-            <span style={{ color: "var(--border, rgba(255, 255, 255, 0.2))" }}>/</span>
+            <span style={{ color: "var(--line)" }}>/</span>
             <span className="student-breadcrumb-current">
               {view === "courses" &&
                 (activeCourse ? (
@@ -518,11 +518,7 @@ export function StudentDashboard({
                     >
                       My courses
                     </button>
-                    <span
-                      style={{ color: "var(--border, rgba(255, 255, 255, 0.2))", margin: "0 8px" }}
-                    >
-                      /
-                    </span>
+                    <span style={{ color: "var(--line)", margin: "0 8px" }}>/</span>
                     <span>{activeCourse.title}</span>
                   </>
                 ) : (
@@ -673,7 +669,7 @@ export function StudentDashboard({
                           <h2>{featuredCourse.title}</h2>
                           {featuredNextLesson && (
                             <div className="student-hero-lesson-label">
-                              <PlayCircle size={16} color="var(--accent, #00df8f)" />
+                              <PlayCircle size={16} color="var(--cobalt, var(--accent))" />
                               <span>Next up: {featuredNextLesson.title}</span>
                             </div>
                           )}

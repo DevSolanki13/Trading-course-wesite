@@ -146,7 +146,8 @@ export function TeamPanel({ currentUserId }: TeamPanelProps) {
         <div style={{ display: "grid", gap: "20px" }}>
           <article className="admin-panel">
             <h3 style={{ display: "flex", alignItems: "center", gap: "10px", fontSize: "17px" }}>
-              <Users size={20} color="var(--accent)" /> Active Team Members ({staff.length})
+              <Users size={20} color="var(--cobalt, var(--accent))" /> Active Team Members (
+              <span style={{ fontVariantNumeric: "tabular-nums" }}>{staff.length}</span>)
             </h3>
             <p style={{ margin: "0 0 16px" }}>
               Accounts with administrative or customer-support authorization.
@@ -232,9 +233,12 @@ export function TeamPanel({ currentUserId }: TeamPanelProps) {
                             borderRadius: "50%",
                             background:
                               member.role === "admin"
-                                ? "rgba(0, 223, 143, 0.15)"
-                                : "rgba(59, 130, 246, 0.15)",
-                            color: member.role === "admin" ? "var(--accent)" : "#60a5fa",
+                                ? "color-mix(in srgb, var(--cobalt, var(--accent)) 14%, transparent)"
+                                : "color-mix(in srgb, var(--gold) 14%, transparent)",
+                            color:
+                              member.role === "admin"
+                                ? "var(--cobalt, var(--accent))"
+                                : "var(--gold)",
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",
@@ -267,9 +271,12 @@ export function TeamPanel({ currentUserId }: TeamPanelProps) {
                                 borderRadius: "12px",
                                 background:
                                   member.role === "admin"
-                                    ? "rgba(0, 223, 143, 0.16)"
-                                    : "rgba(59, 130, 246, 0.16)",
-                                color: member.role === "admin" ? "var(--accent)" : "#93c5fd",
+                                    ? "color-mix(in srgb, var(--cobalt, var(--accent)) 14%, transparent)"
+                                    : "color-mix(in srgb, var(--gold) 14%, transparent)",
+                                color:
+                                  member.role === "admin"
+                                    ? "var(--cobalt, var(--accent))"
+                                    : "var(--gold)",
                               }}
                             >
                               {member.role === "admin" ? "Admin" : "Support"}
@@ -459,8 +466,9 @@ export function TeamPanel({ currentUserId }: TeamPanelProps) {
 
               <div
                 style={{
-                  background: "rgba(0, 223, 143, 0.06)",
-                  border: "1px solid rgba(0, 223, 143, 0.2)",
+                  background: "color-mix(in srgb, var(--cobalt, var(--accent)) 8%, transparent)",
+                  border:
+                    "1px solid color-mix(in srgb, var(--cobalt, var(--accent)) 24%, transparent)",
                   borderRadius: "8px",
                   padding: "12px 14px",
                   fontSize: "12px",
