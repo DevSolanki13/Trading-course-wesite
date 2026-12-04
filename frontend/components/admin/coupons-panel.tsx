@@ -3,6 +3,19 @@ import { useEffect, useState } from "react";
 import { adminApi, operation, formText, formNumber, money, when } from "../../lib/admin-api";
 import type { CouponView } from "../../../shared/admin";
 import { CouponsSkeleton } from "./admin-skeletons";
+
+function toDateTimeLocal(iso: string | null | undefined) {
+  if (!iso) return "";
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return "";
+  return new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+
+function isCouponExpired(expiresAt: string | null | undefined) {
+  if (!expiresAt) return false;
+  const ms = Date.parse(expiresAt);
+  return !Number.isNaN(ms) && ms <= Date.now();
+}
 export function CouponsPanel() {
   const [items, setItems] = useState<CouponView[]>([]);
   const [courses, setCourses] = useState<Array<{ id: string; title: string }>>([]);
@@ -129,16 +142,7 @@ export function CouponsPanel() {
                 <input
                   name="expiry"
                   type="datetime-local"
-                  defaultValue={
-                    editing?.expires_at
-                      ? new Date(
-                          Date.parse(editing.expires_at) -
-                            new Date(editing.expires_at).getTimezoneOffset() * 60000,
-                        )
-                          .toISOString()
-                          .slice(0, 16)
-                      : ""
-                  }
+                  defaultValue={toDateTimeLocal(editing?.expires_at)}
                 />
               </label>
               <label>
@@ -166,6 +170,12 @@ export function CouponsPanel() {
               <input name="active" type="checkbox" defaultChecked={editing?.active ?? true} />{" "}
               Enabled for future checkout
             </label>
+            {editing && isCouponExpired(editing.expires_at) && (
+              <p className="admin-help">
+                This coupon has passed its expiry time. Update Expires at to reactivate it for
+                checkout.
+              </p>
+            )}
             <div className="admin-actions">
               <button className="button button-primary" disabled={pending}>
                 Save coupon
@@ -189,16 +199,37 @@ export function CouponsPanel() {
                   ? (courses.find((course) => course.id === c.course_id)?.title ??
                     `Course ${c.course_id.slice(0, 8)}…`)
                   : "Site-wide";
+                const isExpired = isCouponExpired(c.expires_at);
+                const statusLabel = isExpired ? "Expired" : c.active ? "Enabled" : "Disabled";
+                const statusClass = isExpired
+                  ? "status-draft"
+                  : c.active
+                    ? "status-published"
+                    : "status-archived";
                 return (
                   <div className="admin-list-row" key={c.id}>
                     <div>
-                      <strong>{c.code}</strong>
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "8px",
+                          flexWrap: "wrap",
+                        }}
+                      >
+                        <strong>{c.code}</strong>
+                        <span className={`admin-badge ${statusClass}`}>{statusLabel}</span>
+                      </div>
                       <span>
                         {c.kind === "fixed" ? money(c.value) : `${(c.value / 100).toFixed(2)}%`} ·{" "}
-                        {c.active ? "Enabled" : "Disabled"} · {targetCourse} ·{" "}
+                        {targetCourse} ·{" "}
                         {c.coupon_redemptions.filter((r) => r.state === "redeemed").length} redeemed
                       </span>
-                      <span>{c.expires_at ? `Expires ${when(c.expires_at)}` : "No expiry"}</span>
+                      <span>
+                        {c.expires_at
+                          ? `${isExpired ? "Expired" : "Expires"} ${when(c.expires_at)}`
+                          : "No expiry"}
+                      </span>
                     </div>
                     <button className="text-link" onClick={() => setEditing(c)}>
                       Edit

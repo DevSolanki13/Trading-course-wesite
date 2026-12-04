@@ -347,7 +347,8 @@ export function TeamPanel({ currentUserId }: TeamPanelProps) {
                 terminal.
               </li>
               <li>
-                Configure <code>ADMIN_SECRET_KEY</code> in Vercel and <code>.env.local</code>.
+                Configure <code>ADMIN_SECRET_KEY</code> in your VPS <code>.env</code> (and{" "}
+                <code>.env.local</code> for local development).
               </li>
             </ul>
           </article>
