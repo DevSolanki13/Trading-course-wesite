@@ -111,6 +111,14 @@
   min-height: 44px;
   padding: 11px 14px;
   border-radius: 8px;
+  transition:
+    background-color 0.2s ease-in-out,
+    color 0.2s ease-in-out,
+    transform 0.16s ease-in-out;
+}
+.admin-sidebar button:active:not(:disabled),
+.admin-sidebar > a:not(.admin-brand):active {
+  transform: scale(0.96);
 }
 .admin-sidebar button:hover,
 .admin-sidebar > a:not(.admin-brand):hover {

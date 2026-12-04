@@ -40,7 +40,7 @@ function StatsGrid({ content }: { content?: SiteDocument | null }) {
   return (
     <section className="about-section container" id="about" aria-labelledby="about-heading">
       <div className="eyebrow">
-        <ChartLineUp size={13} weight="bold" aria-hidden="true" /> ABOUT US
+        <ChartLineUp size={13} weight="bold" aria-hidden="true" /> About us
       </div>
       <div className="about-heading">
         <h2 id="about-heading">
@@ -52,8 +52,8 @@ function StatsGrid({ content }: { content?: SiteDocument | null }) {
       <div className="stats-grid">
         <article className="stat-large">
           <div>
-            <span className="card-label">START WHERE YOU ARE</span>
-            <h3>{content?.teachingTitle || "Every expert was once a beginner."}</h3>
+            <span className="card-label">Start where you are</span>
+            <h3>{content?.teachingTitle || "Every expert was once a beginner"}</h3>
             <p>
               {content?.teachingDescription ||
                 "One lesson. One chart. One better decision. Build the skills your future self will thank you for."}
@@ -62,11 +62,11 @@ function StatsGrid({ content }: { content?: SiteDocument | null }) {
           <ProgressCandlestickChart />
         </article>
         <article className="stat-practical">
-          <span className="card-label">MAKE IT A HABIT</span>
+          <span className="card-label">Make it a habit</span>
           <h3>
             Consistency
             <br />
-            beats intensity.
+            beats intensity
           </h3>
           <p>Learn a little. Practice with purpose. Repeat tomorrow.</p>
           <div className="mindset-rhythm" aria-hidden="true">
@@ -78,11 +78,11 @@ function StatsGrid({ content }: { content?: SiteDocument | null }) {
           </div>
         </article>
         <article className="stat-green">
-          <span className="card-label">TRUST THE PROCESS</span>
+          <span className="card-label">Trust the process</span>
           <h3>
             Keep
             <br />
-            showing up.
+            showing up
           </h3>
           <p>
             Small steps. Stronger habits.
@@ -94,10 +94,10 @@ function StatsGrid({ content }: { content?: SiteDocument | null }) {
           </span>
         </article>
         <article className="stat-dark">
-          <span className="card-label">GROW THROUGH THE PROCESS</span>
+          <span className="card-label">Grow through the process</span>
           <h3>
             A setback can be
-            <br />a step forward.
+            <br />a step forward
           </h3>
           <p>
             A difficult session can still teach you something. Reflect, reset, and come back with a
@@ -162,7 +162,7 @@ export default function HomePage({
         aria-label="Illustrative market values for education only, not live prices"
       >
         <div className="ticker-label-badge" aria-hidden="true">
-          <span>Illustrative · Not live feed</span>
+          <span>Illustrative, not live feed</span>
         </div>
         <div className="ticker-track">
           {[...ticker, ...ticker].map((item, index) => (

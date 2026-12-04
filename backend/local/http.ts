@@ -157,7 +157,7 @@ export async function localAuthRequest(request: Request) {
     await localRateLimit(`login:${input.email}`);
     if (
       action === "signup" &&
-      (input.password.length < 12 ||
+      (input.password.length < 8 ||
         !input.name ||
         !/[A-Z]/.test(input.password) ||
         !/[a-z]/.test(input.password) ||
@@ -165,7 +165,7 @@ export async function localAuthRequest(request: Request) {
     )
       throw new AuthError(
         400,
-        "Provide a name and a password with uppercase, lowercase, and a number.",
+        "Provide a name and a password of at least 8 characters with uppercase, lowercase, and a number.",
       );
     const token =
       action === "signup"

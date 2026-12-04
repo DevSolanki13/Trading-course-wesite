@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CircleNotch, CheckCircle, Eye, EyeSlash } from "@phosphor-icons/react";
+import { ArrowRight, CircleNotch, CheckCircle, Circle, Eye, EyeSlash } from "@phosphor-icons/react";
 import { toast } from "sonner";
 
 export type AuthMode = "login" | "signup" | "forgot" | "reset" | "confirm";
@@ -39,6 +39,14 @@ export function AuthForm({
   const [showPassword, setShowPassword] = useState(false);
   const [showSecretKey, setShowSecretKey] = useState(false);
   const [showConfirmation, setShowConfirmation] = useState(false);
+  const [passwordValue, setPasswordValue] = useState("");
+  const passwordChecks = [
+    { key: "length", label: "At least 8 characters", valid: passwordValue.length >= 8 },
+    { key: "lower", label: "One lowercase letter (a–z)", valid: /[a-z]/.test(passwordValue) },
+    { key: "upper", label: "One uppercase letter (A–Z)", valid: /[A-Z]/.test(passwordValue) },
+    { key: "number", label: "One number (0–9)", valid: /[0-9]/.test(passwordValue) },
+  ];
+  const allPasswordChecksValid = passwordChecks.every((rule) => rule.valid);
   useEffect(() => {
     if (!["login", "signup", "forgot"].includes(mode)) return;
     let live = true;
@@ -59,7 +67,7 @@ export function AuthForm({
     if (mode === "confirm" && token) window.history.replaceState(null, "", "/auth/confirm");
   }, [mode, token]);
   const titles = {
-    login: admin ? "Staff sign-in" : "Welcome back",
+    login: admin ? "Staff sign-in" : "Sign in",
     signup: "Create your account",
     forgot: "Forgot your password?",
     reset: invitation ? "Set up your password" : "Choose a new password",
@@ -73,7 +81,7 @@ export function AuthForm({
     forgot: demoHint
       ? "Password recovery is unavailable in the local demo. Use the demo account or create a fresh test account."
       : "We’ll send a secure reset link if the address is eligible.",
-    reset: "Use at least 12 characters, with uppercase, lowercase and a number.",
+    reset: "Use at least 8 characters, with uppercase, lowercase and a number.",
     confirm: "Press Continue to use this link. Links expire after 30 minutes and work once.",
   };
   async function request(endpoint: string, payload: unknown) {
@@ -115,7 +123,12 @@ export function AuthForm({
           admin,
           ...(admin ? { secretKey: enteredSecretKey } : {}),
         };
-      } else if (mode === "signup")
+      } else if (mode === "signup") {
+        if (!allPasswordChecksValid) {
+          throw new Error(
+            "Password must be at least 8 characters and include a lowercase letter, an uppercase letter, and a number.",
+          );
+        }
         payload = {
           name: form.get("name"),
           email: form.get("email"),
@@ -123,7 +136,7 @@ export function AuthForm({
           phone: form.get("phone") || undefined,
           next,
         };
-      else if (mode === "forgot") {
+      } else if (mode === "forgot") {
         endpoint = "forgot-password";
         payload = { email: form.get("email") };
       } else if (mode === "confirm") payload = { token, remember: form.get("remember") === "on" };
@@ -247,9 +260,15 @@ export function AuthForm({
                 type={showPassword ? "text" : "password"}
                 autoComplete={mode === "login" ? "current-password" : "new-password"}
                 required
-                minLength={mode === "login" ? 1 : 12}
+                minLength={mode === "login" || admin ? 1 : 8}
                 maxLength={demoHint ? 72 : 128}
-                placeholder={mode === "login" ? "Your password" : "At least 12 characters"}
+                placeholder={mode === "login" || admin ? "Your password" : "At least 8 characters"}
+                value={!admin && (mode === "signup" || mode === "reset") ? passwordValue : undefined}
+                onChange={
+                  !admin && (mode === "signup" || mode === "reset")
+                    ? (e) => setPasswordValue(e.target.value)
+                    : undefined
+                }
               />
               <button
                 type="button"
@@ -261,6 +280,23 @@ export function AuthForm({
                 {showPassword ? <EyeSlash size={19} /> : <Eye size={19} />}
               </button>
             </div>
+            {!admin && (mode === "signup" || mode === "reset") && (
+              <ul className="auth-password-rules" aria-label="Password requirements">
+                {passwordChecks.map((rule) => (
+                  <li
+                    key={rule.key}
+                    className={`auth-password-rule ${rule.valid ? "is-valid" : ""}`}
+                  >
+                    {rule.valid ? (
+                      <CheckCircle size={15} weight="fill" aria-hidden="true" />
+                    ) : (
+                      <Circle size={15} aria-hidden="true" />
+                    )}
+                    <span>{rule.label}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </label>
         )}
         {admin && mode === "login" && (
@@ -298,7 +334,7 @@ export function AuthForm({
                 type={showConfirmation ? "text" : "password"}
                 autoComplete="new-password"
                 required
-                minLength={12}
+                minLength={admin ? 1 : 8}
                 maxLength={128}
               />
               <button
@@ -326,9 +362,9 @@ export function AuthForm({
             />
           </label>
         )}
-        {(mode === "signup" || mode === "reset") && (
+        {mode === "reset" && (
           <p className="auth-field-help">
-            Use uppercase, lowercase and a number. Never reuse a trading-account password.
+            Never reuse a trading-account password.
           </p>
         )}
         {(mode === "login" || mode === "confirm") && (

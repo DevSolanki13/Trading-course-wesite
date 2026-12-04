@@ -16,8 +16,17 @@
   outline-offset: 2px;
 }
 
+.student-dashboard-page :is(button, .button) {
+  transition:
+    background-color 0.2s ease-in-out,
+    border-color 0.2s ease-in-out,
+    color 0.2s ease-in-out,
+    transform 0.16s ease-in-out,
+    opacity 0.2s ease-in-out;
+}
+
 .student-dashboard-page :is(button, .button):active:not(:disabled) {
-  transform: scale(0.98);
+  transform: scale(0.95);
 }
 
 .student-dashboard-page :is(button, select, input):disabled {
@@ -281,6 +290,34 @@ body:has(.student-dashboard-page) .site-footer {
   max-width: none;
   width: 100%;
   min-width: 0;
+}
+
+.student-main-content > div:not([hidden]),
+.student-active-player-wrap,
+.student-tab-panel-enter {
+  animation: uiTabPanelEnter 0.28s ease-in-out both;
+}
+
+@keyframes uiTabPanelEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes uiAccordionEnter {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .student-main-content:has(.student-active-player-wrap) {
@@ -720,7 +757,7 @@ body:has(.student-dashboard-page) .site-footer {
   display: flex;
   flex-direction: column;
   gap: 24px;
-  animation: fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: uiTabPanelEnter 0.28s ease-in-out both;
 }
 
 .student-explore-detail-nav {
@@ -1053,6 +1090,7 @@ body:has(.student-dashboard-page) .site-footer {
 .student-curriculum-lessons-list {
   display: flex;
   flex-direction: column;
+  animation: uiAccordionEnter 0.22s ease-in-out both;
 }
 
 .student-curriculum-lesson-item {
