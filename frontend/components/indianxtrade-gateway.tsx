@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { PaymentLink } from "./payment-link";
 import {
   ArrowRight,
   Check,
@@ -83,13 +84,13 @@ export function IndianxtradeGatewayPage({
                   </div>
                   <ShieldCheck size={23} aria-hidden="true" />
                 </div>
-                <Link
+                <PaymentLink
                   className="ix-button ix-primary"
                   href={accessExpired ? `/checkout/${order.slug}` : `/learn/${order.slug}`}
                 >
                   {accessExpired ? "Renew course access" : "Start learning"}
                   <ArrowRight size={20} aria-hidden="true" />
-                </Link>
+                </PaymentLink>
                 <Link className="ix-receipt-link" href={purchaseReceiptHref(order)}>
                   <DownloadSimple size={18} aria-hidden="true" />
                   View payment receipt
@@ -117,10 +118,10 @@ export function IndianxtradeGatewayPage({
                     ? "Your order is saved. Resume setup before making a payment."
                     : "Check your saved order and bank transaction before paying again."}
                 </p>
-                <Link className="ix-button ix-primary" href={`/checkout/${order.slug}`}>
+                <PaymentLink className="ix-button ix-primary" href={`/checkout/${order.slug}`}>
                   {order.status === "pending" ? "Resume payment setup" : "Return to checkout"}
                   <ArrowRight size={20} aria-hidden="true" />
-                </Link>
+                </PaymentLink>
               </section>
             )}
             <PaymentHelp orderId={order.id} />

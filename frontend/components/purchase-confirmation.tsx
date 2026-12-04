@@ -2,6 +2,7 @@
 import dynamic from "next/dynamic";
 import { useEffect } from "react";
 import Link from "next/link";
+import { PaymentLink } from "./payment-link";
 import { accessExpiryLabel } from "../../shared/course-access";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
@@ -49,12 +50,12 @@ export function PurchaseConfirmation({
               ? "This purchase's access period has ended. Your receipt remains available."
               : "Your course is available in your dashboard. Your receipt is saved with this purchase."}
           </p>
-          <Link
+          <PaymentLink
             className="button button-primary"
             href={expired ? `/checkout/${order.slug}` : `/learn/${order.slug}`}
           >
             {expired ? "Renew course access" : "Start learning"}
-          </Link>
+          </PaymentLink>
           <p>
             <Link href={`/dashboard/orders/${order.id}/receipt`}>View printable receipt</Link>
           </p>
@@ -67,12 +68,12 @@ export function PurchaseConfirmation({
             <>
               <p>Check this saved order again shortly. Avoid paying twice.</p>
               {order.provider === "upi" && (
-                <Link
+                <PaymentLink
                   className="button button-secondary"
                   href={`/checkout/${order.slug || order.courseId}`}
                 >
                   Resume payment setup
-                </Link>
+                </PaymentLink>
               )}
             </>
           )}
@@ -81,12 +82,12 @@ export function PurchaseConfirmation({
           </button>
         </>
       ) : (
-        <Link
+        <PaymentLink
           className="button button-secondary"
           href={`/checkout/${order.slug || order.courseId}`}
         >
           Retry checkout
-        </Link>
+        </PaymentLink>
       )}
       <p>
         <Link className="text-link" href="/dashboard">

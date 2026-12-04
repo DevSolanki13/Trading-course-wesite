@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import { PaymentLink } from "./payment-link";
 import Image from "next/image";
 import QRCode from "qrcode";
 import {
@@ -398,8 +398,9 @@ export function UpiPaymentPanel({ order }: { order: PurchaseOrder }) {
           </button>
           {expired && (
             <p className="ix-caption">
-              If you haven’t paid, <Link href={`/checkout/${order.slug}`}>return to checkout</Link>{" "}
-              for a new payment window.
+              If you haven’t paid,{" "}
+              <PaymentLink href={`/checkout/${order.slug}`}>return to checkout</PaymentLink> for a
+              new payment window.
             </p>
           )}
         </>

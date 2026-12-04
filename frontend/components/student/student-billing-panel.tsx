@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PaymentLink } from "../payment-link";
 import type { PurchaseOrder } from "../../../shared/purchase";
 import { purchaseReceiptHref } from "../../../shared/purchase";
 import { StudentBillingSkeleton } from "./student-billing-skeleton";
@@ -160,12 +161,12 @@ export function StudentBillingPanel({
                           Check status
                         </Link>
                       ) : (
-                        <Link
+                        <PaymentLink
                           href={`/checkout/${order.slug || order.courseId}`}
                           className="button button-primary button-sm"
                         >
                           Retry checkout
-                        </Link>
+                        </PaymentLink>
                       )}
                     </td>
                   </tr>

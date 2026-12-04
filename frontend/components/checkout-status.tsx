@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { PaymentLink } from "./payment-link";
 import { useEffect, useState } from "react";
 import { CheckCircle, Clock, XCircle, ArrowCounterClockwise } from "@phosphor-icons/react";
 import { PaymentFireworks } from "./payment-fireworks";
@@ -138,9 +139,9 @@ export function CheckoutStatus({ orderId }: { orderId: string }) {
       </div>
       <div className="checkout-status-actions">
         {retryUrl && (
-          <Link className="button button-primary" href={retryUrl}>
+          <PaymentLink className="button button-primary" href={retryUrl}>
             <ArrowCounterClockwise size={18} aria-hidden="true" /> Try payment again
-          </Link>
+          </PaymentLink>
         )}
         {(error || expired || attemptEnded || order?.confirmationUnavailable) && (
           <button className="button button-secondary" onClick={retry}>
