@@ -239,23 +239,23 @@
 }
 :root {
   color-scheme: dark;
-  --background: #0b1120;
-  --surface: #0f172a;
-  --raised: #162032;
-  --elevated: #1e293b;
-  --foreground: #f8fafc;
-  --muted: #94a3b8;
+  --background: #050507;
+  --surface: #121316;
+  --raised: #1a1c20;
+  --elevated: #23262c;
+  --foreground: #ffffff;
+  --muted: #9ca3af;
   --brand: #ffffff;
-  --brand-hover: #e2e8f0;
-  --subtle: #64748b;
-  --accent: #3b82f6;
+  --brand-hover: #e5e7eb;
+  --subtle: #6b7280;
+  --accent: #14b8a6;
   --amber: #f59e0b;
   --gold: #d97706;
-  --accent-ink: #0f172a;
-  --line: rgba(148, 163, 184, 0.16);
-  --overlay: rgba(2, 6, 23, 0.8);
-  --body: "Manrope Variable", sans-serif;
-  --display: "Fraunces Variable", Georgia, "Times New Roman", serif;
+  --accent-ink: #0a0a0c;
+  --line: rgba(255, 255, 255, 0.1);
+  --overlay: rgba(5, 5, 7, 0.84);
+  --body: "Manrope Variable", system-ui, -apple-system, sans-serif;
+  --display: "Manrope Variable", system-ui, -apple-system, sans-serif;
   --mono: "IBM Plex Mono", monospace;
   --container-max: 1280px;
   --gutter: 96px;
@@ -3269,32 +3269,15 @@ body:has(.landing-page) .site-header .theme-toggle {
   }
 }
 
-/* indianXtrade visual language */
-:root {
-  --gold: #c9a96a;
-}
-:root[data-theme="light"] {
-  --background: #f6f4ef;
-  --surface: #fffdf8;
-  --raised: #f0ede5;
-  --foreground: #14181e;
-  --muted: #59616c;
-  --brand: #164fbd;
-  --brand-hover: #0f419e;
-  --accent: #164fbd;
-  --gold: #806024;
-  --line: rgba(20, 24, 30, 0.14);
-}
 body {
   font-size: 16px;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px);
-  background-size: 5px 5px;
 }
 h1,
 h2,
 h3 {
   font-family: var(--display);
-  font-weight: 500;
+  font-weight: 700;
+  letter-spacing: -0.025em;
 }
 .mono,
 .course-card strong,
