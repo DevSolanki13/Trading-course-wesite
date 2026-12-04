@@ -155,6 +155,41 @@ describe("device thumbnail picker", () => {
     );
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
+
+  it("does not show pending photo notice or unsaved state on initial open of a saved upload", () => {
+    mount({ ...course, thumbnail_url: thumbnailUrl });
+    expect(screen.getByText("All changes saved")).toBeInTheDocument();
+    expect(screen.queryByText("Unsaved changes")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Device photo uploaded. Save changes to apply it."),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows pending photo notice and unsaved changes after upload and clears both after save", async () => {
+    mocks.fetch
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ thumbnailUrl }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ id, message: "Saved" }) });
+
+    const onSaved = mount();
+    expect(screen.getByText("All changes saved")).toBeInTheDocument();
+
+    pick();
+    await waitFor(() =>
+      expect(
+        screen.getByText("Device photo uploaded. Save changes to apply it."),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
+
+    fireEvent.submit(screen.getByRole("button", { name: "Save changes" }).form!);
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(id));
+
+    expect(
+      screen.queryByText("Device photo uploaded. Save changes to apply it."),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Unsaved changes")).not.toBeInTheDocument();
+    expect(screen.getByText("All changes saved")).toBeInTheDocument();
+  });
 });
 
 describe("thumbnail upload and delivery", () => {

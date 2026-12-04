@@ -40,12 +40,18 @@ export function CourseManager() {
   const [loading, setLoading] = useState(true);
   const [learnersCourseId, setLearnersCourseId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [openingId, setOpeningId] = useState<string | null>(null);
+  const [editorTab, setEditorTab] = useState<"details" | "curriculum">("details");
   const [confirmingDelete, setConfirmingDelete] = useState<Summary | null>(null);
-  async function list() {
+  async function list(fresh = false) {
     setLoading(true);
     setError("");
     try {
-      const d = await adminApi<{ items: Summary[] }>("courses");
+      const d = await adminApi<{ items: Summary[] }>(
+        "courses",
+        undefined,
+        fresh ? { fresh: true } : undefined,
+      );
       setItems(d.items);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load courses.");
@@ -69,18 +75,29 @@ export function CourseManager() {
       cancelled = true;
     };
   }, []);
+  async function loadCourse(id: string) {
+    const d = await adminApi<{ course: AdminCourse }>(`course?id=${id}`, undefined, {
+      fresh: true,
+    });
+    setEditorTab((prev) => (course?.id === id ? prev : "details"));
+    setCourse(d.course);
+    setCreating(false);
+  }
   async function open(id: string) {
+    if (openingId) return;
+    setOpeningId(id);
     setError("");
     try {
-      setCourse((await adminApi<{ course: AdminCourse }>(`course?id=${id}`)).course);
-      setCreating(false);
+      await loadCourse(id);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Course could not load.");
+    } finally {
+      setOpeningId(null);
     }
   }
   async function refresh(id: string) {
-    await open(id);
-    await list();
+    await loadCourse(id);
+    await list(true);
   }
   async function executeDelete(c: Summary) {
     setDeletingId(c.id);
@@ -101,12 +118,15 @@ export function CourseManager() {
   if (course || creating)
     return (
       <CourseEditor
-        key={course?.id ?? "new"}
+        key={`${course?.id ?? "new"}-${course?.version ?? 0}`}
         course={course}
+        tab={editorTab}
+        onTabChange={setEditorTab}
         onSaved={refresh}
         onBack={() => {
           setCourse(null);
           setCreating(false);
+          setEditorTab("details");
           void list().catch((e) => setError(e.message));
         }}
       />
@@ -130,7 +150,14 @@ export function CourseManager() {
               <h2>Courses</h2>
               <p>Create a curriculum, verify its videos and publish when it is ready.</p>
             </div>
-            <button className="button button-primary" onClick={() => setCreating(true)}>
+            <button
+              className="button button-primary"
+              disabled={Boolean(openingId)}
+              onClick={() => {
+                setEditorTab("details");
+                setCreating(true);
+              }}
+            >
               <Plus size={17} /> New course
             </button>
           </div>
@@ -172,6 +199,8 @@ export function CourseManager() {
                     : "—";
                 const validity = `${c.access_period || 1} ${c.access_unit || "months"}`;
                 const isDeleting = deletingId === c.id;
+                const isOpening = openingId === c.id;
+                const isBusyOpening = Boolean(openingId);
 
                 return (
                   <article className="admin-course-horizontal-card" key={c.id}>
@@ -179,10 +208,12 @@ export function CourseManager() {
                       <button
                         type="button"
                         className="admin-course-thumb-wrap"
+                        disabled={isBusyOpening}
+                        aria-busy={isOpening}
                         onClick={() => open(c.id)}
                         aria-label={`Edit ${c.title}`}
                         style={{
-                          cursor: "pointer",
+                          cursor: isBusyOpening ? "wait" : "pointer",
                           padding: 0,
                           textAlign: "left",
                           display: "block",
@@ -222,6 +253,8 @@ export function CourseManager() {
                           <span className={`admin-badge status-${c.status}`}>{c.status}</span>
                           <button
                             type="button"
+                            disabled={isBusyOpening}
+                            aria-busy={isOpening}
                             onClick={() => open(c.id)}
                             className="admin-course-card-title-link"
                             style={{
@@ -229,7 +262,7 @@ export function CourseManager() {
                               border: "none",
                               padding: 0,
                               textAlign: "left",
-                              cursor: "pointer",
+                              cursor: isBusyOpening ? "wait" : "pointer",
                               font: "inherit",
                             }}
                           >
@@ -285,11 +318,12 @@ export function CourseManager() {
                       <button
                         type="button"
                         className="button button-secondary button-sm"
+                        disabled={isBusyOpening}
                         onClick={() => open(c.id)}
                         title="Edit curriculum"
                       >
                         <PencilSimple size={15} />
-                        <span>Edit</span>
+                        <span>{isOpening ? "Opening…" : "Edit"}</span>
                       </button>
                       <button
                         type="button"

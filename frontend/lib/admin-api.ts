@@ -8,7 +8,7 @@ export class AdminError extends Error {
   }
 }
 
-const ADMIN_CACHE_TTL_MS = 60_000;
+const ADMIN_CACHE_TTL_MS = 15_000;
 const adminGetCache = new Map<string, { data: unknown; expiresAt: number }>();
 const adminInFlight = new Map<string, Promise<unknown>>();
 
@@ -45,12 +45,13 @@ export async function adminApi<T>(
     return d;
   }
 
-  const cached = !options?.fresh ? adminGetCache.get(path) : undefined;
+  const isFresh = options?.fresh === true;
+  const cached = !isFresh ? adminGetCache.get(path) : undefined;
   if (cached && cached.expiresAt > Date.now()) {
     return cached.data as T;
   }
 
-  const existing = adminInFlight.get(path);
+  const existing = !isFresh ? adminInFlight.get(path) : undefined;
   if (existing) {
     return existing as Promise<T>;
   }
@@ -67,10 +68,14 @@ export async function adminApi<T>(
       return d as T;
     })
     .finally(() => {
-      adminInFlight.delete(path);
+      if (!isFresh) {
+        adminInFlight.delete(path);
+      }
     });
 
-  adminInFlight.set(path, request);
+  if (!isFresh) {
+    adminInFlight.set(path, request);
+  }
   return request;
 }
 
