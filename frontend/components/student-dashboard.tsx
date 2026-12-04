@@ -117,15 +117,15 @@ export function StudentDashboard({
     event?: React.MouseEvent<HTMLButtonElement>,
   ) => {
     activateView(targetView);
-    if (targetView === "courses") {
-      handleCloseCourse();
-    } else {
-      setActiveCourseSlug(null);
-      setActiveLessonId(null);
-    }
+    setActiveCourseSlug(null);
+    setActiveLessonId(null);
+    setActiveLessonContent(null);
+    setLessonState("idle");
+    setLessonErrorMessage(null);
     if (typeof window !== "undefined") {
       const url = targetView === "courses" ? "/dashboard" : `/dashboard?view=${targetView}`;
       window.history.pushState(null, "", url);
+      window.scrollTo?.({ top: 0, behavior: "auto" });
     }
     event?.currentTarget.focus();
   };
@@ -550,284 +550,253 @@ export function StudentDashboard({
           {visitedViews.has("courses") && (
             <div hidden={view !== "courses"} aria-hidden={view !== "courses"}>
               {activeCourse ? (
-              activeLessonContent ? (
-                <div className="student-active-player-wrap">
-                  <PurchasePlayer
-                    key={activeLessonContent.id}
-                    course={activeCourse}
-                    lesson={activeLessonContent}
-                    user={user}
-                    onBack={handleCloseCourse}
-                    onLessonChange={handleLessonChange}
-                  />
-                </div>
-              ) : lessonState === "error" ? (
-                <div className="student-active-player-wrap" style={{ padding: "40px 24px" }}>
-                  <div
-                    style={{
-                      maxWidth: "520px",
-                      margin: "60px auto",
-                      textAlign: "center",
-                      background: "var(--surface)",
-                      border: "1px solid var(--border)",
-                      borderRadius: "12px",
-                      padding: "32px 24px",
-                    }}
-                    role="alert"
-                  >
-                    <h3
-                      style={{
-                        fontSize: "18px",
-                        color: "var(--danger, #ff4d4f)",
-                        margin: "0 0 8px",
-                      }}
-                    >
-                      We couldn&apos;t load this lesson
-                    </h3>
-                    <p style={{ color: "var(--muted)", fontSize: "14px", margin: "0 0 20px" }}>
-                      {lessonErrorMessage ||
-                        "An unexpected error occurred while loading this lesson. Please check your connection or retry."}
-                    </p>
+                activeLessonContent ? (
+                  <div className="student-active-player-wrap">
+                    <PurchasePlayer
+                      key={activeLessonContent.id}
+                      course={activeCourse}
+                      lesson={activeLessonContent}
+                      user={user}
+                      onBack={handleCloseCourse}
+                      onLessonChange={handleLessonChange}
+                    />
+                  </div>
+                ) : lessonState === "error" ? (
+                  <div className="student-active-player-wrap" style={{ padding: "40px 24px" }}>
                     <div
                       style={{
-                        display: "flex",
-                        gap: "12px",
-                        justifyContent: "center",
-                        flexWrap: "wrap",
+                        maxWidth: "520px",
+                        margin: "60px auto",
+                        textAlign: "center",
+                        background: "var(--surface)",
+                        border: "1px solid var(--border)",
+                        borderRadius: "12px",
+                        padding: "32px 24px",
                       }}
+                      role="alert"
                     >
-                      <button
-                        type="button"
-                        className="button button-primary button-sm"
-                        onClick={() => {
-                          setLessonState("loading");
-                          setLessonErrorMessage(null);
-                          setLessonFetchTrigger((v) => v + 1);
+                      <h3
+                        style={{
+                          fontSize: "18px",
+                          color: "var(--danger, #ff4d4f)",
+                          margin: "0 0 8px",
                         }}
                       >
-                        Retry loading
-                      </button>
-                      <button
-                        type="button"
-                        className="button button-secondary button-sm"
-                        onClick={handleCloseCourse}
+                        We couldn&apos;t load this lesson
+                      </h3>
+                      <p style={{ color: "var(--muted)", fontSize: "14px", margin: "0 0 20px" }}>
+                        {lessonErrorMessage ||
+                          "An unexpected error occurred while loading this lesson. Please check your connection or retry."}
+                      </p>
+                      <div
+                        style={{
+                          display: "flex",
+                          gap: "12px",
+                          justifyContent: "center",
+                          flexWrap: "wrap",
+                        }}
                       >
-                        Back to courses
-                      </button>
-                      <Link
-                        href="/contact?topic=learning"
-                        className="button button-secondary button-sm"
-                      >
-                        Contact support
-                      </Link>
+                        <button
+                          type="button"
+                          className="button button-primary button-sm"
+                          onClick={() => {
+                            setLessonState("loading");
+                            setLessonErrorMessage(null);
+                            setLessonFetchTrigger((v) => v + 1);
+                          }}
+                        >
+                          Retry loading
+                        </button>
+                        <button
+                          type="button"
+                          className="button button-secondary button-sm"
+                          onClick={handleCloseCourse}
+                        >
+                          Back to courses
+                        </button>
+                        <Link
+                          href="/contact?topic=learning"
+                          className="button button-secondary button-sm"
+                        >
+                          Contact support
+                        </Link>
+                      </div>
                     </div>
                   </div>
-                </div>
-              ) : (
-                <div
-                  className="student-active-player-wrap"
-                  style={{ padding: "40px 24px", textAlign: "center" }}
-                >
-                  <div style={{ maxWidth: "480px", margin: "60px auto" }}>
-                    <div className="admin-loading-spinner" style={{ margin: "0 auto 16px" }} />
-                    <h3 style={{ fontSize: "18px", margin: "0 0 8px" }}>Loading classroom...</h3>
-                    <p style={{ color: "var(--muted)", fontSize: "14px", margin: 0 }}>
-                      Preparing lesson materials and authorized stream.
-                    </p>
-                  </div>
-                </div>
-              )
-            ) : (
-              <div className="student-dashboard-layout">
-                {/* PRIMARY STAGE: Greeting, Continue Learning, All Courses */}
-                <div className="student-main-stage">
-                  {/* Greeting Head */}
-                  <div className="student-greeting-head">
-                    <div>
-                      <h1>My courses</h1>
-                      <p>
-                        Welcome back, {user.name.split(" ")[0]}. Track your progress, resume
-                        modules, and access your enrolled curriculum.
+                ) : (
+                  <div
+                    className="student-active-player-wrap"
+                    style={{ padding: "40px 24px", textAlign: "center" }}
+                  >
+                    <div style={{ maxWidth: "480px", margin: "60px auto" }}>
+                      <div className="admin-loading-spinner" style={{ margin: "0 auto 16px" }} />
+                      <h3 style={{ fontSize: "18px", margin: "0 0 8px" }}>Loading classroom...</h3>
+                      <p style={{ color: "var(--muted)", fontSize: "14px", margin: 0 }}>
+                        Preparing lesson materials and authorized stream.
                       </p>
                     </div>
-                    <div className="student-header-actions">
-                      <button
-                        type="button"
-                        className="button button-primary button-sm"
-                        onClick={() => handleSelectView("explore")}
-                      >
-                        <Compass size={16} />
-                        <span>Explore catalogue</span>
-                      </button>
-                    </div>
                   </div>
+                )
+              ) : (
+                <div className="student-dashboard-layout">
+                  {/* PRIMARY STAGE: Greeting, Continue Learning, All Courses */}
+                  <div className="student-main-stage">
+                    {/* Greeting Head */}
+                    <div className="student-greeting-head">
+                      <div>
+                        <h1>My courses</h1>
+                        <p>
+                          Welcome back, {user.name.split(" ")[0]}. Track your progress, resume
+                          modules, and access your enrolled curriculum.
+                        </p>
+                      </div>
+                      <div className="student-header-actions">
+                        <button
+                          type="button"
+                          className="button button-primary button-sm"
+                          onClick={() => handleSelectView("explore")}
+                        >
+                          <Compass size={16} />
+                          <span>Explore catalogue</span>
+                        </button>
+                      </div>
+                    </div>
 
-                  {/* Featured "Continue Learning" Hero Card */}
-                  {featuredCourse && (
-                    <div className="student-hero-banner">
-                      <div className="student-hero-content">
-                        <span className="student-hero-tag">
-                          <i />
-                          In progress · Continue where you left off
-                        </span>
-                        <h2>{featuredCourse.title}</h2>
-                        {featuredNextLesson && (
-                          <div className="student-hero-lesson-label">
-                            <PlayCircle size={16} color="var(--accent, #00df8f)" />
-                            <span>Next up: {featuredNextLesson.title}</span>
+                    {/* Featured "Continue Learning" Hero Card */}
+                    {featuredCourse && (
+                      <div className="student-hero-banner">
+                        <div className="student-hero-content">
+                          <span className="student-hero-tag">
+                            <i />
+                            In progress · Continue where you left off
+                          </span>
+                          <h2>{featuredCourse.title}</h2>
+                          {featuredNextLesson && (
+                            <div className="student-hero-lesson-label">
+                              <PlayCircle size={16} color="var(--accent, #00df8f)" />
+                              <span>Next up: {featuredNextLesson.title}</span>
+                            </div>
+                          )}
+                          <div className="student-hero-progress-box">
+                            <div className="student-hero-progress-info">
+                              <span>Course progress</span>
+                              <strong>{featuredCourse.progress}% completed</strong>
+                            </div>
+                            <div className="student-progress-bar">
+                              <div
+                                className="student-progress-fill"
+                                style={{ width: `${featuredCourse.progress}%` }}
+                              />
+                            </div>
                           </div>
-                        )}
-                        <div className="student-hero-progress-box">
-                          <div className="student-hero-progress-info">
-                            <span>Course progress</span>
-                            <strong>{featuredCourse.progress}% completed</strong>
-                          </div>
-                          <div className="student-progress-bar">
-                            <div
-                              className="student-progress-fill"
-                              style={{ width: `${featuredCourse.progress}%` }}
-                            />
+                          <div className="student-hero-actions">
+                            {featuredCourse.owned ? (
+                              <button
+                                type="button"
+                                className="button button-primary"
+                                onClick={() => {
+                                  handleOpenCourse(
+                                    featuredCourse.slug,
+                                    featuredNextLesson?.id || null,
+                                  );
+                                }}
+                              >
+                                <PlayCircle size={18} />
+                                <span>
+                                  {featuredCourse.progress === 100
+                                    ? "Review course material"
+                                    : featuredCourse.progress > 0
+                                      ? "Resume lesson"
+                                      : "Start course"}
+                                </span>
+                              </button>
+                            ) : (
+                              <Link
+                                className="button button-primary"
+                                href={`/checkout/${featuredCourse.slug}`}
+                              >
+                                <PlayCircle size={18} />
+                                <span>Renew course access</span>
+                              </Link>
+                            )}
                           </div>
                         </div>
-                        <div className="student-hero-actions">
-                          {featuredCourse.owned ? (
-                            <button
-                              type="button"
-                              className="button button-primary"
-                              onClick={() => {
-                                handleOpenCourse(
-                                  featuredCourse.slug,
-                                  featuredNextLesson?.id || null,
-                                );
-                              }}
-                            >
-                              <PlayCircle size={18} />
-                              <span>
-                                {featuredCourse.progress === 100
-                                  ? "Review course material"
-                                  : featuredCourse.progress > 0
-                                    ? "Resume lesson"
-                                    : "Start course"}
-                              </span>
-                            </button>
+
+                        <div
+                          className="student-hero-thumb-side"
+                          style={{ cursor: featuredCourse.owned ? "pointer" : "default" }}
+                          onClick={() => {
+                            if (featuredCourse.owned) {
+                              handleOpenCourse(featuredCourse.slug, featuredNextLesson?.id || null);
+                            }
+                          }}
+                        >
+                          {featuredCourse.thumbnail ? (
+                            /* eslint-disable-next-line @next/next/no-img-element */
+                            <img src={featuredCourse.thumbnail} alt={featuredCourse.title} />
                           ) : (
-                            <Link
-                              className="button button-primary"
-                              href={`/checkout/${featuredCourse.slug}`}
-                            >
-                              <PlayCircle size={18} />
-                              <span>Renew course access</span>
-                            </Link>
+                            <CourseArtwork
+                              kind={
+                                featuredCourse.slug.includes("price")
+                                  ? "structure"
+                                  : featuredCourse.slug.includes("risk")
+                                    ? "risk"
+                                    : "foundations"
+                              }
+                            />
                           )}
                         </div>
                       </div>
+                    )}
 
-                      <div
-                        className="student-hero-thumb-side"
-                        style={{ cursor: featuredCourse.owned ? "pointer" : "default" }}
-                        onClick={() => {
-                          if (featuredCourse.owned) {
-                            handleOpenCourse(featuredCourse.slug, featuredNextLesson?.id || null);
-                          }
-                        }}
-                      >
-                        {featuredCourse.thumbnail ? (
-                          /* eslint-disable-next-line @next/next/no-img-element */
-                          <img src={featuredCourse.thumbnail} alt={featuredCourse.title} />
-                        ) : (
-                          <CourseArtwork
-                            kind={
-                              featuredCourse.slug.includes("price")
-                                ? "structure"
-                                : featuredCourse.slug.includes("risk")
-                                  ? "risk"
-                                  : "foundations"
-                            }
-                          />
-                        )}
+                    {/* Enrolled Courses Section with Sub-filters */}
+                    <div className="student-section-block">
+                      <div className="student-section-title-row">
+                        <h3>All enrolled courses</h3>
+                        <span>{enrolledCourses.length} total enrolled</span>
                       </div>
-                    </div>
-                  )}
 
-                  {/* Enrolled Courses Section with Sub-filters */}
-                  <div className="student-section-block">
-                    <div className="student-section-title-row">
-                      <h3>All enrolled courses</h3>
-                      <span>{enrolledCourses.length} total enrolled</span>
-                    </div>
+                      {/* Sub-filter pills */}
+                      <div className="student-filter-pills">
+                        <button
+                          type="button"
+                          className={`student-pill-btn ${courseFilter === "all" ? "is-active" : ""}`}
+                          onClick={() => setCourseFilter("all")}
+                        >
+                          All courses ({enrolledCourses.length})
+                        </button>
+                        <button
+                          type="button"
+                          className={`student-pill-btn ${
+                            courseFilter === "in_progress" ? "is-active" : ""
+                          }`}
+                          onClick={() => setCourseFilter("in_progress")}
+                        >
+                          In progress (
+                          {enrolledCourses.filter((c) => c.progress > 0 && c.progress < 100).length}
+                          )
+                        </button>
+                        <button
+                          type="button"
+                          className={`student-pill-btn ${courseFilter === "completed" ? "is-active" : ""}`}
+                          onClick={() => setCourseFilter("completed")}
+                        >
+                          Completed ({enrolledCourses.filter((c) => c.progress === 100).length})
+                        </button>
+                      </div>
 
-                    {/* Sub-filter pills */}
-                    <div className="student-filter-pills">
-                      <button
-                        type="button"
-                        className={`student-pill-btn ${courseFilter === "all" ? "is-active" : ""}`}
-                        onClick={() => setCourseFilter("all")}
-                      >
-                        All courses ({enrolledCourses.length})
-                      </button>
-                      <button
-                        type="button"
-                        className={`student-pill-btn ${
-                          courseFilter === "in_progress" ? "is-active" : ""
-                        }`}
-                        onClick={() => setCourseFilter("in_progress")}
-                      >
-                        In progress (
-                        {enrolledCourses.filter((c) => c.progress > 0 && c.progress < 100).length})
-                      </button>
-                      <button
-                        type="button"
-                        className={`student-pill-btn ${courseFilter === "completed" ? "is-active" : ""}`}
-                        onClick={() => setCourseFilter("completed")}
-                      >
-                        Completed ({enrolledCourses.filter((c) => c.progress === 100).length})
-                      </button>
-                    </div>
+                      {filteredCourses.length ? (
+                        <div className="student-course-grid">
+                          {filteredCourses.map((course) => {
+                            const allLessons = course.modules.flatMap((m) => m.lessons);
+                            const completedLessons = allLessons.filter((l) => l.completed).length;
+                            const next = allLessons.find((l) => !l.completed) || allLessons[0];
+                            const isExpired = !course.owned;
 
-                    {filteredCourses.length ? (
-                      <div className="student-course-grid">
-                        {filteredCourses.map((course) => {
-                          const allLessons = course.modules.flatMap((m) => m.lessons);
-                          const completedLessons = allLessons.filter((l) => l.completed).length;
-                          const next = allLessons.find((l) => !l.completed) || allLessons[0];
-                          const isExpired = !course.owned;
-
-                          return (
-                            <article className="student-course-card" key={course.id}>
-                              <div
-                                className="student-course-card-thumb"
-                                style={{ cursor: isExpired ? "default" : "pointer" }}
-                                onClick={() => {
-                                  if (!isExpired) {
-                                    handleOpenCourse(course.slug, next?.id || null);
-                                  }
-                                }}
-                              >
-                                {course.thumbnail ? (
-                                  /* eslint-disable-next-line @next/next/no-img-element */
-                                  <img src={course.thumbnail} alt={course.title} />
-                                ) : (
-                                  <CourseArtwork
-                                    kind={
-                                      course.slug.includes("price")
-                                        ? "structure"
-                                        : course.slug.includes("risk")
-                                          ? "risk"
-                                          : "foundations"
-                                    }
-                                  />
-                                )}
-                                <span
-                                  className={`student-course-status-badge ${
-                                    isExpired ? "status-expired" : "status-active"
-                                  }`}
-                                >
-                                  {isExpired ? "Access expired" : "Active access"}
-                                </span>
-                              </div>
-
-                              <div className="student-course-card-body">
-                                <h4
+                            return (
+                              <article className="student-course-card" key={course.id}>
+                                <div
+                                  className="student-course-card-thumb"
                                   style={{ cursor: isExpired ? "default" : "pointer" }}
                                   onClick={() => {
                                     if (!isExpired) {
@@ -835,146 +804,178 @@ export function StudentDashboard({
                                     }
                                   }}
                                 >
-                                  {course.title}
-                                </h4>
-                                <div className="student-course-meta-row">
-                                  <span>
-                                    <Clock size={14} />
-                                    {course.accessExpiresAt
-                                      ? accessExpiryLabel(course.accessExpiresAt)
-                                      : "Unlimited"}
-                                  </span>
-                                  <span>·</span>
-                                  <span>
-                                    {completedLessons} / {allLessons.length} lessons
-                                  </span>
-                                </div>
-
-                                <div className="student-course-progress-wrap">
-                                  <div className="student-course-progress-label">
-                                    <span>Overall completion</span>
-                                    <strong>{course.progress}%</strong>
-                                  </div>
-                                  <div className="student-progress-bar">
-                                    <div
-                                      className="student-progress-fill"
-                                      style={{ width: `${course.progress}%` }}
-                                    />
-                                  </div>
-                                </div>
-
-                                <div className="student-course-card-footer">
-                                  {isExpired ? (
-                                    <Link
-                                      className="button button-primary button-sm"
-                                      style={{ width: "100%", justifyContent: "center" }}
-                                      href={`/checkout/${course.slug}`}
-                                    >
-                                      Renew course access
-                                    </Link>
+                                  {course.thumbnail ? (
+                                    /* eslint-disable-next-line @next/next/no-img-element */
+                                    <img src={course.thumbnail} alt={course.title} />
                                   ) : (
-                                    <button
-                                      type="button"
-                                      className="button button-primary button-sm"
-                                      style={{ width: "100%", justifyContent: "center" }}
-                                      onClick={() => {
-                                        handleOpenCourse(course.slug, next?.id || null);
-                                      }}
-                                    >
-                                      <PlayCircle size={15} />
-                                      <span>
-                                        {course.progress === 100
-                                          ? "Review course"
-                                          : course.progress > 0
-                                            ? "Continue learning"
-                                            : "Start course"}
-                                      </span>
-                                    </button>
+                                    <CourseArtwork
+                                      kind={
+                                        course.slug.includes("price")
+                                          ? "structure"
+                                          : course.slug.includes("risk")
+                                            ? "risk"
+                                            : "foundations"
+                                      }
+                                    />
                                   )}
+                                  <span
+                                    className={`student-course-status-badge ${
+                                      isExpired ? "status-expired" : "status-active"
+                                    }`}
+                                  >
+                                    {isExpired ? "Access expired" : "Active access"}
+                                  </span>
                                 </div>
-                              </div>
-                            </article>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <div className="student-empty-state">
-                        <h3>No courses matching this filter</h3>
-                        <p>
-                          You can change the tab filter or browse all courses in the platform
-                          catalogue.
-                        </p>
-                        <button
-                          type="button"
-                          className="button button-secondary"
-                          onClick={() => setCourseFilter("all")}
-                        >
-                          Show all enrolled courses
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
 
-                {/* COMPANION RAIL: Fills the empty widescreen space */}
-                <aside className="student-companion-rail">
-                  {/* Learning Vitals / Metrics Tile Card */}
-                  <div className="student-rail-metrics-card">
-                    <div className="student-rail-card-head">
-                      <h4>Learning Vitals</h4>
-                      <span>Overview</span>
-                    </div>
+                                <div className="student-course-card-body">
+                                  <h4
+                                    style={{ cursor: isExpired ? "default" : "pointer" }}
+                                    onClick={() => {
+                                      if (!isExpired) {
+                                        handleOpenCourse(course.slug, next?.id || null);
+                                      }
+                                    }}
+                                  >
+                                    {course.title}
+                                  </h4>
+                                  <div className="student-course-meta-row">
+                                    <span>
+                                      <Clock size={14} />
+                                      {course.accessExpiresAt
+                                        ? accessExpiryLabel(course.accessExpiresAt)
+                                        : "Unlimited"}
+                                    </span>
+                                    <span>·</span>
+                                    <span>
+                                      {completedLessons} / {allLessons.length} lessons
+                                    </span>
+                                  </div>
 
-                    <div className="student-rail-metrics-grid">
-                      <div className="student-rail-metric-tile">
-                        <div className="student-metric-icon">
-                          <Books size={16} />
-                        </div>
-                        <div>
-                          <strong>{stats.totalEnrolled}</strong>
-                          <small>Enrolled courses</small>
-                        </div>
-                      </div>
+                                  <div className="student-course-progress-wrap">
+                                    <div className="student-course-progress-label">
+                                      <span>Overall completion</span>
+                                      <strong>{course.progress}%</strong>
+                                    </div>
+                                    <div className="student-progress-bar">
+                                      <div
+                                        className="student-progress-fill"
+                                        style={{ width: `${course.progress}%` }}
+                                      />
+                                    </div>
+                                  </div>
 
-                      <div className="student-rail-metric-tile">
-                        <div className="student-metric-icon">
-                          <CheckCircle size={16} />
+                                  <div className="student-course-card-footer">
+                                    {isExpired ? (
+                                      <Link
+                                        className="button button-primary button-sm"
+                                        style={{ width: "100%", justifyContent: "center" }}
+                                        href={`/checkout/${course.slug}`}
+                                      >
+                                        Renew course access
+                                      </Link>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        className="button button-primary button-sm"
+                                        style={{ width: "100%", justifyContent: "center" }}
+                                        onClick={() => {
+                                          handleOpenCourse(course.slug, next?.id || null);
+                                        }}
+                                      >
+                                        <PlayCircle size={15} />
+                                        <span>
+                                          {course.progress === 100
+                                            ? "Review course"
+                                            : course.progress > 0
+                                              ? "Continue learning"
+                                              : "Start course"}
+                                        </span>
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                              </article>
+                            );
+                          })}
                         </div>
-                        <div>
-                          <strong>{stats.avgProgress}%</strong>
-                          <small>Avg. completion</small>
-                        </div>
-                      </div>
-
-                      <div className="student-rail-metric-tile full-width">
-                        <div className="student-metric-icon">
-                          <Clock size={16} />
-                        </div>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div
-                            style={{
-                              display: "flex",
-                              justifyContent: "space-between",
-                              alignItems: "center",
-                            }}
+                      ) : (
+                        <div className="student-empty-state">
+                          <h3>No courses matching this filter</h3>
+                          <p>
+                            You can change the tab filter or browse all courses in the platform
+                            catalogue.
+                          </p>
+                          <button
+                            type="button"
+                            className="button button-secondary"
+                            onClick={() => setCourseFilter("all")}
                           >
-                            <strong>
-                              {stats.activeAccessCount > 0 ? "Active Access" : "Expired"}
-                            </strong>
-                            <span
-                              className="student-role-pill"
-                              style={{ padding: "2px 8px", fontSize: "10px" }}
-                            >
-                              <i /> Confirmed
-                            </span>
+                            Show all enrolled courses
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* COMPANION RAIL: Fills the empty widescreen space */}
+                  <aside className="student-companion-rail">
+                    {/* Learning Vitals / Metrics Tile Card */}
+                    <div className="student-rail-metrics-card">
+                      <div className="student-rail-card-head">
+                        <h4>Learning Vitals</h4>
+                        <span>Overview</span>
+                      </div>
+
+                      <div className="student-rail-metrics-grid">
+                        <div className="student-rail-metric-tile">
+                          <div className="student-metric-icon">
+                            <Books size={16} />
                           </div>
-                          <small>{stats.activeAccessCount} course license(s) active</small>
+                          <div>
+                            <strong>{stats.totalEnrolled}</strong>
+                            <small>Enrolled courses</small>
+                          </div>
+                        </div>
+
+                        <div className="student-rail-metric-tile">
+                          <div className="student-metric-icon">
+                            <CheckCircle size={16} />
+                          </div>
+                          <div>
+                            <strong>{stats.avgProgress}%</strong>
+                            <small>Avg. completion</small>
+                          </div>
+                        </div>
+
+                        <div className="student-rail-metric-tile full-width">
+                          <div className="student-metric-icon">
+                            <Clock size={16} />
+                          </div>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div
+                              style={{
+                                display: "flex",
+                                justifyContent: "space-between",
+                                alignItems: "center",
+                              }}
+                            >
+                              <strong>
+                                {stats.activeAccessCount > 0 ? "Active Access" : "Expired"}
+                              </strong>
+                              <span
+                                className="student-role-pill"
+                                style={{ padding: "2px 8px", fontSize: "10px" }}
+                              >
+                                <i /> Confirmed
+                              </span>
+                            </div>
+                            <small>{stats.activeAccessCount} course license(s) active</small>
+                          </div>
                         </div>
                       </div>
                     </div>
-                  </div>
-                </aside>
-              </div>
+                  </aside>
+                </div>
               )}
             </div>
           )}
