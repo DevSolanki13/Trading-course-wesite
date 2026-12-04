@@ -98,7 +98,7 @@ export function StudentDashboard({
           setAnnouncementsList(data.announcements);
         }
       })
-      .catch(() => { });
+      .catch(() => {});
   }, []);
 
   // Active playing course state (when video player is open in the main area)
@@ -784,8 +784,9 @@ export function StudentDashboard({
                             type="button"
                             role="tab"
                             aria-selected={courseFilter === "in_progress"}
-                            className={`student-underline-tab ${courseFilter === "in_progress" ? "is-active" : ""
-                              }`}
+                            className={`student-underline-tab ${
+                              courseFilter === "in_progress" ? "is-active" : ""
+                            }`}
                             onClick={() => setCourseFilter("in_progress")}
                           >
                             In Progress ({inProgressCount})
@@ -802,7 +803,11 @@ export function StudentDashboard({
                         </div>
 
                         <label className="student-sort-wrap">
-                          <ArrowsDownUp size={15} className="student-sort-icon" aria-hidden="true" />
+                          <ArrowsDownUp
+                            size={15}
+                            className="student-sort-icon"
+                            aria-hidden="true"
+                          />
                           <span className="sr-only">Sort enrolled courses</span>
                           <select
                             className="student-sort-select"
@@ -871,8 +876,9 @@ export function StudentDashboard({
                                     </button>
                                   )}
                                   <span
-                                    className={`student-course-status-badge ${isExpired ? "status-expired" : "status-active"
-                                      }`}
+                                    className={`student-course-status-badge ${
+                                      isExpired ? "status-expired" : "status-active"
+                                    }`}
                                   >
                                     {isExpired ? "Access expired" : "Active access"}
                                   </span>

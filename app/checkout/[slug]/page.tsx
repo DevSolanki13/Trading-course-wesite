@@ -23,5 +23,7 @@ export default async function CheckoutPage({ params }: { params: Promise<{ slug:
     available = false;
   }
   const tax = await purchaseRpc<number>("purchase_tax", { p_base: course.price });
-  return <PurchaseCheckout course={course} provider={activeProvider} available={available} tax={tax} />;
+  return (
+    <PurchaseCheckout course={course} provider={activeProvider} available={available} tax={tax} />
+  );
 }

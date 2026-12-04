@@ -156,7 +156,11 @@ body:has(.student-dashboard-page) .site-footer {
 }
 
 .student-dashboard-page .admin-sidebar .admin-nav-group button.is-active .student-nav-badge,
-.student-dashboard-page .admin-sidebar .admin-nav-group button[aria-current="page"] .student-nav-badge {
+.student-dashboard-page
+  .admin-sidebar
+  .admin-nav-group
+  button[aria-current="page"]
+  .student-nav-badge {
   color: var(--cobalt);
   background: color-mix(in srgb, var(--cobalt) 12%, transparent);
   border-color: color-mix(in srgb, var(--cobalt) 28%, transparent);
@@ -305,8 +309,8 @@ body:has(.student-dashboard-page) .site-footer {
   flex-wrap: wrap;
 }
 
-.student-greeting-head>div,
-.student-dashboard-page .account-heading>div {
+.student-greeting-head > div,
+.student-dashboard-page .account-heading > div {
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -1502,7 +1506,7 @@ body:has(.student-dashboard-page) .site-footer {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .student-dashboard-page>.admin-sidebar {
+  .student-dashboard-page > .admin-sidebar {
     display: flex;
     flex-direction: row;
     align-items: center;
@@ -1513,12 +1517,12 @@ body:has(.student-dashboard-page) .site-footer {
     border-bottom: 1px solid var(--line);
   }
 
-  .student-dashboard-page>.admin-sidebar>.admin-nav-group,
-  .student-dashboard-page>.admin-sidebar>.admin-sidebar-bottom {
+  .student-dashboard-page > .admin-sidebar > .admin-nav-group,
+  .student-dashboard-page > .admin-sidebar > .admin-sidebar-bottom {
     display: none;
   }
 
-  .admin-page.student-dashboard-page>.admin-sidebar>.admin-brand {
+  .admin-page.student-dashboard-page > .admin-sidebar > .admin-brand {
     width: 136px;
     min-height: 36px;
     padding: 0;
@@ -1575,7 +1579,8 @@ body:has(.student-dashboard-page) .site-footer {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     align-items: stretch;
     gap: 4px;
-    padding: 6px max(8px, env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-right));
+    padding: 6px max(8px, env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom))
+      max(8px, env(safe-area-inset-right));
     background: color-mix(in srgb, var(--background) 94%, transparent);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
@@ -1619,7 +1624,6 @@ body:has(.student-dashboard-page) .site-footer {
 }
 
 @media (max-width: 600px) {
-
   .student-greeting-head,
   .student-dashboard-page .account-heading {
     align-items: flex-start;
@@ -1627,7 +1631,7 @@ body:has(.student-dashboard-page) .site-footer {
     gap: 16px;
   }
 
-  .student-greeting-head>.button,
+  .student-greeting-head > .button,
   .student-header-actions,
   .student-header-actions .button,
   .student-hero-actions .button {
@@ -1666,7 +1670,7 @@ body:has(.student-dashboard-page) .site-footer {
     flex-wrap: wrap;
   }
 
-  .student-rail-metric-tile.full-width>div>div {
+  .student-rail-metric-tile.full-width > div > div {
     flex-wrap: wrap;
     gap: 8px;
   }
@@ -1681,7 +1685,8 @@ body:has(.student-dashboard-page) .site-footer {
     gap: 8px;
   }
 
-  .student-dashboard-page :is(.student-pill-btn, .student-rail-link-btn, .student-explore-back-btn, .collapsed-action) {
+  .student-dashboard-page
+    :is(.student-pill-btn, .student-rail-link-btn, .student-explore-back-btn, .collapsed-action) {
     min-height: 44px;
   }
 
@@ -1791,16 +1796,23 @@ body:has(.student-dashboard-page) .site-footer {
   border-top-color: var(--line);
 }
 
-:root[data-theme="light"] .student-dashboard-page .workspace-mobile-nav button[aria-current="page"] {
+:root[data-theme="light"]
+  .student-dashboard-page
+  .workspace-mobile-nav
+  button[aria-current="page"] {
   color: var(--cobalt);
   background: color-mix(in srgb, var(--cobalt) 10%, transparent);
 }
 
-:root[data-theme="light"] .student-dashboard-page :is(.student-breadcrumb,
-  .student-course-meta-row,
-  .student-rail-link-btn,
-  .student-nav-badge,
-  .workspace-mobile-nav button) {
+:root[data-theme="light"]
+  .student-dashboard-page
+  :is(
+    .student-breadcrumb,
+    .student-course-meta-row,
+    .student-rail-link-btn,
+    .student-nav-badge,
+    .workspace-mobile-nav button
+  ) {
   font-weight: 600;
 }
 
@@ -1817,8 +1829,8 @@ body:has(.student-dashboard-page) .site-footer {
   color: var(--foreground);
 }
 
-:root[data-theme="light"] .account-panel>p,
-:root[data-theme="light"] .account-panel .auth-form>label {
+:root[data-theme="light"] .account-panel > p,
+:root[data-theme="light"] .account-panel .auth-form > label {
   color: var(--muted);
 }
 
@@ -1948,7 +1960,12 @@ body:has(.student-dashboard-page) .site-footer {
   border-color: var(--line, var(--line));
 }
 
-:root[data-theme="light"] .student-dashboard-page .admin-sidebar .admin-nav-group button[aria-current="page"] .student-nav-badge {
+:root[data-theme="light"]
+  .student-dashboard-page
+  .admin-sidebar
+  .admin-nav-group
+  button[aria-current="page"]
+  .student-nav-badge {
   color: var(--cobalt);
 }
 
@@ -2496,7 +2513,6 @@ body:has(.student-dashboard-page) .site-footer {
    Principle: Nothing changes at 1440px and below.
    ========================================================================== */
 @media (min-width: 2560px) {
-
   .student-main-content,
   .student-main-content:has(.student-active-player-wrap) {
     max-width: 2100px;
@@ -2510,7 +2526,6 @@ body:has(.student-dashboard-page) .site-footer {
 }
 
 @media (prefers-reduced-motion: reduce) {
-
   *,
   *::before,
   *::after {

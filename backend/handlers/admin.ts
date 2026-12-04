@@ -160,11 +160,11 @@ async function localAdminOperation(
     const position = data.id
       ? null
       : (
-        await db.query<{ position: number }>(
-          "select coalesce(max(position)+1,0)::integer as position from lessons where module_id=$1",
-          [data.moduleId],
-        )
-      ).rows[0].position;
+          await db.query<{ position: number }>(
+            "select coalesce(max(position)+1,0)::integer as position from lessons where module_id=$1",
+            [data.moduleId],
+          )
+        ).rows[0].position;
     if (data.id) {
       await db.query(
         "update lessons set title=$2,duration_seconds=$3,is_preview=$4,published=$5 where id=$1 and module_id=$6",
@@ -800,10 +800,10 @@ export async function adminRequest(request: Request) {
           .filter((id): id is string => !!id);
         const orders = orderIds.length
           ? await context.admin
-            .from("orders")
-            .select("id,user_id,course_id,status")
-            .in("id", orderIds)
-            .eq("status", "paid")
+              .from("orders")
+              .select("id,user_id,course_id,status")
+              .in("id", orderIds)
+              .eq("status", "paid")
           : { data: [], error: null };
         databaseError(orders.error);
         const buyers = new Set(
@@ -916,19 +916,19 @@ export async function adminRequest(request: Request) {
         envelope.action === "course_delete" ? "admin_delete_course" : "admin_delete_lesson",
         envelope.action === "course_delete"
           ? {
-            p_actor: context.user.id,
-            p_session: context.sessionId,
-            p_course: data.courseId,
-            p_version: data.version,
-          }
+              p_actor: context.user.id,
+              p_session: context.sessionId,
+              p_course: data.courseId,
+              p_version: data.version,
+            }
           : {
-            p_actor: context.user.id,
-            p_session: context.sessionId,
-            p_course: data.courseId,
-            p_module: data.moduleId,
-            p_lesson: data.lessonId,
-            p_version: data.version,
-          },
+              p_actor: context.user.id,
+              p_session: context.sessionId,
+              p_course: data.courseId,
+              p_module: data.moduleId,
+              p_lesson: data.lessonId,
+              p_version: data.version,
+            },
       );
       databaseError(deleted.error);
       invalidatePublicCatalog(envelope.action);

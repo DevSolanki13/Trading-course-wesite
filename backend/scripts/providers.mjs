@@ -10,7 +10,7 @@ const record = (service, status, detail) => {
   results.push({ service, status, detail });
   console.log(`${status} ${service}: ${detail}`);
 };
-class ProviderError extends Error { }
+class ProviderError extends Error {}
 async function api(url, init = {}) {
   const response = await fetch(url, {
     ...init,
@@ -164,9 +164,7 @@ if (selection === "read-only") {
     );
   });
 } else {
-  console.error(
-    "Unknown probe. Use providers:check, providers:video or providers:email.",
-  );
+  console.error("Unknown probe. Use providers:check, providers:video or providers:email.");
   process.exit(1);
 }
 

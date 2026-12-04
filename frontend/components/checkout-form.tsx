@@ -126,9 +126,7 @@ export function CheckoutForm({
           <LockSimple size={22} aria-hidden="true" />
           <div>
             <strong>Demo payment</strong>
-            <p>
-              Review the saved order before confirming a simulated outcome.
-            </p>
+            <p>Review the saved order before confirming a simulated outcome.</p>
           </div>
         </div>
         <label className="terms-check">

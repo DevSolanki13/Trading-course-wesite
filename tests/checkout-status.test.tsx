@@ -100,9 +100,7 @@ describe("payment confirmation recovery", () => {
   });
 
   it("shows verified failure immediately and recovers when Check again succeeds", async () => {
-    fetchOrder.mockResolvedValue(
-      response("pending", { paymentStatus: "failed", canRetry: true }),
-    );
+    fetchOrder.mockResolvedValue(response("pending", { paymentStatus: "failed", canRetry: true }));
     await mount();
     expect(screen.getByRole("heading", { name: "Payment failed" })).toBeVisible();
     expect(screen.getByRole("link", { name: "View billing & receipts" })).toBeVisible();
