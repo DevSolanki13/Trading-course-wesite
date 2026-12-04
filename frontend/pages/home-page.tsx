@@ -1,132 +1,117 @@
 import Link from "next/link";
 import localFont from "next/font/local";
+import {
+  ArrowUpRight,
+  ChartLineUp,
+  Compass,
+  ShieldCheck,
+  Target,
+  TrendUp,
+} from "@phosphor-icons/react/dist/ssr";
+import { AnnotatedChart } from "../components/hero/AnnotatedChart";
+import { TeacherNotes } from "../components/hero/TeacherNotes";
+import { HeroAnnotations } from "../components/hero/HeroAnnotations";
 import { DiwaliDecor, DiwaliGreeting } from "../components/hero/DiwaliDecor";
-import { CourseFilterGrid } from "../components/course-filter-grid";
+import { CourseCard } from "../components/course-card";
+import { FloatingCardMarquee } from "../components/floating-card-marquee";
+import { ProgressCandlestickChart } from "../components/progress-candlestick-chart";
 import { Faq } from "../components/faq";
-import { ArrowUpRight, BookOpen, Clock, ShieldCheck } from "../components/icons";
 import { EnrollButton } from "../components/enroll-button";
-import { courses as sampleCourses, formatPrice, type Course } from "../content/courses";
+import { courses as sampleCourses, type Course } from "../content/courses";
 import type { SiteDocument } from "../../shared/admin";
 import "../styles/landing.css";
+import "../components/hero/hero-annotations.css";
 import "../styles/hero-fonts.css";
 import "../styles/diwali.css";
 
-const headlineFont = localFont({
-  src: [
-    { path: "../assets/fonts/newsreader-500-latin.woff2", weight: "500", style: "normal" },
-    { path: "../assets/fonts/newsreader-500-italic-latin.woff2", weight: "500", style: "italic" },
-  ],
-  variable: "--font-headline",
+const annotationFont = localFont({
+  src: "../assets/fonts/caveat-500-latin.woff2",
+  weight: "500",
+  style: "normal",
+  variable: "--font-annotations",
   display: "swap",
   adjustFontFallback: false,
-  fallback: ["Newsreader Fallback"],
+  fallback: ["Caveat Fallback"],
 });
 
 const ticker = ["NIFTY 50", "BANKNIFTY", "BTC/USD", "ETH/USD", "GOLD", "USD/INR"];
 
-const CURRICULUM_PILLARS = [
-  {
-    index: "01",
-    title: "Market Mechanics & Structure",
-    description:
-      "Decode how market participants, swing highs/lows, and trend structure shape every session.",
-  },
-  {
-    index: "02",
-    title: "Price Action & Liquidity Context",
-    description:
-      "Separate true breakouts from liquidity traps using order flow, supply-demand zones, and key levels.",
-  },
-  {
-    index: "03",
-    title: "Risk Sizing & Capital Protection",
-    description:
-      "Anchor every setup to predefined stop-loss placement, position sizing math, and strict drawdown rules.",
-  },
-  {
-    index: "04",
-    title: "Execution Discipline & Review",
-    description:
-      "Run daily pre-trade checklists and structured post-session reviews to build repeatable habits.",
-  },
-];
-
-function AboutSection({ content }: { content?: SiteDocument | null }) {
+function StatsGrid({ content }: { content?: SiteDocument | null }) {
   return (
     <section className="about-section container" id="about" aria-labelledby="about-heading">
-      <div className="eyebrow">CURRICULUM ARCHITECTURE</div>
+      <div className="eyebrow">
+        <ChartLineUp size={13} weight="bold" aria-hidden="true" /> ABOUT US
+      </div>
       <div className="about-heading">
         <h2 id="about-heading">
-          {content?.teachingTitle || (
-            <>
-              Structured market education.
-              <br />
-              <span>Built for discipline.</span>
-            </>
-          )}
+          Small steps today.
+          <br />
+          <span>Stronger habits</span> tomorrow.
         </h2>
-        <p>
-          {content?.teachingDescription ||
-            "One lesson. One chart. One better decision. Build the skills your future self will thank you for."}
-        </p>
       </div>
-
-      <div className="about-subblock">
-        <div className="about-subhead">
-          <span className="card-label">WHO SHOULD ENROLL</span>
-          <span className="about-subnote">Choose the track that matches your current stage</span>
-        </div>
-        <div className="enroll-tracks-grid">
-          <article className="enroll-track-card enroll-track-cobalt">
-            <div className="enroll-track-top">
-              <span className="track-badge track-badge-cobalt">BEGINNER TRACK</span>
-              <span className="track-code">TRACK 01</span>
-            </div>
-            <h3>New to price action &amp; market structure</h3>
+      <div className="stats-grid">
+        <article className="stat-large">
+          <div>
+            <span className="card-label">START WHERE YOU ARE</span>
+            <h3>{content?.teachingTitle || "Every expert was once a beginner."}</h3>
             <p>
-              Designed for learners starting from ground zero who want a clear, rule-based framework
-              for reading charts, identifying key levels, and protecting capital.
+              {content?.teachingDescription ||
+                "One lesson. One chart. One better decision. Build the skills your future self will thank you for."}
             </p>
-            <ul className="track-fit-list">
-              <li>No prior market experience required</li>
-              <li>Step-by-step candlestick and trend foundations</li>
-              <li>Pre-trade checklist &amp; position sizing rules</li>
-            </ul>
-          </article>
-
-          <article className="enroll-track-card enroll-track-gold">
-            <div className="enroll-track-top">
-              <span className="track-badge track-badge-gold">ADVANCED + LIVE Q&amp;A</span>
-              <span className="track-code">TRACK 02</span>
-            </div>
-            <h3>Active traders refining execution</h3>
-            <p>
-              Built for traders familiar with basic chart reading who want to study institutional
-              liquidity dynamics, multi-timeframe alignment, and live trade reviews.
-            </p>
-            <ul className="track-fit-list">
-              <li>Order blocks, fair value gaps &amp; liquidity sweeps</li>
-              <li>Multi-timeframe top-down directional bias</li>
-              <li>Interactive live Q&amp;A &amp; doubt-clearing sessions</li>
-            </ul>
-          </article>
-        </div>
-      </div>
-
-      <div className="about-subblock">
-        <div className="about-subhead">
-          <span className="card-label">4-PILLAR CURRICULUM BREAKDOWN</span>
-          <span className="about-subnote">Core competencies across every program</span>
-        </div>
-        <div className="pillars-grid">
-          {CURRICULUM_PILLARS.map((pillar) => (
-            <article key={pillar.index} className="pillar-card">
-              <span className="pillar-index">{pillar.index}</span>
-              <h3>{pillar.title}</h3>
-              <p>{pillar.description}</p>
-            </article>
-          ))}
-        </div>
+          </div>
+          <ProgressCandlestickChart />
+        </article>
+        <article className="stat-practical">
+          <span className="card-label">MAKE IT A HABIT</span>
+          <h3>
+            Consistency
+            <br />
+            beats intensity.
+          </h3>
+          <p>Learn a little. Practice with purpose. Repeat tomorrow.</p>
+          <div className="mindset-rhythm" aria-hidden="true">
+            <span>Learn</span>
+            <i />
+            <span>Practice</span>
+            <i />
+            <span>Repeat</span>
+          </div>
+        </article>
+        <article className="stat-green">
+          <span className="card-label">TRUST THE PROCESS</span>
+          <h3>
+            Keep
+            <br />
+            showing up.
+          </h3>
+          <p>
+            Small steps. Stronger habits.
+            <br />
+            Your pace. Your progress.
+          </p>
+          <span className="card-arrow" aria-hidden="true">
+            <ArrowUpRight size={24} weight="bold" />
+          </span>
+        </article>
+        <article className="stat-dark">
+          <span className="card-label">GROW THROUGH THE PROCESS</span>
+          <h3>
+            A setback can be
+            <br />a step forward.
+          </h3>
+          <p>
+            A difficult session can still teach you something. Reflect, reset, and come back with a
+            clearer plan.
+          </p>
+          <div className="mindset-return" aria-hidden="true">
+            <span>Reflect</span>
+            <i />
+            <span>Reset</span>
+            <i />
+            <span>Return</span>
+            <ArrowUpRight size={20} weight="bold" />
+          </div>
+        </article>
       </div>
     </section>
   );
@@ -149,11 +134,26 @@ export default function HomePage({
   user?: boolean;
   diwaliThemeActive?: boolean;
 }) {
-  const featuredCourse = courses[0] ?? sampleCourses[0];
-  const totalLessons = courses.reduce((sum, item) => sum + item.lessons, 0);
-  const isAdvancedFeatured =
-    featuredCourse.level.toLowerCase().includes("advanced") ||
-    featuredCourse.title.toLowerCase().includes("live");
+  const pillars = [
+    {
+      n: "01",
+      t: "Learn in context",
+      d: "Understand the story behind the chart, not just the pattern in front of you.",
+      icon: Compass,
+    },
+    {
+      n: "02",
+      t: "Practice with purpose",
+      d: "Work through real examples and exercises designed to sharpen your decisions.",
+      icon: Target,
+    },
+    {
+      n: "03",
+      t: "Respect the risk",
+      d: "Put position sizing, psychology and review at the centre of your process.",
+      icon: ShieldCheck,
+    },
+  ];
 
   return (
     <main id="main-content" className="landing-page">
@@ -177,7 +177,6 @@ export default function HomePage({
         </div>
         <span className="sr-only">Illustrative values for education only. Not live prices.</span>
       </div>
-
       <section
         className={
           diwaliThemeActive ? "hero-modern hero-modern--diwali container" : "hero-modern container"
@@ -191,91 +190,40 @@ export default function HomePage({
             Course information is temporarily unavailable. Please try again later.
           </p>
         )}
-
-        <div className="hero-theater">
-          <div className="hero-theater-copy">
-            <div className="eyebrow">INDIANXTRADE · PRECISION TRADING ACADEMY</div>
-            <h1 id="landing-title" className={headlineFont.variable}>
-              {content?.heroTitle ? (
-                <>
-                  {content.heroTitle} <em>{content.heroAccent}</em>
-                </>
-              ) : (
-                <>
-                  Take your first step.
-                  <br />
-                  <em>Learn to trade.</em>
-                </>
-              )}
-            </h1>
-            <p className="hero-lede">
-              {content?.heroDescription ||
-                "Structured trading courses on price action, risk management and market psychology."}
-            </p>
-            <div className="hero-actions">
-              <EnrollButton initialLoggedIn={user} />
-              <a href="#courses" className="button button-secondary">
-                View syllabus
-              </a>
-            </div>
-            <div className="hero-trust-bar" aria-label="Academy overview">
-              <span>
-                <strong>{courses.length}</strong> Programs
-              </span>
-              <i aria-hidden="true" />
-              <span>
-                <strong>{totalLessons}</strong> Structured Lessons
-              </span>
-              <i aria-hidden="true" />
-              <span>Hindi Instruction</span>
-              <i aria-hidden="true" />
-              <span>Risk-First Curriculum</span>
-            </div>
-          </div>
-
-          <aside className="hero-snapshot-card" aria-label="Featured program snapshot">
-            <div className="snapshot-header">
-              <span className="snapshot-kicker">FEATURED PROGRAM</span>
-              <span
-                className={`snapshot-badge ${
-                  isAdvancedFeatured ? "snapshot-badge-gold" : "snapshot-badge-cobalt"
-                }`}
-              >
-                {featuredCourse.level}
-              </span>
-            </div>
-            <h2 className="snapshot-title">{featuredCourse.title}</h2>
-            <p className="snapshot-summary">
-              {featuredCourse.shortTitle || featuredCourse.summary}
-            </p>
-            <div className="snapshot-meta">
-              <span>
-                <BookOpen size={15} />
-                {featuredCourse.lessons} lessons
-              </span>
-              <span>
-                <Clock size={15} />
-                {featuredCourse.duration}
-              </span>
-              <span>Hindi</span>
-            </div>
-            <div className="snapshot-footer">
-              <div className="snapshot-price-block">
-                <span className="snapshot-price-label">
-                  {featuredCourse.provisional === false ? "Program fee" : "Illustrative fee"}
-                </span>
-                <strong className="snapshot-price">{formatPrice(featuredCourse.price)}</strong>
-              </div>
-              <Link href={`/courses/${featuredCourse.slug}`} className="snapshot-link">
-                Inspect syllabus <ArrowUpRight size={16} />
-              </Link>
-            </div>
-          </aside>
+        <HeroAnnotations className={annotationFont.variable}>
+          <AnnotatedChart />
+          <TeacherNotes />
+        </HeroAnnotations>
+        <div className="eyebrow">
+          <TrendUp size={13} weight="bold" aria-hidden="true" /> INDIANXTRADE · TRADING EDUCATION
         </div>
+        <h1 id="landing-title">
+          {content?.heroTitle ? (
+            <>
+              {content.heroTitle} <em>{content.heroAccent}</em>
+            </>
+          ) : (
+            <>
+              Take your first step.
+              <br />
+              <em>Learn to trade.</em>
+            </>
+          )}
+        </h1>
+        <p className="hero-lede">
+          {content?.heroDescription ||
+            "Structured trading courses on price action, risk management and market psychology."}
+        </p>
+        <div className="hero-actions">
+          <EnrollButton initialLoggedIn={user} />
+          <a href="#courses" className="button button-secondary">
+            View syllabus
+          </a>
+        </div>
+        <div className="trust-line">A structured, risk-aware place to start learning.</div>
+        <FloatingCardMarquee />
       </section>
-
-      <AboutSection content={content} />
-
+      <StatsGrid content={content} />
       <section className="landing-section landing-courses container" id="courses">
         <div className="section-heading">
           <div>
@@ -287,15 +235,18 @@ export default function HomePage({
             </h2>
           </div>
         </div>
-        <CourseFilterGrid courses={courses.slice(0, 3)} />
+        <div className="course-grid">
+          {courses.slice(0, 3).map((course) => (
+            <CourseCard key={course.slug} course={course} />
+          ))}
+        </div>
         <p className="catalogue-note">
-          <ShieldCheck size={15} />{" "}
+          <ShieldCheck size={15} weight="duotone" aria-hidden="true" />{" "}
           {published
             ? "Published course details are shown. Trading involves risk."
             : "Preview collection. Course details and prices are illustrative."}
         </p>
       </section>
-
       <section className="why-section container" id="why">
         <div className="eyebrow">WHY INDIANXTRADE</div>
         <h2>
@@ -304,33 +255,24 @@ export default function HomePage({
           <span>you can trust.</span>
         </h2>
         <div className="why-grid">
-          {[
-            {
-              n: "01",
-              t: "Learn in context",
-              d: "Understand the story behind the chart, not just the pattern in front of you.",
-            },
-            {
-              n: "02",
-              t: "Practice with purpose",
-              d: "Work through real examples and exercises designed to sharpen your decisions.",
-            },
-            {
-              n: "03",
-              t: "Respect the risk",
-              d: "Put position sizing, psychology and review at the centre of your process.",
-            },
-          ].map((item) => (
-            <article key={item.n}>
-              <b>{item.n}</b>
-              <h3>{item.t}</h3>
-              <p>{item.d}</p>
-              <ArrowUpRight size={18} />
-            </article>
-          ))}
+          {pillars.map((item) => {
+            const Icon = item.icon;
+            return (
+              <article key={item.n}>
+                <div className="why-card-top">
+                  <b>{item.n}</b>
+                  <span className="why-icon-badge" aria-hidden="true">
+                    <Icon size={18} weight="duotone" />
+                  </span>
+                </div>
+                <h3>{item.t}</h3>
+                <p>{item.d}</p>
+                <ArrowUpRight size={18} weight="bold" aria-hidden="true" />
+              </article>
+            );
+          })}
         </div>
       </section>
-
       {content?.genuineTestimonialsConfirmed && content.testimonials.length > 0 && (
         <section className="testimonials-modern container">
           <div className="eyebrow">LEARNER PERSPECTIVES</div>
@@ -351,7 +293,6 @@ export default function HomePage({
           </div>
         </section>
       )}
-
       <section className="landing-faq container" id="faq">
         <div>
           <div className="eyebrow">A FEW USEFUL ANSWERS</div>
@@ -362,12 +303,11 @@ export default function HomePage({
           </h2>
           <p>Language, access, refunds and everything you should know before choosing a course.</p>
           <Link href="/contact" className="text-link">
-            Have another question? <ArrowUpRight size={18} />
+            Have another question? <ArrowUpRight size={18} weight="bold" aria-hidden="true" />
           </Link>
         </div>
         <Faq items={content?.faqs?.length ? content.faqs : undefined} />
       </section>
-
       <section className="landing-close container">
         <div className="eyebrow">YOUR LEARNING JOURNEY STARTS HERE</div>
         <h2>
@@ -384,10 +324,9 @@ export default function HomePage({
           className="button button-primary"
           href={user ? "/dashboard?view=explore" : "#courses"}
         >
-          Find your starting point <ArrowUpRight size={19} />
+          Find your starting point <ArrowUpRight size={19} weight="bold" aria-hidden="true" />
         </Link>
       </section>
-
       <p className="risk-disclaimer container">
         Trading involves risk. Course content is for education only. No outcome is promised or
         implied.
