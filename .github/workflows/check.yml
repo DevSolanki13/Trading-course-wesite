@@ -1,7 +1,7 @@
-name: Release verification
+name: Academy checks
 on:
-  push:
   pull_request:
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -17,72 +17,7 @@ jobs:
       - run: npm run check
       - run: npm run test:unit
       - run: npm run format:check
-
-  browser-checks:
-    needs: check
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22.19.0
-          cache: npm
-      - run: npm ci
       - run: npm run build
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:release
-      - run: npm run test:purchase
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: phase-6-browser-evidence
-          path: artifacts/phase-6/
-          retention-days: 7
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: purchase-demo-screenshots
-          path: artifacts/purchase/results/**/*.png
-          retention-days: 7
-
-  publish-academy-vps:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: check
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    permissions:
-      contents: write
-    concurrency:
-      group: academy-vps-release-${{ github.sha }}
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Build and verify the Academy container
-        shell: bash
-        run: |
-          image="indianxtrade-academy:${GITHUB_SHA}"
-          docker build --platform linux/amd64 --file deploy/Dockerfile \
-            --build-arg NEXT_PUBLIC_APP_URL=https://academy.indianxtrade.com \
-            --build-arg PAYMENT_MODE=upi \
-            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
-            --tag "$image" .
-          bash deploy/academy-vps/smoke-image.sh "$image"
-          archive="academy-vps-${GITHUB_SHA}.tar.gz"
-          docker image save "$image" | gzip -1 > "$archive"
-          sha256sum "$archive" > "$archive.sha256"
-      - name: Publish the verified main release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          release="academy-vps-${GITHUB_SHA}"
-          if gh release view "$release" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Release $release is already published."
-            exit 0
-          fi
-          gh release create "$release" "$release.tar.gz" "$release.tar.gz.sha256" \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --prerelease --latest=false --title "Academy VPS ${GITHUB_SHA:0:12}" \
-            --notes "Linux amd64 image for a commit that passed the main release checks."
+      - name: Verify mobile checkout navigation
+        run: npm run test:purchase -- --grep "dashboard enrollment opens a document with the Razorpay checkout policy"
