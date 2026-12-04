@@ -7,7 +7,6 @@ import {
   ArrowRight,
   ArrowLeft,
   ShieldCheck,
-  Envelope,
   Eye,
   EyeSlash,
   CircleNotch,
@@ -15,9 +14,8 @@ import {
 import { BullMark } from "@/frontend/components/bull-mark";
 import "@/frontend/styles/auth.css";
 
-export function AdminDirectTerminal() {
+export function AdminDirectTerminal({ next = "/admin" }: { next?: string }) {
   const [secretKey, setSecretKey] = useState("");
-  const [email, setEmail] = useState("");
   const [remember, setRemember] = useState(true);
   const [showKey, setShowKey] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -27,7 +25,7 @@ export function AdminDirectTerminal() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!secretKey.trim()) {
-      setError("Please enter the Admin Secret Key.");
+      setError("Please enter the Admin Secret Passkey.");
       return;
     }
 
@@ -36,13 +34,13 @@ export function AdminDirectTerminal() {
     setSuccessMsg("");
 
     try {
-      const res = await fetch("/api/auth/admin-direct-login", {
+      const res = await fetch("/api/auth/admin-passkey-login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           secretKey: secretKey.trim(),
-          email: email.trim() || undefined,
           remember,
+          next,
         }),
       });
 
@@ -102,8 +100,7 @@ export function AdminDirectTerminal() {
 
           {/* Subtitle */}
           <p className="admin-terminal-desc">
-            Enter your secret key to directly access the control workspace. No Google sign-in
-            required.
+            Enter your secret passkey to unlock the administrator workspace.
           </p>
         </div>
 
@@ -152,18 +149,19 @@ export function AdminDirectTerminal() {
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} style={{ display: "grid", gap: "20px" }}>
-          {/* Secret Key Input */}
+          {/* Secret Passkey Input */}
           <div style={{ textAlign: "left" }}>
             <label htmlFor="admin-key" className="admin-terminal-label">
-              Admin Secret Key *
+              Admin Secret Passkey *
             </label>
             <div style={{ position: "relative" }}>
               <input
                 id="admin-key"
+                name="secretKey"
                 type={showKey ? "text" : "password"}
                 value={secretKey}
                 onChange={(e) => setSecretKey(e.target.value)}
-                placeholder="Enter secret key…"
+                placeholder="Enter secret passkey…"
                 autoFocus
                 required
                 className="admin-terminal-input"
@@ -205,52 +203,6 @@ export function AdminDirectTerminal() {
               >
                 {showKey ? <EyeSlash size={18} /> : <Eye size={18} />}
               </button>
-            </div>
-          </div>
-
-          {/* Admin Email (Optional) */}
-          <div style={{ textAlign: "left" }}>
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "baseline",
-                marginBottom: "8px",
-              }}
-            >
-              <label
-                htmlFor="admin-email"
-                className="admin-terminal-label"
-                style={{ marginBottom: 0 }}
-              >
-                Admin Email{" "}
-                <span style={{ textTransform: "none", fontWeight: 400, opacity: 0.7 }}>
-                  (optional)
-                </span>
-              </label>
-              <span className="admin-terminal-subtext">Defaults to primary admin</span>
-            </div>
-            <div style={{ position: "relative" }}>
-              <input
-                id="admin-email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="Leave blank to use primary admin"
-                className="admin-terminal-input"
-              />
-              <Envelope
-                size={18}
-                color="currentColor"
-                style={{
-                  position: "absolute",
-                  left: "14px",
-                  top: "50%",
-                  transform: "translateY(-50%)",
-                  pointerEvents: "none",
-                  opacity: 0.5,
-                }}
-              />
             </div>
           </div>
 

@@ -51,6 +51,15 @@ export function AdminProfilePanel({ user, onProfileUpdated }: AdminProfilePanelP
   const [showConfirm, setShowConfirm] = useState(false);
   const [updatingPassword, setUpdatingPassword] = useState(false);
 
+  // Admin Login Passkey state
+  const [usingDbPasskey, setUsingDbPasskey] = useState<boolean | null>(null);
+  const [currentPasskey, setCurrentPasskey] = useState("");
+  const [newPasskey, setNewPasskey] = useState("");
+  const [confirmPasskey, setConfirmPasskey] = useState("");
+  const [showCurrentPasskey, setShowCurrentPasskey] = useState(false);
+  const [showNewPasskey, setShowNewPasskey] = useState(false);
+  const [updatingPasskey, setUpdatingPasskey] = useState(false);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Listen to avatar updates from other tabs/components
@@ -172,6 +181,61 @@ export function AdminProfilePanel({ user, onProfileUpdated }: AdminProfilePanelP
       toast.error(err instanceof Error ? err.message : "Password update failed.");
     } finally {
       setUpdatingPassword(false);
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/admin-passkey")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (active && data && typeof data.usingDatabasePasskey === "boolean") {
+          setUsingDbPasskey(data.usingDatabasePasskey);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleUpdatePasskey = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentPasskey.trim()) {
+      toast.error("Please enter your current passkey.");
+      return;
+    }
+    if (newPasskey.length < 8) {
+      toast.error("New passkey must be at least 8 characters.");
+      return;
+    }
+    if (newPasskey !== confirmPasskey) {
+      toast.error("New passkeys do not match.");
+      return;
+    }
+
+    setUpdatingPasskey(true);
+    try {
+      const res = await fetch("/api/auth/change-admin-passkey", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          currentPasskey: currentPasskey.trim(),
+          newPasskey,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Passkey update failed.");
+
+      setUsingDbPasskey(true);
+      setCurrentPasskey("");
+      setNewPasskey("");
+      setConfirmPasskey("");
+      toast.success(data.message || "Admin login passkey updated!");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Passkey update failed.");
+    } finally {
+      setUpdatingPasskey(false);
     }
   };
 
@@ -398,8 +462,169 @@ export function AdminProfilePanel({ user, onProfileUpdated }: AdminProfilePanelP
           </article>
         </div>
 
-        {/* Right Column: Password Change & Security */}
+        {/* Right Column: Admin Passkey, Password Change & Security */}
         <div style={{ display: "grid", gap: "22px" }}>
+          {/* Admin Login Passkey Card */}
+          <article className="admin-panel">
+            <h3 style={{ display: "flex", alignItems: "center", gap: "10px", fontSize: "17px" }}>
+              <ShieldCheck size={20} color="var(--accent)" /> Admin Login Passkey
+            </h3>
+            <p style={{ margin: "0 0 12px" }}>
+              Change the secret passkey used to sign into <code>/admin/login</code> anytime. Stored
+              hashed in PostgreSQL (overrides any initial <code>.env</code> key).
+            </p>
+            {usingDbPasskey !== null && (
+              <p
+                style={{
+                  margin: "0 0 18px",
+                  fontSize: "12px",
+                  color: usingDbPasskey ? "var(--accent)" : "var(--muted)",
+                }}
+              >
+                Status:{" "}
+                <strong>
+                  {usingDbPasskey
+                    ? "Custom database passkey active"
+                    : "Using initial .env fallback — set a custom passkey below"}
+                </strong>
+              </p>
+            )}
+
+            <form onSubmit={handleUpdatePasskey} style={{ display: "grid", gap: "16px" }}>
+              <div>
+                <label className="admin-field-label" htmlFor="current-passkey">
+                  Current Passkey
+                </label>
+                <div style={{ position: "relative" }}>
+                  <input
+                    id="current-passkey"
+                    type={showCurrentPasskey ? "text" : "password"}
+                    value={currentPasskey}
+                    onChange={(e) => setCurrentPasskey(e.target.value)}
+                    placeholder="Enter current passkey"
+                    required
+                    style={{
+                      width: "100%",
+                      minHeight: "42px",
+                      padding: "10px 40px 10px 14px",
+                      borderRadius: "8px",
+                      border: "1px solid var(--line)",
+                      background: "var(--background)",
+                      color: "var(--foreground)",
+                      fontSize: "13px",
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowCurrentPasskey((p) => !p)}
+                    style={{
+                      position: "absolute",
+                      right: "12px",
+                      top: "12px",
+                      background: "none",
+                      border: "none",
+                      color: "var(--muted)",
+                      cursor: "pointer",
+                      padding: 0,
+                    }}
+                    aria-label={
+                      showCurrentPasskey ? "Hide current passkey" : "Show current passkey"
+                    }
+                  >
+                    {showCurrentPasskey ? <EyeSlash size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="admin-field-label" htmlFor="new-passkey">
+                  New Passkey
+                </label>
+                <div style={{ position: "relative" }}>
+                  <input
+                    id="new-passkey"
+                    type={showNewPasskey ? "text" : "password"}
+                    value={newPasskey}
+                    onChange={(e) => setNewPasskey(e.target.value)}
+                    placeholder="At least 8 characters"
+                    required
+                    minLength={8}
+                    maxLength={128}
+                    style={{
+                      width: "100%",
+                      minHeight: "42px",
+                      padding: "10px 40px 10px 14px",
+                      borderRadius: "8px",
+                      border: "1px solid var(--line)",
+                      background: "var(--background)",
+                      color: "var(--foreground)",
+                      fontSize: "13px",
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPasskey((p) => !p)}
+                    style={{
+                      position: "absolute",
+                      right: "12px",
+                      top: "12px",
+                      background: "none",
+                      border: "none",
+                      color: "var(--muted)",
+                      cursor: "pointer",
+                      padding: 0,
+                    }}
+                    aria-label={showNewPasskey ? "Hide new passkey" : "Show new passkey"}
+                  >
+                    {showNewPasskey ? <EyeSlash size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="admin-field-label" htmlFor="confirm-passkey">
+                  Confirm New Passkey
+                </label>
+                <input
+                  id="confirm-passkey"
+                  type={showNewPasskey ? "text" : "password"}
+                  value={confirmPasskey}
+                  onChange={(e) => setConfirmPasskey(e.target.value)}
+                  placeholder="Repeat new passkey"
+                  required
+                  minLength={8}
+                  maxLength={128}
+                  style={{
+                    width: "100%",
+                    minHeight: "42px",
+                    padding: "10px 14px",
+                    borderRadius: "8px",
+                    border: "1px solid var(--line)",
+                    background: "var(--background)",
+                    color: "var(--foreground)",
+                    fontSize: "13px",
+                  }}
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="button button-primary"
+                disabled={updatingPasskey}
+                style={{ justifySelf: "start", marginTop: "8px", gap: "8px" }}
+              >
+                {updatingPasskey ? (
+                  <span>Updating…</span>
+                ) : (
+                  <>
+                    <Check size={16} />
+                    <span>Update Admin Passkey</span>
+                  </>
+                )}
+              </button>
+            </form>
+          </article>
+
           {/* Change Password Card */}
           <article className="admin-panel">
             <h3 style={{ display: "flex", alignItems: "center", gap: "10px", fontSize: "17px" }}>

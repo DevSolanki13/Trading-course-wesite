@@ -9,6 +9,9 @@ import {
   localRateLimit,
   localUpdateProfile,
   localUpdatePassword,
+  localPasskeyStatus,
+  localPasskeySignIn,
+  localUpdateAdminPasskey,
   LOCAL_SESSION_COOKIE,
 } from "./auth";
 import { AuthError, appOrigin, body, failure, json, sameOrigin } from "../auth/http";
@@ -42,6 +45,8 @@ export async function localAuthRequest(request: Request) {
         return json({ authenticated: !!user, localDemo: true, role: user?.role });
       if (action === "me" && user)
         return json({ user: { ...user, aal: "local-demo" }, localDemo: true });
+      if (action === "admin-passkey" && user?.role === "admin")
+        return json(await localPasskeyStatus());
       return json({ error: "Please sign in to continue." }, 401);
     }
     purchaseOrigin(request);
@@ -92,6 +97,37 @@ export async function localAuthRequest(request: Request) {
         .parse(await body(request));
       await localUpdatePassword(user.id, input.currentPassword, input.password);
       return json({ message: "Password updated successfully." });
+    }
+    if (request.method === "POST" && action === "admin-passkey-login") {
+      const input = z
+        .object({
+          secretKey: z.string().min(1).max(128),
+          remember: z.boolean().default(false),
+          next: z.string().optional(),
+        })
+        .strict()
+        .parse(await body(request));
+      const token = await localPasskeySignIn(input.secretKey, input.remember);
+      jar.set(LOCAL_SESSION_COOKIE, token, cookiePolicy(input.remember));
+      const nextPath = safeNext(input.next);
+      return json({
+        redirect: nextPath.startsWith("/admin") ? nextPath : "/admin",
+        message: "Admin access granted. Entering workspace…",
+      });
+    }
+    if (request.method === "POST" && action === "change-admin-passkey") {
+      const user = await localSession(jar.get(LOCAL_SESSION_COOKIE)?.value);
+      if (!user || user.role !== "admin")
+        throw new AuthError(403, "Administrator access is required.");
+      const input = z
+        .object({
+          currentPasskey: z.string().max(128).optional(),
+          newPasskey: z.string().min(8).max(128),
+        })
+        .strict()
+        .parse(await body(request));
+      await localUpdateAdminPasskey(input.currentPasskey || "", input.newPasskey);
+      return json({ ok: true, usingDatabasePasskey: true, message: "Admin passkey updated." });
     }
     if (!["login", "signup"].includes(action))
       return json(

@@ -197,7 +197,7 @@ after(async () => {
 beforeEach(async () => {
   getCookieJar().clear();
   await pglite.exec(
-    "TRUNCATE TABLE public.auth_rate_limits, public.audit_log, public.device_sessions, public.refresh_tokens, auth.sessions, public.auth_credentials, public.profiles, auth.users CASCADE",
+    "TRUNCATE TABLE public.admin_passkey, public.auth_rate_limits, public.audit_log, public.device_sessions, public.refresh_tokens, auth.sessions, public.auth_credentials, public.profiles, auth.users CASCADE",
   );
   process.env = {
     ...prevEnv,
@@ -551,4 +551,80 @@ test("valid admin/support login sets verified HMAC cookie and non-admin login cl
   );
   assert.equal(studentLogin.status, 200);
   assert.equal(getCookieJar().has(ADMIN_KEY_COOKIE), false);
+});
+
+test("passkey-only admin login works without email/password and DB passkey overrides .env fallback", async () => {
+  const adminEmail = `passkey-admin-${randomUUID()}@example.test`;
+  const adminId = await createConfirmedUser({
+    email: adminEmail,
+    password: "UnusedRandomPassword123",
+    role: "admin",
+  });
+
+  // 1. Wrong passkeys hit 429 RATE_LIMITED after 5 attempts
+  for (let i = 0; i < 5; i++) {
+    const badRes = await authRequest(
+      jsonPost("admin-passkey-login", { secretKey: `wrong-key-${i}` }, "203.0.113.50"),
+    );
+    assert.equal(badRes.status, 401);
+  }
+  const throttled = await authRequest(
+    jsonPost("admin-passkey-login", { secretKey: STRONG_ADMIN_KEY }, "203.0.113.50"),
+  );
+  assert.equal(throttled.status, 429);
+
+  // 2. Initial .env fallback works before custom DB passkey is set, granting immediate aal2 access
+  const envLogin = await authRequest(
+    jsonPost(
+      "admin-passkey-login",
+      { secretKey: STRONG_ADMIN_KEY, remember: false },
+      "203.0.113.51",
+    ),
+  );
+  assert.equal(envLogin.status, 200);
+  assert.equal(((await envLogin.json()) as { redirect?: string }).redirect, "/admin");
+  const ctx1 = await privileged(true);
+  assert.equal(ctx1.user.id, adminId);
+
+  const statusBefore = (await (await authRequest(getReq("admin-passkey"))).json()) as {
+    usingDatabasePasskey: boolean;
+  };
+  assert.equal(statusBefore.usingDatabasePasskey, false);
+
+  // 3. Admin changes passkey in DB; .env key stops working immediately and new DB passkey works
+  const customPasskey = "BrandNewAdminPasskey2026!";
+  const changeWrongCurrent = await authRequest(
+    jsonPost(
+      "change-admin-passkey",
+      { currentPasskey: "WrongCurrentKey", newPasskey: customPasskey },
+      "203.0.113.52",
+    ),
+  );
+  assert.equal(changeWrongCurrent.status, 401);
+
+  const changeOk = await authRequest(
+    jsonPost(
+      "change-admin-passkey",
+      { currentPasskey: STRONG_ADMIN_KEY, newPasskey: customPasskey },
+      "203.0.113.53",
+    ),
+  );
+  assert.equal(changeOk.status, 200);
+  assert.equal(
+    ((await changeOk.json()) as { usingDatabasePasskey?: boolean }).usingDatabasePasskey,
+    true,
+  );
+
+  getCookieJar().clear();
+  const oldEnvAttempt = await authRequest(
+    jsonPost("admin-passkey-login", { secretKey: STRONG_ADMIN_KEY }, "203.0.113.54"),
+  );
+  assert.equal(oldEnvAttempt.status, 401);
+
+  const newDbAttempt = await authRequest(
+    jsonPost("admin-passkey-login", { secretKey: customPasskey, remember: true }, "203.0.113.55"),
+  );
+  assert.equal(newDbAttempt.status, 200);
+  const ctx2 = await privileged(true);
+  assert.equal(ctx2.user.id, adminId);
 });

@@ -123,6 +123,44 @@ export function isValidAdminSecretKey(providedKey: string): boolean {
   return timingSafeSecretEqual(providedKey, expected);
 }
 
+async function getStoredAdminPasskeyHash(): Promise<string | null> {
+  const pool = getPostgresPool();
+  try {
+    const res = await pool.query<{ passkey_hash: string }>(
+      "SELECT passkey_hash FROM public.admin_passkey WHERE id = true LIMIT 1",
+    );
+    return res.rows[0]?.passkey_hash ?? null;
+  } catch (error) {
+    if ((error as { code?: string })?.code === "42P01") return null;
+    throw error;
+  }
+}
+
+export async function verifyAdminPasskey(providedKey: string): Promise<boolean> {
+  if (!providedKey) return false;
+  const storedHash = await getStoredAdminPasskeyHash();
+  if (storedHash) {
+    return verifyPassword(providedKey, storedHash);
+  }
+  return isValidAdminSecretKey(providedKey);
+}
+
+async function findPrimaryAdminAccount(): Promise<AuthAccountRow | null> {
+  const pool = getPostgresPool();
+  const res = await pool.query<AuthAccountRow>(
+    `SELECT u.id, u.email, u.email_confirmed_at, u.raw_user_meta_data,
+            c.password_hash, c.google_sub, c.totp_secret_encrypted, c.totp_enabled,
+            p.role, p.full_name, p.phone, p.blocked
+     FROM auth.users u
+     JOIN public.profiles p ON p.id = u.id
+     LEFT JOIN public.auth_credentials c ON c.user_id = u.id
+     WHERE p.role = 'admin' AND p.blocked = false AND u.email_confirmed_at IS NOT NULL
+     ORDER BY p.created_at ASC, u.id ASC
+     LIMIT 1`,
+  );
+  return res.rows[0] ?? null;
+}
+
 type AuthAccountRow = {
   id: string;
   email: string;
@@ -317,6 +355,11 @@ export async function authRequest(request: Request) {
           factors: data?.totp_enabled ? [{ id: context.user.id, name: "Authenticator" }] : [],
         });
       }
+      if (action === "admin-passkey") {
+        await privileged(true);
+        const storedHash = await getStoredAdminPasskeyHash();
+        return json({ usingDatabasePasskey: Boolean(storedHash) });
+      }
       return json({ error: "Not found" }, 404);
     }
 
@@ -453,10 +496,109 @@ export async function authRequest(request: Request) {
       });
     }
 
+    if (action === "admin-passkey-login") {
+      const input = parse(
+        z
+          .object({
+            secretKey: z.string().min(1).max(128),
+            remember: z.boolean().default(false),
+            next: z.string().optional(),
+          })
+          .strict(),
+        await body(request),
+      );
+      await limit(request, "admin-key", "", 5, 900, { ipMax: 5 });
+
+      const valid = await verifyAdminPasskey(input.secretKey);
+      if (!valid) {
+        throw new AuthError(401, "Invalid Admin Passkey. Access denied.", "INVALID_SECRET_KEY");
+      }
+
+      const account = await findPrimaryAdminAccount();
+      if (!account || !account.email_confirmed_at || account.blocked || account.role !== "admin") {
+        throw new AuthError(
+          403,
+          "An active confirmed administrator account is required.",
+          "ADMIN_ACCOUNT_REQUIRED",
+        );
+      }
+
+      await setRemember(input.remember);
+      const session = await createUserSession({
+        userId: account.id,
+        email: account.email,
+        remember: input.remember,
+        aal: "aal2",
+      });
+
+      const store = await cookies();
+      setAuthSessionCookies(store, session.accessToken, session.refreshToken, input.remember);
+      setAdminKeyVerifiedCookie(store, account.id, session.sessionId, input.remember);
+
+      const context = await buildIdentityFromSession(
+        account.id,
+        account.email,
+        session.sessionId,
+        session.accessToken,
+        "aal2",
+      );
+      await admission(context, request);
+
+      const nextPath = safeNext(input.next);
+      return json({
+        redirect: nextPath.startsWith("/admin") ? nextPath : "/admin",
+        message: "Admin access granted. Entering workspace…",
+      });
+    }
+
+    if (action === "change-admin-passkey") {
+      const context = await privileged(true);
+      const input = parse(
+        z
+          .object({
+            currentPasskey: z.string().max(128).optional(),
+            newPasskey: z
+              .string()
+              .min(8, "New passkey must be at least 8 characters.")
+              .max(128, "New passkey must be at most 128 characters."),
+          })
+          .strict(),
+        await body(request),
+      );
+      await limit(request, "admin-passkey-change", context.user.id, 5, 900, { ipMax: 10 });
+
+      const currentValid = await verifyAdminPasskey(input.currentPasskey || "");
+      if (!currentValid) {
+        throw new AuthError(401, "Current admin passkey is incorrect.", "INVALID_SECRET_KEY");
+      }
+
+      const nextHash = await hashPassword(input.newPasskey, 12);
+      const pool = getPostgresPool();
+      await pool.query(
+        `INSERT INTO public.admin_passkey(id, passkey_hash, updated_at)
+         VALUES (true, $1, now())
+         ON CONFLICT (id) DO UPDATE
+           SET passkey_hash = EXCLUDED.passkey_hash,
+               updated_at = EXCLUDED.updated_at`,
+        [nextHash],
+      );
+      await pool.query(
+        `INSERT INTO public.audit_log(actor_id, action, target_type, target_id, details)
+         VALUES ($1, 'admin_passkey_updated', 'security', $2, '{}'::jsonb)`,
+        [context.user.id, context.user.id],
+      );
+
+      return json({
+        ok: true,
+        usingDatabasePasskey: true,
+        message: "Admin login passkey updated.",
+      });
+    }
+
     if (action === "verify-admin-key") {
       const input = parse(z.object({ secretKey: z.string().min(1) }).strict(), await body(request));
       await limit(request, "admin-key", "", 5, 900, { ipMax: 5 });
-      if (!isValidAdminSecretKey(input.secretKey)) {
+      if (!(await verifyAdminPasskey(input.secretKey))) {
         throw new AuthError(401, "Invalid Admin Secret Key. Access denied.", "INVALID_SECRET_KEY");
       }
       return json({ valid: true, message: "Admin Secret Key verified." });
@@ -479,7 +621,7 @@ export async function authRequest(request: Request) {
       await limit(request, "login", input.email, 10, 900, { ipMax: 60 });
       if (input.admin) {
         await limit(request, "admin-key", input.email, 5, 900, { ipMax: 5 });
-        if (!isValidAdminSecretKey(input.secretKey || "")) {
+        if (!(await verifyAdminPasskey(input.secretKey || ""))) {
           throw new AuthError(
             401,
             "Invalid Admin Secret Key. Staff sign-in denied.",

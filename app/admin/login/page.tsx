@@ -1,4 +1,3 @@
-import AuthPage from "@/frontend/pages/auth-page";
 import { AdminDirectTerminal } from "@/frontend/components/admin/admin-direct-terminal";
 
 export const metadata = {
@@ -13,15 +12,6 @@ export default async function AdminLogin({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const query = await searchParams;
-  const allowDirect =
-    query.direct === "1" &&
-    process.env.NODE_ENV !== "production" &&
-    process.env.ENABLE_AGENT_DIRECT_LOGIN === "true";
-
-  if (allowDirect) {
-    return <AdminDirectTerminal />;
-  }
-
   const next =
     typeof query.redirect === "string"
       ? query.redirect
@@ -29,5 +19,5 @@ export default async function AdminLogin({
         ? query.next
         : "/admin";
 
-  return <AuthPage mode="login" admin next={next} />;
+  return <AdminDirectTerminal next={next} />;
 }
