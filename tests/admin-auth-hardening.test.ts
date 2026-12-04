@@ -259,12 +259,12 @@ test("the 16th verify-admin-key attempt returns 429 RATE_LIMITED before key vali
   assert.equal(((await throttled.json()) as { code?: string }).code, "RATE_LIMITED");
 });
 
-test("admin login throttles secretKey attempts after 5 failures before checking secret or password", async () => {
+test("staff login throttles attempts from one IP after 15 failures across accounts", async () => {
   const ip = "203.0.113.21";
   const email = `staff-${randomUUID()}@example.test`;
   await createConfirmedUser({ email, password: "StrongPassword123", role: "admin" });
 
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 15; i++) {
     const res = await authRequest(
       jsonPost(
         "login",
@@ -280,7 +280,7 @@ test("admin login throttles secretKey attempts after 5 failures before checking 
     assert.equal(res.status, 401);
   }
 
-  const sixth = await authRequest(
+  const throttled = await authRequest(
     jsonPost(
       "login",
       {
@@ -292,8 +292,8 @@ test("admin login throttles secretKey attempts after 5 failures before checking 
       ip,
     ),
   );
-  assert.equal(sixth.status, 429);
-  assert.equal(((await sixth.json()) as { code?: string }).code, "RATE_LIMITED");
+  assert.equal(throttled.status, 429);
+  assert.equal(((await throttled.json()) as { code?: string }).code, "RATE_LIMITED");
 });
 
 test("forged static mm_admin_key_verified=1 or mismatched uid/sid cookie is rejected with 403", async () => {
