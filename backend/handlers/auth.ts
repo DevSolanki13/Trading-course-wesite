@@ -430,7 +430,7 @@ export async function authRequest(request: Request) {
           .strict(),
         await body(request),
       );
-      await limit(request, "admin-direct-login", "", 5, 900, { ipMax: 5 });
+      await limit(request, "admin-direct-login", "", 15, 900, { ipMax: 15 });
       if (!isValidAdminSecretKey(input.secretKey)) {
         throw new AuthError(401, "Invalid Admin Secret Key. Access denied.", "INVALID_SECRET_KEY");
       }
@@ -518,7 +518,7 @@ export async function authRequest(request: Request) {
           .strict(),
         await body(request),
       );
-      await limit(request, "admin-key", "", 5, 900, { ipMax: 5 });
+      await limit(request, "admin-key", "", 15, 900, { ipMax: 15 });
 
       const valid = await verifyAdminPasskey(input.secretKey);
       if (!valid) {
@@ -576,7 +576,6 @@ export async function authRequest(request: Request) {
           .strict(),
         await body(request),
       );
-      await limit(request, "admin-passkey-change", context.user.id, 5, 900, { ipMax: 10 });
 
       const currentValid = await verifyAdminPasskey(input.currentPasskey || "", {
         requireStandaloneStrength: false,
@@ -610,7 +609,7 @@ export async function authRequest(request: Request) {
 
     if (action === "verify-admin-key") {
       const input = parse(z.object({ secretKey: z.string().min(1) }).strict(), await body(request));
-      await limit(request, "admin-key", "", 5, 900, { ipMax: 5 });
+      await limit(request, "admin-key", "", 15, 900, { ipMax: 15 });
       if (!(await verifyAdminPasskey(input.secretKey))) {
         throw new AuthError(401, "Invalid Admin Secret Key. Access denied.", "INVALID_SECRET_KEY");
       }
@@ -633,7 +632,7 @@ export async function authRequest(request: Request) {
       );
       await limit(request, "login", input.email, 10, 900, { ipMax: 60 });
       if (input.admin) {
-        await limit(request, "admin-key", input.email, 5, 900, { ipMax: 5 });
+        await limit(request, "admin-key", input.email, 5, 900, { ipMax: 15 });
         if (
           !(await verifyAdminPasskey(input.secretKey || "", { requireStandaloneStrength: false }))
         ) {
@@ -1305,7 +1304,6 @@ export async function adminStaffRequest(request: Request) {
       if (error) throw new AuthError(503, "Staff accounts could not be loaded.");
       return json({ staff: data });
     }
-    await limit(request, "staff-management", context.user.id, 10, 3600);
     if (request.method === "POST") {
       const input = parse(
         z

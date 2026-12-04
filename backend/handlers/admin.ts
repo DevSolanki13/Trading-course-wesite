@@ -4,7 +4,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { privileged, audit } from "../auth/session";
-import { AuthError, body, failure, json, limit, sameOrigin } from "../auth/http";
+import { AuthError, body, failure, json, sameOrigin } from "../auth/http";
 import { operationSchemas, type AdminAction } from "../admin/validation";
 import { databaseError, getCourse, orderQuery, overview } from "../admin/data";
 import { pageNumber, csvRows } from "../admin/policy";
@@ -849,9 +849,7 @@ export async function adminRequest(request: Request) {
       throw new AuthError(404, "Admin resource not found.");
     }
     if (request.method !== "POST") throw new AuthError(405, "Method not allowed.");
-    await limit(request, "admin-mutation", context.user.id, 100, 60);
     if (action === "upi-check") {
-      await limit(request, "admin-upi-check", context.user.id, 20, 60);
       const input = parse(z.object({ id: uuid }).strict(), await body(request));
       const order = await context.admin
         .from("orders")
@@ -866,7 +864,6 @@ export async function adminRequest(request: Request) {
       return json(result);
     }
     if (action === "upi-manual-approve") {
-      await limit(request, "admin-upi-approve", context.user.id, 10, 60);
       const input = parse(
         z
           .object({
@@ -898,7 +895,6 @@ export async function adminRequest(request: Request) {
         z.object({ title: z.string().trim().min(2).max(180) }).strict(),
         await body(request),
       );
-      await limit(request, "video-upload", context.user.id, 20, 3600);
       const upload = await videoUpload(input.title);
       await audit(context, "video_upload_prepared", upload.videoId);
       return json(upload);
