@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
+import { PaymentLink } from "./payment-link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -755,12 +756,12 @@ export function StudentDashboard({
                                 </span>
                               </button>
                             ) : (
-                              <Link
+                              <PaymentLink
                                 className="button button-primary button-sm"
                                 href={`/checkout/${featuredCourse.slug}`}
                               >
                                 Renew access
-                              </Link>
+                              </PaymentLink>
                             )}
                           </div>
                         </aside>
@@ -934,13 +935,13 @@ export function StudentDashboard({
 
                                   <div className="student-course-card-footer">
                                     {isExpired ? (
-                                      <Link
+                                      <PaymentLink
                                         className="button button-primary button-sm"
                                         style={{ width: "100%", justifyContent: "center" }}
                                         href={`/checkout/${course.slug}`}
                                       >
                                         Renew course access
-                                      </Link>
+                                      </PaymentLink>
                                     ) : (
                                       <button
                                         type="button"

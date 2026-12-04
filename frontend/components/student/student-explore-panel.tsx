@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import Link from "next/link";
+import { PaymentLink } from "../payment-link";
 import {
   MagnifyingGlass,
   Check,
@@ -463,7 +463,7 @@ export function StudentExplorePanel({
                     </button>
                   ) : (
                     <>
-                      <Link
+                      <PaymentLink
                         className="button button-primary"
                         style={{
                           width: "100%",
@@ -476,7 +476,7 @@ export function StudentExplorePanel({
                       >
                         <span>Enroll for ₹{priceInRupees.toLocaleString("en-IN")}</span>
                         <ArrowRight size={17} />
-                      </Link>
+                      </PaymentLink>
                       {previewLesson && (
                         <button
                           type="button"

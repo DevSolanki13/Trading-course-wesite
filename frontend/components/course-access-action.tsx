@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { PaymentLink } from "./payment-link";
 import { useAuth } from "./auth-provider";
 export function CourseAccessAction({
   slug,
@@ -57,9 +58,9 @@ export function CourseAccessAction({
 
   if (mobile)
     return demoEnabled ? (
-      <Link className="button button-primary" href={`/checkout/${slug || courseId}`}>
+      <PaymentLink className="button button-primary" href={`/checkout/${slug || courseId}`}>
         Buy now
-      </Link>
+      </PaymentLink>
     ) : (
       <button className="button button-primary" disabled>
         {paymentsUnavailable ? "Payments temporarily unavailable" : "Enrolment not open"}
@@ -68,9 +69,9 @@ export function CourseAccessAction({
   return (
     <>
       {demoEnabled ? (
-        <Link className="button button-primary" href={`/checkout/${slug || courseId}`}>
+        <PaymentLink className="button button-primary" href={`/checkout/${slug || courseId}`}>
           Buy now
-        </Link>
+        </PaymentLink>
       ) : (
         <button className="button button-primary" disabled>
           {paymentsUnavailable ? "Payments temporarily unavailable" : "Enrolment opens later"}

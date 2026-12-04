@@ -8,6 +8,38 @@ async function login(page: import("@playwright/test").Page) {
   await expect(page).toHaveURL(/\/dashboard(?:\?|$)/);
   await dismissOpeningVideo(page);
 }
+test("dashboard enrollment opens a document with the Razorpay checkout policy", async ({
+  page,
+}) => {
+  const slug = "advance-course-with-live-qna";
+  const checkoutPath = `/checkout/${slug}`;
+  await page.setViewportSize({ width: 440, height: 956 });
+  await login(page);
+  const dashboard = await openSite(page, "/dashboard");
+  expect(dashboard?.headers()["content-security-policy"]).not.toContain("https://api.razorpay.com");
+  await page
+    .getByRole("navigation", { name: "Student workspace navigation" })
+    .getByRole("button", { name: "Explore", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Advance course with Live QNA", exact: true }).click();
+  const enroll = page.getByRole("link", { name: /^Enroll for/ });
+  await expect(enroll).toHaveAttribute("href", checkoutPath);
+
+  const [checkout] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().resourceType() === "document" &&
+        new URL(response.url()).pathname === checkoutPath,
+      { timeout: 30000 },
+    ),
+    enroll.click(),
+  ]);
+  expect(checkout.ok()).toBe(true);
+  const policy = checkout.headers()["content-security-policy"];
+  expect(policy).toMatch(/frame-src[^;]+https:\/\/api\.razorpay\.com/);
+  expect(policy).toMatch(/connect-src[^;]+https:\/\/lumberjack\.razorpay\.com/);
+});
+
 test("Academy offers only UPI and refuses fallback payments without a configured bank relay", async ({
   page,
 }) => {

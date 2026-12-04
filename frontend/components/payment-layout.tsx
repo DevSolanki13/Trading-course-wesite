@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { PaymentLink } from "./payment-link";
 import {
   ArrowLeft,
   BookOpen,
@@ -276,9 +277,9 @@ export function PaymentHelp({ orderId }: { orderId?: string }) {
 }
 export function PaymentBack({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link className="ix-back" href={href}>
+    <PaymentLink className="ix-back" href={href}>
       <ArrowLeft size={17} aria-hidden="true" />
       {children}
-    </Link>
+    </PaymentLink>
   );
 }
