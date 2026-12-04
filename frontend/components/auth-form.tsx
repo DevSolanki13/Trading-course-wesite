@@ -35,6 +35,7 @@ export function AuthForm({
   const [message, setMessage] = useState(notice);
   const [google, setGoogle] = useState(false);
   const [demoHint, setDemoHint] = useState(false);
+  const [canonicalOrigin, setCanonicalOrigin] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showSecretKey, setShowSecretKey] = useState(false);
   const [showConfirmation, setShowConfirmation] = useState(false);
@@ -44,8 +45,10 @@ export function AuthForm({
     fetch("/api/auth/options")
       .then((response) => response.json())
       .then((data) => {
-        if (live) setGoogle(data.googleEnabled === true);
-        if (live) setDemoHint(data.demoLoginHint === true);
+        if (!live) return;
+        setGoogle(data.googleEnabled === true);
+        setDemoHint(data.demoLoginHint === true);
+        if (typeof data.appOrigin === "string") setCanonicalOrigin(data.appOrigin);
       })
       .catch(() => {});
     return () => {
@@ -143,7 +146,7 @@ export function AuthForm({
   async function googleSignIn() {
     setPending(true);
     setError("");
-    const canonicalApp = process.env.NEXT_PUBLIC_APP_URL?.trim();
+    const canonicalApp = canonicalOrigin.trim();
     if (typeof window !== "undefined" && canonicalApp) {
       try {
         const canonical = new URL(canonicalApp);

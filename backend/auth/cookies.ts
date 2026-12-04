@@ -1,6 +1,43 @@
-export function secureCookies() {
-  return process.env.NEXT_PUBLIC_APP_URL?.startsWith("https://") === true;
+export function isLocalOriginHost(hostname: string): boolean {
+  return hostname === "localhost" || hostname === "127.0.0.1";
 }
+
+export function runtimeAppUrl(
+  env: Record<string, string | undefined> = process.env,
+): string | undefined {
+  return env.APP_URL?.trim() || env["NEXT_PUBLIC_APP_URL"]?.trim() || undefined;
+}
+
+export function resolveRuntimeOrigin(
+  env: Record<string, string | undefined> = process.env,
+): string | undefined {
+  const configured = runtimeAppUrl(env);
+  if (!configured) return undefined;
+  try {
+    const url = new URL(configured);
+    if (
+      url.username ||
+      url.password ||
+      (url.protocol !== "https:" && (url.protocol !== "http:" || !isLocalOriginHost(url.hostname)))
+    ) {
+      return undefined;
+    }
+    return url.origin;
+  } catch {
+    return undefined;
+  }
+}
+
+export function secureCookies(env: Record<string, string | undefined> = process.env): boolean {
+  const configured = runtimeAppUrl(env);
+  if (!configured) return env.NODE_ENV === "production";
+  try {
+    return new URL(configured).protocol === "https:";
+  } catch {
+    return env.NODE_ENV === "production";
+  }
+}
+
 export function cookiePolicy(remember = false) {
   return {
     httpOnly: true,

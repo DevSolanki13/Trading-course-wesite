@@ -66,12 +66,21 @@ const genericEmail = {
 // Constant bcrypt dummy hash (~2b$10) so unknown-email login checks take similar time.
 const DUMMY_BCRYPT_HASH = "$2b$10$CwTycUXWue0Thq9StjUM0uJ8uX2Z6H8lS3N5Q7L1q9P0e2Z5V5eS.";
 
-async function options() {
+async function options(request?: Request) {
   const google =
     process.env.GOOGLE_OAUTH_CONFIGURED === "true" &&
     configuredValue(process.env.GOOGLE_CLIENT_ID) &&
     configuredValue(process.env.GOOGLE_CLIENT_SECRET);
-  return { googleEnabled: google };
+  let canonicalOrigin: string | undefined;
+  try {
+    canonicalOrigin = appOrigin(request);
+  } catch (error) {
+    if (process.env.NODE_ENV === "production") throw error;
+  }
+  return {
+    googleEnabled: google,
+    ...(canonicalOrigin ? { appOrigin: canonicalOrigin } : {}),
+  };
 }
 
 function timingSafeSecretEqual(candidate: string, expected: string): boolean {
@@ -226,7 +235,7 @@ export async function authRequest(request: Request) {
     const action = new URL(request.url).pathname.replace(/^\/api\/auth\//, "");
     if (request.method !== "GET") sameOrigin(request);
     if (request.method === "GET") {
-      if (action === "options") return json(await options());
+      if (action === "options") return json(await options(request));
       if (action === "callback") return oauthCallback(request);
       if (action === "status") {
         try {
@@ -722,7 +731,7 @@ export async function authRequest(request: Request) {
         await body(request),
       );
       await limit(request, "oauth", "", 30);
-      if (!(await options()).googleEnabled)
+      if (!(await options(request)).googleEnabled)
         throw new AuthError(
           503,
           "Google sign-in is not available yet. Use email and password.",

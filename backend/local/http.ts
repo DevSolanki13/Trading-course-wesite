@@ -11,39 +11,32 @@ import {
   localUpdatePassword,
   LOCAL_SESSION_COOKIE,
 } from "./auth";
-import { AuthError, body, failure, json } from "../auth/http";
+import { AuthError, appOrigin, body, failure, json, sameOrigin } from "../auth/http";
+import { cookiePolicy } from "../auth/cookies";
 import { safeNext } from "../auth/policy";
 import { ADMIN_KEY_COOKIE } from "../auth/standalone";
 export function purchaseOrigin(request: Request) {
-  const expected = process.env.NEXT_PUBLIC_APP_URL
-    ? new URL(process.env.NEXT_PUBLIC_APP_URL).origin
-    : new URL(request.url).origin;
-  const incoming = request.headers.get("origin");
-  if (incoming === expected) return;
-  try {
-    const a = new URL(incoming ?? ""),
-      b = new URL(expected);
-    if (
-      ["127.0.0.1", "localhost"].includes(a.hostname) &&
-      ["127.0.0.1", "localhost"].includes(b.hostname) &&
-      a.port === b.port &&
-      a.protocol === b.protocol
-    )
-      return;
-  } catch {}
-  throw new AuthError(403, "This request must come from the application.");
+  sameOrigin(request);
 }
 export async function localAuthRequest(request: Request) {
   try {
     const action = new URL(request.url).pathname.replace(/^\/api\/auth\//, "");
     const jar = await cookies();
     if (request.method === "GET") {
-      if (action === "options")
+      if (action === "options") {
+        let canonicalOrigin: string | undefined;
+        try {
+          canonicalOrigin = appOrigin(request);
+        } catch (error) {
+          if (process.env.NODE_ENV === "production") throw error;
+        }
         return json({
           googleEnabled: false,
           localDemo: true,
           demoLoginHint: process.env.NODE_ENV !== "production",
+          ...(canonicalOrigin ? { appOrigin: canonicalOrigin } : {}),
         });
+      }
       const user = await localSession(jar.get(LOCAL_SESSION_COOKIE)?.value);
       if (action === "status")
         return json({ authenticated: !!user, localDemo: true, role: user?.role });
@@ -142,13 +135,7 @@ export async function localAuthRequest(request: Request) {
       action === "signup"
         ? await localSignUp(input.name!, input.email, input.password)
         : await localSignIn(input.email, input.password, input.remember === true);
-    jar.set(LOCAL_SESSION_COOKIE, token, {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      path: "/",
-      ...(input.remember === true ? { maxAge: 2592000 } : {}),
-    });
+    jar.set(LOCAL_SESSION_COOKIE, token, cookiePolicy(input.remember === true));
     if (action === "signup" || !input.admin) {
       jar.delete(ADMIN_KEY_COOKIE);
     }

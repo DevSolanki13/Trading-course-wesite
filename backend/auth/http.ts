@@ -1,7 +1,10 @@
 import "server-only";
 import { createHmac } from "node:crypto";
 import { createPgAdminClient } from "../database/postgres";
-import { requireEnv } from "../config/env";
+import { configuredValue } from "../config/environment";
+import { isLocalOriginHost, resolveRuntimeOrigin, runtimeAppUrl } from "./cookies";
+
+export { runtimeAppUrl };
 
 export class AuthError extends Error {
   status: number;
@@ -12,31 +15,42 @@ export class AuthError extends Error {
     this.code = code;
   }
 }
-export function appOrigin(request?: Request) {
-  const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
+export function appOrigin(request?: Request): string {
+  const configured = runtimeAppUrl();
   if (configured) {
-    const url = new URL(configured);
-    if (url.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(url.hostname)) {
-      throw new AuthError(503, "Secure application URL is not configured.");
+    if (!configuredValue(configured)) {
+      throw new AuthError(
+        503,
+        "Secure application URL is not configured.",
+        "INSECURE_CONFIGURATION",
+      );
+    }
+    const resolved = resolveRuntimeOrigin();
+    if (!resolved) {
+      throw new AuthError(
+        503,
+        "Secure application URL is not configured.",
+        "INSECURE_CONFIGURATION",
+      );
     }
     // Always trust the configured canonical origin so spoofed Host/X-Forwarded-Host headers cannot poison links.
-    return url.origin;
+    return resolved;
+  }
+  if (process.env.NODE_ENV === "production") {
+    throw new AuthError(503, "Secure application URL is not configured.", "INSECURE_CONFIGURATION");
   }
   if (request) {
-    const forwardedHost = request.headers.get("x-forwarded-host");
-    const forwardedProto = request.headers.get("x-forwarded-proto") || "https";
-    if (forwardedHost && /^[a-z0-9.-]+(:\d+)?$/i.test(forwardedHost)) {
-      return `${forwardedProto}://${forwardedHost}`;
-    }
-    const host = request.headers.get("host");
-    if (host && !host.includes("localhost") && !host.includes("127.0.0.1")) {
-      return `https://${host}`;
-    }
+    try {
+      const reqUrl = new URL(request.url);
+      if (
+        reqUrl.protocol === "https:" ||
+        (reqUrl.protocol === "http:" && isLocalOriginHost(reqUrl.hostname))
+      ) {
+        return reqUrl.origin;
+      }
+    } catch {}
   }
-  const url = new URL(requireEnv("NEXT_PUBLIC_APP_URL"));
-  if (url.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(url.hostname))
-    throw new AuthError(503, "Secure application URL is not configured.");
-  return url.origin;
+  return "http://localhost:3000";
 }
 export function sameOrigin(request: Request) {
   const origin = request.headers.get("origin");
@@ -45,8 +59,8 @@ export function sameOrigin(request: Request) {
   try {
     const incoming = new URL(origin ?? "");
     if (
-      ["localhost", "127.0.0.1"].includes(expected.hostname) &&
-      ["localhost", "127.0.0.1"].includes(incoming.hostname) &&
+      isLocalOriginHost(expected.hostname) &&
+      isLocalOriginHost(incoming.hostname) &&
       incoming.protocol === expected.protocol &&
       incoming.port === expected.port
     )

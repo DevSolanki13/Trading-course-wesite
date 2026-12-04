@@ -1,49 +1,54 @@
 import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
+import { connection } from "next/server";
 import RootLayout from "@/frontend/layouts/root-layout";
 import { site } from "@/frontend/content/site";
 import { siteOrigin } from "@/frontend/lib/metadata";
 import { publicCatalog } from "@/backend/public/catalogue";
 import { isDiwaliThemeActive } from "@/shared/theme";
-export const metadata: Metadata = {
-  metadataBase: siteOrigin(),
-  title: {
-    default: "indianXtrade | Learn the process. Respect the risk.",
-    template: "indianXtrade | %s",
-  },
-  description: site.description,
-  icons: {
-    icon: [
-      {
-        url: "/favicon-dark.png",
-        type: "image/png",
-        sizes: "32x32",
-        media: "(prefers-color-scheme: dark)",
-      },
-      {
-        url: "/favicon-light.png",
-        type: "image/png",
-        sizes: "32x32",
-        media: "(prefers-color-scheme: light)",
-      },
-      {
-        url: "/favicon.ico",
-        sizes: "any",
-      },
-    ],
-    apple: [
-      {
-        url: "/apple-touch-icon.png",
-        sizes: "180x180",
-        type: "image/png",
-      },
-    ],
-  },
-  robots:
-    process.env.VERCEL_ENV === "production" && process.env.ALLOW_INDEXING === "true"
-      ? { index: true, follow: true }
-      : { index: false, follow: false },
-};
+
+export async function generateMetadata(): Promise<Metadata> {
+  await connection();
+  return {
+    metadataBase: siteOrigin(),
+    title: {
+      default: "indianXtrade | Learn the process. Respect the risk.",
+      template: "indianXtrade | %s",
+    },
+    description: site.description,
+    icons: {
+      icon: [
+        {
+          url: "/favicon-dark.png",
+          type: "image/png",
+          sizes: "32x32",
+          media: "(prefers-color-scheme: dark)",
+        },
+        {
+          url: "/favicon-light.png",
+          type: "image/png",
+          sizes: "32x32",
+          media: "(prefers-color-scheme: light)",
+        },
+        {
+          url: "/favicon.ico",
+          sizes: "any",
+        },
+      ],
+      apple: [
+        {
+          url: "/apple-touch-icon.png",
+          sizes: "180x180",
+          type: "image/png",
+        },
+      ],
+    },
+    robots:
+      process.env.VERCEL_ENV === "production" && process.env.ALLOW_INDEXING === "true"
+        ? { index: true, follow: true }
+        : { index: false, follow: false },
+  };
+}
 export default async function Layout({ children }: { children: React.ReactNode }) {
   const [headerList, cookieStore, catalog] = await Promise.all([
     headers(),

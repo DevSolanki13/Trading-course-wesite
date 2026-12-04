@@ -5,6 +5,7 @@ import { sharedUpiGateway } from "../payments/indianxtrade";
 import { reconcileGatewayPurchase } from "../purchase/upi-gateway";
 import { z } from "zod";
 import { AuthError, body, failure, json, limit } from "../auth/http";
+import { resolveRuntimeOrigin } from "../auth/cookies";
 import { purchaseOrigin } from "../local/http";
 import { localRateLimit } from "../local/auth";
 import { localDemoEnabled } from "../purchase/mode";
@@ -115,9 +116,11 @@ export async function purchaseRequest(request: Request) {
         activeProvider === "razorpay"
           ? getCheckoutProvider(process.env, user.id, "razorpay")
           : getCheckoutProvider(process.env, user.id);
-      const origin = process.env.NEXT_PUBLIC_APP_URL
-        ? new URL(process.env.NEXT_PUBLIC_APP_URL).origin
-        : url.origin;
+      const configuredOrigin = resolveRuntimeOrigin();
+      if (process.env.NODE_ENV === "production" && !configuredOrigin) {
+        throw new AuthError(503, "Secure application URL is not configured.");
+      }
+      const origin = configuredOrigin ?? url.origin;
       const order = await createPurchase(user, input.courseId, origin, input.coupon);
       return json({
         order,

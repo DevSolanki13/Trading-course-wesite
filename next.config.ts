@@ -53,9 +53,6 @@ const nextConfig: NextConfig = {
             value:
               'camera=(), microphone=(), geolocation=(), display-capture=(), picture-in-picture=(), encrypted-media=(self "https://player.vdocipher.com"), fullscreen=(self "https://player.vdocipher.com")',
           },
-          ...(process.env.NEXT_PUBLIC_APP_URL?.startsWith("https://")
-            ? [{ key: "Strict-Transport-Security", value: "max-age=31536000" }]
-            : []),
         ],
       },
       {
