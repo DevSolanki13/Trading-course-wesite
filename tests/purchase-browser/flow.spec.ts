@@ -15,8 +15,12 @@ test("dashboard enrollment opens a document with the Razorpay checkout policy", 
   const checkoutPath = `/checkout/${slug}`;
   await page.setViewportSize({ width: 440, height: 956 });
   await login(page);
-  const dashboard = await openSite(page, "/dashboard?view=explore");
+  const dashboard = await openSite(page, "/dashboard");
   expect(dashboard?.headers()["content-security-policy"]).not.toContain("https://api.razorpay.com");
+  await page
+    .getByRole("navigation", { name: "Student workspace navigation" })
+    .getByRole("button", { name: "Explore", exact: true })
+    .click();
   await page.getByRole("button", { name: "Advance course with Live QNA", exact: true }).click();
   const enroll = page.getByRole("link", { name: /^Enroll for/ });
   await expect(enroll).toHaveAttribute("href", checkoutPath);
