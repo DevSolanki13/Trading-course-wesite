@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { MfaPanel } from "../mfa-panel";
 import { BullMark } from "../bull-mark";
 import { ThemeToggle } from "../theme-toggle";
 import { clearAdminApiCache } from "../../lib/admin-api";
@@ -268,6 +267,10 @@ export function AdminWorkspace() {
           router.replace("/account");
           return;
         }
+        if (d.user.aal !== "aal2" && d.user.aal !== "local-demo") {
+          router.replace("/admin/login?next=%2Fadmin");
+          return;
+        }
         if (d.user.role === "support") {
           setView((prev) => {
             const next = prev === "courses" ? "overview" : prev;
@@ -300,22 +303,9 @@ export function AdminWorkspace() {
         </Link>
       </main>
     );
-  if (!user) return <AdminWorkspaceSkeleton />;
-  if (user.aal !== "aal2" && user.aal !== "local-demo")
-    return (
-      <main id="main-content" className="container admin-page">
-        <div className="admin-section-head">
-          <div>
-            <span className="auth-section-label">Team access</span>
-            <h1>Verify your authenticator.</h1>
-          </div>
-          <Link className="text-link" href="/account">
-            Account
-          </Link>
-        </div>
-        <MfaPanel onVerified={() => window.location.reload()} />
-      </main>
-    );
+  if (!user || (user.aal !== "aal2" && user.aal !== "local-demo")) {
+    return <AdminWorkspaceSkeleton />;
+  }
   const views = allViews.filter((v) => !("admin" in v) || user.role === "admin");
   const workspaceItems = views.filter((item) =>
     ["overview", "courses", "students"].includes(item.id),
