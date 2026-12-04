@@ -1,0 +1,10 @@
+[Unit]
+Description=Check GitHub main for a verified Academy release
+
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=2min
+Unit=academy-vps-deploy.service
+
+[Install]
+WantedBy=timers.target
