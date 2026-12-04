@@ -12,7 +12,6 @@ import {
   UserCircle,
   CaretDown,
   PlayCircle,
-  CheckCircle,
   Clock,
   GraduationCap,
 } from "@phosphor-icons/react";
@@ -75,6 +74,7 @@ export function StudentDashboard({
     setVisitedViews((prev) => (prev.has(targetView) ? prev : new Set(prev).add(targetView)));
   };
   const [courseFilter, setCourseFilter] = useState<"all" | "in_progress" | "completed">("all");
+  const [courseSort, setCourseSort] = useState<"newest" | "progress" | "title">("newest");
   const {
     orders,
     syncing: billingSyncing,
@@ -281,14 +281,30 @@ export function StudentDashboard({
     return lessons.find((l) => !l.completed) || lessons[0];
   }, [featuredCourse]);
 
-  // Filtered enrolled courses
+  const inProgressCount = useMemo(
+    () => enrolledCourses.filter((c) => c.progress > 0 && c.progress < 100).length,
+    [enrolledCourses],
+  );
+  const completedCount = useMemo(
+    () => enrolledCourses.filter((c) => c.progress === 100).length,
+    [enrolledCourses],
+  );
+
+  // Filtered and sorted enrolled courses
   const filteredCourses = useMemo(() => {
-    return enrolledCourses.filter((course) => {
+    const list = enrolledCourses.filter((course) => {
       if (courseFilter === "in_progress") return course.progress > 0 && course.progress < 100;
       if (courseFilter === "completed") return course.progress === 100;
       return true;
     });
-  }, [enrolledCourses, courseFilter]);
+    if (courseSort === "progress") {
+      return [...list].sort((a, b) => b.progress - a.progress);
+    }
+    if (courseSort === "title") {
+      return [...list].sort((a, b) => a.title.localeCompare(b.title));
+    }
+    return list;
+  }, [enrolledCourses, courseFilter, courseSort]);
 
   // Available levels derived dynamically from published courses
   const availableLevels = useMemo(() => {
@@ -634,151 +650,209 @@ export function StudentDashboard({
                   </div>
                 )
               ) : (
-                <div className="student-dashboard-layout">
-                  {/* PRIMARY STAGE: Greeting, Continue Learning, All Courses */}
+                <div className="student-dashboard-stage">
                   <div className="student-main-stage">
-                    {/* Greeting Head */}
-                    <div className="student-greeting-head">
-                      <div>
-                        <h1>My courses</h1>
-                        <p>
-                          Welcome back, {user.name.split(" ")[0]}. Track your progress, resume
-                          modules, and access your enrolled curriculum.
-                        </p>
-                      </div>
-                      <div className="student-header-actions">
-                        <button
-                          type="button"
-                          className="button button-primary button-sm"
-                          onClick={() => handleSelectView("explore")}
-                        >
-                          <Compass size={16} />
-                          <span>Explore catalogue</span>
-                        </button>
-                      </div>
+                    <div className="student-page-title-row">
+                      <h1>My Dashboard</h1>
+                      <button
+                        type="button"
+                        className="button button-secondary button-sm"
+                        onClick={() => handleSelectView("explore")}
+                      >
+                        <Compass size={15} />
+                        <span>Explore catalogue</span>
+                      </button>
                     </div>
 
-                    {/* Featured "Continue Learning" Hero Card */}
-                    {featuredCourse && (
-                      <div className="student-hero-banner">
-                        <div className="student-hero-content">
-                          <span className="student-hero-tag">
-                            <i />
-                            In progress · Continue where you left off
-                          </span>
-                          <h2>{featuredCourse.title}</h2>
-                          {featuredNextLesson && (
-                            <div className="student-hero-lesson-label">
-                              <PlayCircle size={16} color="var(--cobalt, var(--accent))" />
-                              <span>Next up: {featuredNextLesson.title}</span>
+                    {/* Top Bento Row: Metrics Summary + Active/Upgrade Spotlight */}
+                    <div className="student-bento-row">
+                      <section className="student-overview-card" aria-label="Learning metrics">
+                        <div className="student-overview-head">
+                          <h2>Hi {user.name}!</h2>
+                          <p>Check out your metrics and continue your structured curriculum.</p>
+                        </div>
+
+                        <div className="student-overview-body">
+                          <div className="student-metric-tiles">
+                            <div className="student-metric-tile">
+                              <strong>{inProgressCount}</strong>
+                              <span>In Progress</span>
                             </div>
-                          )}
-                          <div className="student-hero-progress-box">
-                            <div className="student-hero-progress-info">
-                              <span>Course progress</span>
-                              <strong>{featuredCourse.progress}% completed</strong>
+                            <div className="student-metric-tile">
+                              <strong>{completedCount}</strong>
+                              <span>Completed</span>
                             </div>
+                            <div className="student-metric-tile">
+                              <strong>
+                                {stats.totalCompletedLessons}/{stats.totalLessons}
+                              </strong>
+                              <span>Lessons Done</span>
+                            </div>
+                          </div>
+
+                          <div className="student-quickstart-box">
+                            <p>
+                              {featuredCourse
+                                ? `Next up: ${featuredNextLesson?.title || featuredCourse.title}`
+                                : "Not sure where to start? Explore our structured trading tracks."}
+                            </p>
+                            {featuredCourse && featuredCourse.owned ? (
+                              <button
+                                type="button"
+                                className="student-quickstart-link"
+                                onClick={() =>
+                                  handleOpenCourse(
+                                    featuredCourse.slug,
+                                    featuredNextLesson?.id || null,
+                                  )
+                                }
+                              >
+                                <span>Resume lesson</span>
+                                <PlayCircle size={15} />
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                className="student-quickstart-link"
+                                onClick={() => handleSelectView("explore")}
+                              >
+                                <span>Explore catalogue</span>
+                                <Compass size={15} />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </section>
+
+                      <aside className="student-spotlight-card" aria-label="Featured program">
+                        {featuredCourse ? (
+                          <>
+                            <span className="student-spotlight-badge">
+                              {featuredCourse.owned ? "Active Program" : "Renewal Required"}
+                            </span>
+                            <h3>{featuredCourse.title}</h3>
+                            <p>
+                              {featuredCourse.progress}% completed ·{" "}
+                              {featuredCourse.accessExpiresAt
+                                ? accessExpiryLabel(featuredCourse.accessExpiresAt)
+                                : "Unlimited access"}
+                            </p>
                             <div className="student-progress-bar">
                               <div
                                 className="student-progress-fill"
                                 style={{ width: `${featuredCourse.progress}%` }}
                               />
                             </div>
-                          </div>
-                          <div className="student-hero-actions">
-                            {featuredCourse.owned ? (
+                            <div className="student-spotlight-actions">
+                              {featuredCourse.owned ? (
+                                <button
+                                  type="button"
+                                  className="button button-primary button-sm"
+                                  onClick={() =>
+                                    handleOpenCourse(
+                                      featuredCourse.slug,
+                                      featuredNextLesson?.id || null,
+                                    )
+                                  }
+                                >
+                                  <PlayCircle size={16} />
+                                  <span>
+                                    {featuredCourse.progress === 100
+                                      ? "Review course"
+                                      : featuredCourse.progress > 0
+                                        ? "Resume lesson"
+                                        : "Start course"}
+                                  </span>
+                                </button>
+                              ) : (
+                                <Link
+                                  className="button button-primary button-sm"
+                                  href={`/checkout/${featuredCourse.slug}`}
+                                >
+                                  Renew access
+                                </Link>
+                              )}
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <span className="student-spotlight-badge">Precision Academy</span>
+                            <h3>Start Your Trading Track</h3>
+                            <p>
+                              Get structured access to price action modules, risk management, and
+                              live Q&amp;A sessions.
+                            </p>
+                            <div className="student-spotlight-actions">
                               <button
                                 type="button"
-                                className="button button-primary"
-                                onClick={() => {
-                                  handleOpenCourse(
-                                    featuredCourse.slug,
-                                    featuredNextLesson?.id || null,
-                                  );
-                                }}
+                                className="button button-primary button-sm"
+                                onClick={() => handleSelectView("explore")}
                               >
-                                <PlayCircle size={18} />
-                                <span>
-                                  {featuredCourse.progress === 100
-                                    ? "Review course material"
-                                    : featuredCourse.progress > 0
-                                      ? "Resume lesson"
-                                      : "Start course"}
-                                </span>
+                                Explore courses
                               </button>
-                            ) : (
-                              <Link
-                                className="button button-primary"
-                                href={`/checkout/${featuredCourse.slug}`}
+                              <button
+                                type="button"
+                                className="button button-secondary button-sm"
+                                onClick={() => handleSelectView("billing")}
                               >
-                                <PlayCircle size={18} />
-                                <span>Renew course access</span>
-                              </Link>
-                            )}
-                          </div>
-                        </div>
+                                View billing
+                              </button>
+                            </div>
+                          </>
+                        )}
+                      </aside>
+                    </div>
 
-                        <div
-                          className="student-hero-thumb-side"
-                          style={{ cursor: featuredCourse.owned ? "pointer" : "default" }}
-                          onClick={() => {
-                            if (featuredCourse.owned) {
-                              handleOpenCourse(featuredCourse.slug, featuredNextLesson?.id || null);
-                            }
-                          }}
-                        >
-                          {featuredCourse.thumbnail ? (
-                            /* eslint-disable-next-line @next/next/no-img-element */
-                            <img src={featuredCourse.thumbnail} alt={featuredCourse.title} />
-                          ) : (
-                            <CourseArtwork
-                              kind={
-                                featuredCourse.slug.includes("price")
-                                  ? "structure"
-                                  : featuredCourse.slug.includes("risk")
-                                    ? "risk"
-                                    : "foundations"
-                              }
-                            />
-                          )}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Enrolled Courses Section with Sub-filters */}
+                    {/* Underline Tabs & Sort Toolbar */}
                     <div className="student-section-block">
-                      <div className="student-section-title-row">
-                        <h3>All enrolled courses</h3>
-                        <span>{enrolledCourses.length} total enrolled</span>
-                      </div>
+                      <div className="student-tabs-toolbar">
+                        <div className="student-underline-tabs" role="tablist">
+                          <button
+                            type="button"
+                            role="tab"
+                            aria-selected={courseFilter === "all"}
+                            className={`student-underline-tab ${courseFilter === "all" ? "is-active" : ""}`}
+                            onClick={() => setCourseFilter("all")}
+                          >
+                            All Courses ({enrolledCourses.length})
+                          </button>
+                          <button
+                            type="button"
+                            role="tab"
+                            aria-selected={courseFilter === "in_progress"}
+                            className={`student-underline-tab ${
+                              courseFilter === "in_progress" ? "is-active" : ""
+                            }`}
+                            onClick={() => setCourseFilter("in_progress")}
+                          >
+                            In Progress ({inProgressCount})
+                          </button>
+                          <button
+                            type="button"
+                            role="tab"
+                            aria-selected={courseFilter === "completed"}
+                            className={`student-underline-tab ${courseFilter === "completed" ? "is-active" : ""}`}
+                            onClick={() => setCourseFilter("completed")}
+                          >
+                            Completed ({completedCount})
+                          </button>
+                        </div>
 
-                      {/* Sub-filter pills */}
-                      <div className="student-filter-pills">
-                        <button
-                          type="button"
-                          className={`student-pill-btn ${courseFilter === "all" ? "is-active" : ""}`}
-                          onClick={() => setCourseFilter("all")}
-                        >
-                          All courses ({enrolledCourses.length})
-                        </button>
-                        <button
-                          type="button"
-                          className={`student-pill-btn ${
-                            courseFilter === "in_progress" ? "is-active" : ""
-                          }`}
-                          onClick={() => setCourseFilter("in_progress")}
-                        >
-                          In progress (
-                          {enrolledCourses.filter((c) => c.progress > 0 && c.progress < 100).length}
-                          )
-                        </button>
-                        <button
-                          type="button"
-                          className={`student-pill-btn ${courseFilter === "completed" ? "is-active" : ""}`}
-                          onClick={() => setCourseFilter("completed")}
-                        >
-                          Completed ({enrolledCourses.filter((c) => c.progress === 100).length})
-                        </button>
+                        <label className="student-sort-wrap">
+                          <span className="sr-only">Sort enrolled courses</span>
+                          <select
+                            className="student-sort-select"
+                            value={courseSort}
+                            onChange={(e) =>
+                              setCourseSort(e.target.value as "newest" | "progress" | "title")
+                            }
+                            aria-label="Sort enrolled courses"
+                          >
+                            <option value="newest">Newest</option>
+                            <option value="progress">Highest Progress</option>
+                            <option value="title">Title (A–Z)</option>
+                          </select>
+                        </label>
                       </div>
 
                       {filteredCourses.length ? (
@@ -896,81 +970,51 @@ export function StudentDashboard({
                         </div>
                       ) : (
                         <div className="student-empty-state">
-                          <h3>No courses matching this filter</h3>
+                          <div className="student-empty-icon">
+                            <GraduationCap size={28} />
+                          </div>
+                          <h3>
+                            {enrolledCourses.length === 0
+                              ? "Your progress is empty"
+                              : "No courses matching this filter"}
+                          </h3>
                           <p>
-                            You can change the tab filter or browse all courses in the platform
-                            catalogue.
+                            {enrolledCourses.length === 0
+                              ? "You are not enrolled in any courses yet. Explore our structured curriculum to begin."
+                              : "Switch tabs above or browse all courses in the academy catalogue."}
                           </p>
-                          <button
-                            type="button"
-                            className="button button-secondary"
-                            onClick={() => setCourseFilter("all")}
-                          >
-                            Show all enrolled courses
-                          </button>
+                          <div className="student-empty-actions">
+                            {enrolledCourses.length === 0 ? (
+                              <>
+                                <button
+                                  type="button"
+                                  className="button button-secondary button-sm"
+                                  onClick={() => handleSelectView("billing")}
+                                >
+                                  View Billing
+                                </button>
+                                <button
+                                  type="button"
+                                  className="button button-primary button-sm"
+                                  onClick={() => handleSelectView("explore")}
+                                >
+                                  Explore Courses
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                className="button button-secondary button-sm"
+                                onClick={() => setCourseFilter("all")}
+                              >
+                                Show all enrolled courses
+                              </button>
+                            )}
+                          </div>
                         </div>
                       )}
                     </div>
                   </div>
-
-                  {/* COMPANION RAIL: Fills the empty widescreen space */}
-                  <aside className="student-companion-rail">
-                    {/* Learning Vitals / Metrics Tile Card */}
-                    <div className="student-rail-metrics-card">
-                      <div className="student-rail-card-head">
-                        <h4>Learning Vitals</h4>
-                        <span>Overview</span>
-                      </div>
-
-                      <div className="student-rail-metrics-grid">
-                        <div className="student-rail-metric-tile">
-                          <div className="student-metric-icon">
-                            <Books size={16} />
-                          </div>
-                          <div>
-                            <strong>{stats.totalEnrolled}</strong>
-                            <small>Enrolled courses</small>
-                          </div>
-                        </div>
-
-                        <div className="student-rail-metric-tile">
-                          <div className="student-metric-icon">
-                            <CheckCircle size={16} />
-                          </div>
-                          <div>
-                            <strong>{stats.avgProgress}%</strong>
-                            <small>Avg. completion</small>
-                          </div>
-                        </div>
-
-                        <div className="student-rail-metric-tile full-width">
-                          <div className="student-metric-icon">
-                            <Clock size={16} />
-                          </div>
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            <div
-                              style={{
-                                display: "flex",
-                                justifyContent: "space-between",
-                                alignItems: "center",
-                              }}
-                            >
-                              <strong>
-                                {stats.activeAccessCount > 0 ? "Active Access" : "Expired"}
-                              </strong>
-                              <span
-                                className="student-role-pill"
-                                style={{ padding: "2px 8px", fontSize: "10px" }}
-                              >
-                                <i /> Confirmed
-                              </span>
-                            </div>
-                            <small>{stats.activeAccessCount} course license(s) active</small>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </aside>
                 </div>
               )}
             </div>

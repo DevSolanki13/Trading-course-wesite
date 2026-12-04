@@ -46,6 +46,19 @@ export function StudentExplorePanel({
   const [selectedCourseSlug, setSelectedCourseSlug] = useState<string | null>(
     initialSelectedCourseSlug || null,
   );
+  const [exploreSort, setExploreSort] = useState<"recommended" | "price-asc" | "price-desc">(
+    "recommended",
+  );
+
+  const sortedExploreCourses = [...filteredExploreCourses].sort((a, b) => {
+    if (exploreSort === "price-asc") return a.price - b.price;
+    if (exploreSort === "price-desc") return b.price - a.price;
+    return 0;
+  });
+  const spotlightCourse =
+    !exploreQuery.trim() && exploreLevel === "all" && sortedExploreCourses.length > 0
+      ? sortedExploreCourses[0]
+      : null;
 
   // Sync with browser back/forward buttons
   useEffect(() => {
@@ -468,15 +481,78 @@ export function StudentExplorePanel({
   // =========================================================================
   return (
     <div>
-      <div className="student-greeting-head">
+      <div className="student-page-title-row">
         <div>
-          <h1>Explore courses</h1>
+          <h1>Explore Courses</h1>
           <p>Discover structured trading programs, candlestick analysis, and risk management.</p>
         </div>
       </div>
 
-      {/* Search & Level Filter Bar */}
-      <div className="student-search-bar-row">
+      {/* Top Spotlight Card (FinGrad-inspired horizontal program showcase) */}
+      {spotlightCourse && (
+        <section className="student-explore-spotlight" aria-label="Featured program">
+          <div className="student-explore-spotlight-thumb">
+            {spotlightCourse.thumbnail ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img src={spotlightCourse.thumbnail} alt={spotlightCourse.title} />
+            ) : (
+              <CourseArtwork
+                kind={
+                  spotlightCourse.slug.includes("advance-course") ||
+                  spotlightCourse.slug.includes("price")
+                    ? "structure"
+                    : spotlightCourse.slug.includes("risk")
+                      ? "risk"
+                      : "foundations"
+                }
+              />
+            )}
+          </div>
+          <div className="student-explore-spotlight-body">
+            <div className="student-explore-spotlight-pills">
+              <span className="student-explore-level-badge">{spotlightCourse.level}</span>
+              <span className="student-explore-meta-pill">
+                {spotlightCourse.modules.flatMap((m) => m.lessons).length} Lessons
+              </span>
+              <span className="student-explore-meta-pill">
+                ₹{Math.round(spotlightCourse.price / 100).toLocaleString("en-IN")}
+              </span>
+            </div>
+            <h2>{spotlightCourse.title}</h2>
+            <p>{spotlightCourse.description}</p>
+            <div className="student-explore-spotlight-actions">
+              {spotlightCourse.owned ? (
+                <button
+                  type="button"
+                  className="button button-primary button-sm"
+                  onClick={() => {
+                    onSelectCoursesView();
+                    const firstLesson =
+                      spotlightCourse.modules.flatMap((m) => m.lessons).find((l) => !l.completed) ||
+                      spotlightCourse.modules[0]?.lessons[0];
+                    onOpenCourse(spotlightCourse.slug, firstLesson?.id || null);
+                  }}
+                >
+                  <span>Enrolled · Open Course</span>
+                  <ArrowRight size={15} />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="button button-primary button-sm"
+                  onClick={() => handleOpenDetail(spotlightCourse.slug)}
+                >
+                  <span>View Details</span>
+                  <ArrowRight size={15} />
+                </button>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Search, Level Filter & Sort Toolbar */}
+      <div className="student-explore-toolbar">
         <div className="student-search-input-wrap">
           <MagnifyingGlass size={18} className="student-search-icon" />
           <input
@@ -487,24 +563,38 @@ export function StudentExplorePanel({
             aria-label="Search courses"
           />
         </div>
-        <select
-          value={exploreLevel}
-          onChange={(e) => setExploreLevel(e.target.value)}
-          aria-label="Filter courses by difficulty level"
-        >
-          <option value="all">All levels</option>
-          {availableLevels.map((lvl) => (
-            <option key={lvl.toLowerCase()} value={lvl.toLowerCase()}>
-              {lvl.charAt(0).toUpperCase() + lvl.slice(1)}
-            </option>
-          ))}
-        </select>
+        <div className="student-explore-controls">
+          <select
+            value={exploreLevel}
+            onChange={(e) => setExploreLevel(e.target.value)}
+            aria-label="Filter courses by difficulty level"
+          >
+            <option value="all">All levels</option>
+            {availableLevels.map((lvl) => (
+              <option key={lvl.toLowerCase()} value={lvl.toLowerCase()}>
+                {lvl.charAt(0).toUpperCase() + lvl.slice(1)}
+              </option>
+            ))}
+          </select>
+          <select
+            className="student-sort-select"
+            value={exploreSort}
+            onChange={(e) =>
+              setExploreSort(e.target.value as "recommended" | "price-asc" | "price-desc")
+            }
+            aria-label="Sort explore courses"
+          >
+            <option value="recommended">Recommended</option>
+            <option value="price-asc">Price: Low to High</option>
+            <option value="price-desc">Price: High to Low</option>
+          </select>
+        </div>
       </div>
 
       {/* Courses Catalogue Grid */}
-      {filteredExploreCourses.length ? (
+      {sortedExploreCourses.length ? (
         <div className="student-course-grid">
-          {filteredExploreCourses.map((c) => {
+          {sortedExploreCourses.map((c) => {
             const isOwned = c.owned;
             const priceInRupees = Math.round(c.price / 100);
             const artworkKind =
