@@ -164,8 +164,11 @@ export function LessonEditor({
   const pollTimerRef = useRef<number | null>(null);
   const lockReportedRef = useRef(false);
   const onVideoBusyChangeRef = useRef(onVideoBusyChange);
-  onVideoBusyChangeRef.current = onVideoBusyChange;
   const videoPending = uploading || processing;
+
+  useEffect(() => {
+    onVideoBusyChangeRef.current = onVideoBusyChange;
+  }, [onVideoBusyChange]);
 
   useEffect(() => {
     if (videoPending !== lockReportedRef.current) {
