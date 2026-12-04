@@ -1,58 +1,60 @@
 /* Hallmark: indianXtrade | theme: FinGrad Obsidian & Crisp Light | signature: Manrope + IBM Plex Mono */
 :root:root {
-  --background: #050507;
-  --surface: #121316;
-  --raised: #1a1c20;
-  --elevated: #23262c;
-  --foreground: #ffffff;
+  --background: #121417;
+  --surface: #181b1f;
+  --raised: #1c1f24;
+  --elevated: #24282f;
+  --foreground: #f4f3ef;
   --muted: #9ca3af;
   --subtle: #6b7280;
-  --brand: #ffffff;
-  --brand-hover: #e5e7eb;
-  --accent: #14b8a6;
-  --accent-ink: #0a0a0c;
-  --ink-inverse: #f8fafc;
+  --brand: #2563eb;
+  --brand-hover: #1d4ed8;
+  --accent: #60a5fa;
+  --accent-ink: #ffffff;
+  --ink-inverse: #faf8f3;
   --danger: #ef4444;
   --danger-soft: rgba(239, 68, 68, 0.12);
   --danger-border: rgba(239, 68, 68, 0.3);
   --down: #f87171;
-  --skeleton: #111318;
+  --up: #22c55e;
+  --skeleton: #181b1f;
   --skeleton-sheen: rgba(255, 255, 255, 0.05);
   --amber: #f59e0b;
   --gold: #d97706;
   --line: rgba(255, 255, 255, 0.1);
   --line-subtle: rgba(255, 255, 255, 0.06);
-  --brand-teal: #14b8a6;
+  --brand-teal: #60a5fa;
   --page-grid: transparent;
   --panel-radius: 14px;
   --panel-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 :root:root[data-theme="light"] {
-  --background: #f8fafc;
-  --surface: #ffffff;
-  --raised: #f1f5f9;
-  --elevated: #e2e8f0;
-  --foreground: #0f172a;
-  --muted: #475569;
+  --background: #f5f4f0;
+  --surface: #fcfcfa;
+  --raised: #eceae4;
+  --elevated: #e2dfd7;
+  --foreground: #121417;
+  --muted: #4b5563;
   --subtle: #64748b;
-  --brand: #0f172a;
-  --brand-hover: #1e293b;
-  --accent: #0d9488;
+  --brand: #172554;
+  --brand-hover: #111e3f;
+  --accent: #172554;
   --accent-ink: #ffffff;
   --ink-inverse: #ffffff;
   --danger: #dc2626;
   --danger-soft: rgba(220, 38, 38, 0.08);
   --danger-border: rgba(220, 38, 38, 0.24);
   --down: #b52438;
-  --skeleton: #e2e8f0;
+  --up: #15803d;
+  --skeleton: #e2dfd7;
   --skeleton-sheen: rgba(255, 255, 255, 0.5);
   --amber: #d97706;
   --gold: #b45309;
-  --line: #e2e8f0;
-  --line-subtle: rgba(15, 23, 42, 0.06);
-  --page-grid: rgba(15, 23, 42, 0.025);
-  --panel-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+  --line: #dedbd2;
+  --line-subtle: rgba(18, 20, 23, 0.06);
+  --page-grid: rgba(18, 20, 23, 0.028);
+  --panel-shadow: 0 1px 3px rgba(18, 20, 23, 0.06);
 }
 
 body {

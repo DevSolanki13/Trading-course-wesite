@@ -376,17 +376,24 @@ body:has(.landing-page) {
   inset: auto 16px 16px;
   color: var(--muted);
   font: 12px/1.45 var(--body, sans-serif);
-  opacity: 0.9;
-  transform: translateY(0);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(8px);
   transition:
     opacity 180ms var(--card-ease-out),
-    transform 180ms var(--card-ease-out);
+    transform 180ms var(--card-ease-out),
+    visibility 0s linear 180ms;
   pointer-events: none;
 }
 
 .marquee-card.is-active .marquee-card-info {
   opacity: 1;
+  visibility: visible;
   transform: translateY(0);
+  transition:
+    opacity 180ms var(--card-ease-out),
+    transform 180ms var(--card-ease-out),
+    visibility 0s linear 0s;
 }
 
 .marquee-card.is-active strong {
@@ -469,7 +476,7 @@ body:has(.landing-page) {
 }
 
 .trading-card-visual {
-  --trade-green: var(--accent);
+  --trade-green: var(--up);
   --trade-red: var(--down);
   --trade-gold: var(--gold);
   display: block;
@@ -484,7 +491,7 @@ body:has(.landing-page) {
 }
 
 :root[data-theme="light"] .trading-card-visual {
-  --trade-green: var(--accent);
+  --trade-green: var(--up);
   --trade-red: var(--down);
   --trade-gold: var(--gold);
 }
@@ -719,7 +726,7 @@ body:has(.landing-page) {
 }
 
 .progress-chart {
-  --progress-up: var(--accent);
+  --progress-up: var(--up);
   --progress-down: var(--down);
   position: relative;
   margin-top: 28px;
@@ -782,7 +789,7 @@ body:has(.landing-page) {
 }
 
 :root[data-theme="light"] .progress-chart {
-  --progress-up: var(--accent);
+  --progress-up: var(--up);
   --progress-down: var(--down);
 }
 

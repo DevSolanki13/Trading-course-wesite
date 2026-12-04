@@ -15,6 +15,7 @@ import {
   LockSimple,
   GraduationCap,
   ListChecks,
+  CaretDown,
 } from "@phosphor-icons/react";
 import { CourseArtwork } from "../course-artwork";
 import { getCourse } from "../../content/courses";
@@ -49,16 +50,13 @@ export function StudentExplorePanel({
   const [exploreSort, setExploreSort] = useState<"recommended" | "price-asc" | "price-desc">(
     "recommended",
   );
+  const [expandedModuleKeys, setExpandedModuleKeys] = useState<string[] | null>(null);
 
   const sortedExploreCourses = [...filteredExploreCourses].sort((a, b) => {
     if (exploreSort === "price-asc") return a.price - b.price;
     if (exploreSort === "price-desc") return b.price - a.price;
     return 0;
   });
-  const spotlightCourse =
-    !exploreQuery.trim() && exploreLevel === "all" && sortedExploreCourses.length > 0
-      ? sortedExploreCourses[0]
-      : null;
 
   // Sync with browser back/forward buttons
   useEffect(() => {
@@ -74,6 +72,7 @@ export function StudentExplorePanel({
 
   const handleOpenDetail = (slug: string) => {
     setSelectedCourseSlug(slug);
+    setExpandedModuleKeys(null);
     if (typeof window !== "undefined") {
       window.history.pushState(
         null,
@@ -85,6 +84,7 @@ export function StudentExplorePanel({
 
   const handleBackToCatalog = () => {
     setSelectedCourseSlug(null);
+    setExpandedModuleKeys(null);
     if (typeof window !== "undefined") {
       window.history.pushState(null, "", "/dashboard?view=explore");
     }
@@ -117,11 +117,11 @@ export function StudentExplorePanel({
       meta?.outcomes && meta.outcomes.length
         ? meta.outcomes
         : [
-            "Master stock market foundations and chart reading context",
-            "Identify market trends, support & resistance levels accurately",
-            "Learn high-probability price action entry and exit setups",
-            "Develop strict risk management and disciplined execution",
-          ];
+          "Master stock market foundations and chart reading context",
+          "Identify market trends, support & resistance levels accurately",
+          "Learn high-probability price action entry and exit setups",
+          "Develop strict risk management and disciplined execution",
+        ];
 
     const audience =
       meta?.audience ||
@@ -140,17 +140,17 @@ export function StudentExplorePanel({
         ? meta.prerequisiteList
         : isAdvancedLevel
           ? [
-              "Familiarity with basic candlestick anatomy (bullish/bearish bodies, wicks, pinbars)",
-              "Understanding of market trends, swing highs/lows, and basic support & resistance levels",
-              "Experience executing basic market orders and setting protective stop-loss limits",
-              "Readiness to transition from retail indicator noise to institutional order flow & liquidity logic",
-            ]
+            "Familiarity with basic candlestick anatomy (bullish/bearish bodies, wicks, pinbars)",
+            "Understanding of market trends, swing highs/lows, and basic support & resistance levels",
+            "Experience executing basic market orders and setting protective stop-loss limits",
+            "Readiness to transition from retail indicator noise to institutional order flow & liquidity logic",
+          ]
           : [
-              "No prior stock market or financial trading experience required — starts from ground zero",
-              "A smartphone, tablet, or laptop with internet access to study charts and streaming lessons",
-              "Free TradingView account (or your broker's charting terminal) to practice identifying price action",
-              "Commitment to follow disciplined risk management, capital protection, and pre-trade rules",
-            ];
+            "No prior stock market or financial trading experience required — starts from ground zero",
+            "A smartphone, tablet, or laptop with internet access to study charts and streaming lessons",
+            "Free TradingView account (or your broker's charting terminal) to practice identifying price action",
+            "Commitment to follow disciplined risk management, capital protection, and pre-trade rules",
+          ];
 
     const prerequisiteSummary = isAdvancedLevel
       ? "Basic Candlesticks & Support/Resistance"
@@ -263,83 +263,142 @@ export function StudentExplorePanel({
 
             {/* Course Curriculum */}
             <div className="student-detail-card">
-              <div className="student-detail-card-head">
-                <BookOpen size={22} color="var(--cobalt, var(--accent))" />
-                <div>
-                  <h3>Course Curriculum</h3>
-                  <p
-                    className="student-detail-subtext"
-                    style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}
-                  >
-                    <span>{selectedCourse.modules.length} modules</span>
-                    <span>{totalLessons} lessons</span>
-                    <span>Hindi instruction</span>
-                  </p>
+              <div className="student-detail-card-head student-curriculum-card-head">
+                <div className="student-curriculum-head-left">
+                  <BookOpen size={22} color="var(--cobalt, var(--accent))" />
+                  <div>
+                    <h3>Course Curriculum</h3>
+                    <p
+                      className="student-detail-subtext"
+                      style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}
+                    >
+                      <span>{selectedCourse.modules.length} modules</span>
+                      <span>{totalLessons} lessons</span>
+                      <span>Hindi instruction</span>
+                    </p>
+                  </div>
                 </div>
+                {selectedCourse.modules.length > 1 && (() => {
+                  const allKeys = selectedCourse.modules.map((m, idx) => m.id || String(idx));
+                  const activeKeys =
+                    expandedModuleKeys === null ? (allKeys[0] ? [allKeys[0]] : []) : expandedModuleKeys;
+                  const allOpen = allKeys.every((k) => activeKeys.includes(k));
+                  return (
+                    <button
+                      type="button"
+                      className="student-curriculum-expand-btn"
+                      onClick={() => setExpandedModuleKeys(allOpen ? [] : allKeys)}
+                    >
+                      {allOpen ? "Collapse all" : "Expand all"}
+                    </button>
+                  );
+                })()}
               </div>
 
               <div className="student-curriculum-modules">
-                {selectedCourse.modules.map((m, mIdx) => (
-                  <div className="student-curriculum-module" key={m.id || mIdx}>
-                    <div className="student-curriculum-module-head">
-                      <div>
-                        <span className="student-curriculum-module-num">Module {mIdx + 1}</span>
-                        <h4 className="student-curriculum-module-title">{m.title}</h4>
-                      </div>
-                      <span className="student-curriculum-lesson-count">
-                        {m.lessons.length} {m.lessons.length === 1 ? "lesson" : "lessons"}
-                      </span>
-                    </div>
+                {selectedCourse.modules.map((m, mIdx) => {
+                  const moduleKey = m.id || String(mIdx);
+                  const defaultFirstKey =
+                    selectedCourse.modules[0]?.id || (selectedCourse.modules[0] ? "0" : "");
+                  const activeKeys =
+                    expandedModuleKeys === null
+                      ? defaultFirstKey
+                        ? [defaultFirstKey]
+                        : []
+                      : expandedModuleKeys;
+                  const isExpanded = activeKeys.includes(moduleKey);
+                  const moduleSeconds = m.lessons.reduce((sum, l) => sum + (l.duration || 0), 0);
+                  const moduleMins = Math.round(moduleSeconds / 60);
 
-                    <div className="student-curriculum-lessons-list">
-                      {m.lessons.map((lesson, lIdx) => {
-                        const min = Math.floor(lesson.duration / 60);
-                        const sec = String(lesson.duration % 60).padStart(2, "0");
-                        const durStr = `${min}:${sec}`;
+                  return (
+                    <div className="student-curriculum-module" key={moduleKey}>
+                      <button
+                        type="button"
+                        className="student-curriculum-module-head student-curriculum-module-toggle"
+                        aria-expanded={isExpanded}
+                        onClick={() => {
+                          const base =
+                            expandedModuleKeys === null
+                              ? defaultFirstKey
+                                ? [defaultFirstKey]
+                                : []
+                              : expandedModuleKeys;
+                          setExpandedModuleKeys(
+                            base.includes(moduleKey)
+                              ? base.filter((k) => k !== moduleKey)
+                              : [...base, moduleKey],
+                          );
+                        }}
+                      >
+                        <div>
+                          <span className="student-curriculum-module-num">Module {mIdx + 1}</span>
+                          <h4 className="student-curriculum-module-title">{m.title}</h4>
+                        </div>
+                        <span className="student-curriculum-module-meta">
+                          <span className="student-curriculum-lesson-count">
+                            {m.lessons.length} {m.lessons.length === 1 ? "lesson" : "lessons"}
+                            {moduleMins > 0 ? ` (${moduleMins}m)` : ""}
+                          </span>
+                          <CaretDown
+                            size={16}
+                            className={`student-curriculum-caret ${isExpanded ? "is-open" : ""}`}
+                            aria-hidden="true"
+                          />
+                        </span>
+                      </button>
 
-                        return (
-                          <div
-                            className={`student-curriculum-lesson-item ${lesson.preview ? "is-preview-playable" : ""}`}
-                            key={lesson.id || lIdx}
-                            onClick={() => {
-                              if (lesson.preview) {
-                                onOpenCourse(selectedCourse.slug, lesson.id);
-                              }
-                            }}
-                            style={lesson.preview ? { cursor: "pointer" } : undefined}
-                            role={lesson.preview ? "button" : undefined}
-                            tabIndex={lesson.preview ? 0 : undefined}
-                            onKeyDown={(e) => {
-                              if (lesson.preview && (e.key === "Enter" || e.key === " ")) {
-                                e.preventDefault();
-                                onOpenCourse(selectedCourse.slug, lesson.id);
-                              }
-                            }}
-                          >
-                            <div className="student-curriculum-lesson-info">
-                              {lesson.preview ? (
-                                <Play
-                                  size={16}
-                                  weight="fill"
-                                  color="var(--cobalt, var(--accent))"
-                                />
-                              ) : (
-                                <LockSimple size={16} color="var(--muted)" />
-                              )}
-                              <span className="student-curriculum-lesson-title">
-                                {lesson.title}
-                              </span>
-                              {lesson.preview && (
-                                <span className="student-preview-pill">Free preview</span>
-                              )}
-                            </div>
-                            <span className="student-curriculum-lesson-dur">{durStr}</span>
-                          </div>
-                        );
-                      })}
+                      {isExpanded && (
+                        <div className="student-curriculum-lessons-list">
+                          {m.lessons.map((lesson, lIdx) => {
+                            const min = Math.floor(lesson.duration / 60);
+                            const sec = String(lesson.duration % 60).padStart(2, "0");
+                            const durStr = `${min}:${sec}`;
+
+                            return (
+                              <div
+                                className={`student-curriculum-lesson-item ${lesson.preview ? "is-preview-playable" : ""}`}
+                                key={lesson.id || lIdx}
+                                onClick={() => {
+                                  if (lesson.preview) {
+                                    onOpenCourse(selectedCourse.slug, lesson.id);
+                                  }
+                                }}
+                                style={lesson.preview ? { cursor: "pointer" } : undefined}
+                                role={lesson.preview ? "button" : undefined}
+                                tabIndex={lesson.preview ? 0 : undefined}
+                                onKeyDown={(e) => {
+                                  if (lesson.preview && (e.key === "Enter" || e.key === " ")) {
+                                    e.preventDefault();
+                                    onOpenCourse(selectedCourse.slug, lesson.id);
+                                  }
+                                }}
+                              >
+                                <div className="student-curriculum-lesson-info">
+                                  {lesson.preview ? (
+                                    <Play
+                                      size={16}
+                                      weight="fill"
+                                      color="var(--cobalt, var(--accent))"
+                                    />
+                                  ) : (
+                                    <LockSimple size={16} color="var(--muted)" />
+                                  )}
+                                  <span className="student-curriculum-lesson-title">
+                                    {lesson.title}
+                                  </span>
+                                  {lesson.preview && (
+                                    <span className="student-preview-pill">Free preview</span>
+                                  )}
+                                </div>
+                                <span className="student-curriculum-lesson-dur">{durStr}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 
@@ -489,74 +548,11 @@ export function StudentExplorePanel({
       <div className="student-page-title-row">
         <div>
           <h1>Explore Courses</h1>
-          <p>Discover structured trading programs, candlestick analysis, and risk management.</p>
+          <p>Discover structured trading programs, candlestick analysis, and risk management</p>
         </div>
       </div>
 
-      {/* Top Spotlight Card (FinGrad-inspired horizontal program showcase) */}
-      {spotlightCourse && (
-        <section className="student-explore-spotlight" aria-label="Featured program">
-          <div className="student-explore-spotlight-thumb">
-            {spotlightCourse.thumbnail ? (
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img src={spotlightCourse.thumbnail} alt={spotlightCourse.title} />
-            ) : (
-              <CourseArtwork
-                kind={
-                  spotlightCourse.slug.includes("advance-course") ||
-                  spotlightCourse.slug.includes("price")
-                    ? "structure"
-                    : spotlightCourse.slug.includes("risk")
-                      ? "risk"
-                      : "foundations"
-                }
-              />
-            )}
-          </div>
-          <div className="student-explore-spotlight-body">
-            <div className="student-explore-spotlight-pills">
-              <span className="student-explore-level-badge">{spotlightCourse.level}</span>
-              <span className="student-explore-meta-pill">
-                {spotlightCourse.modules.flatMap((m) => m.lessons).length} Lessons
-              </span>
-              <span className="student-explore-meta-pill">
-                ₹{Math.round(spotlightCourse.price / 100).toLocaleString("en-IN")}
-              </span>
-            </div>
-            <h2>{spotlightCourse.title}</h2>
-            <p>{spotlightCourse.description}</p>
-            <div className="student-explore-spotlight-actions">
-              {spotlightCourse.owned ? (
-                <button
-                  type="button"
-                  className="button button-primary button-sm"
-                  onClick={() => {
-                    onSelectCoursesView();
-                    const firstLesson =
-                      spotlightCourse.modules.flatMap((m) => m.lessons).find((l) => !l.completed) ||
-                      spotlightCourse.modules[0]?.lessons[0];
-                    onOpenCourse(spotlightCourse.slug, firstLesson?.id || null);
-                  }}
-                >
-                  <span>Enrolled · Open Course</span>
-                  <ArrowRight size={15} />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="button button-primary button-sm"
-                  onClick={() => handleOpenDetail(spotlightCourse.slug)}
-                >
-                  <span>View Details</span>
-                  <ArrowRight size={15} />
-                </button>
-              )}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* Search, Level Filter & Sort Toolbar */}
+      {/* Search, Level Filter Chips & Sort Toolbar */}
       <div className="student-explore-toolbar">
         <div className="student-search-input-wrap">
           <MagnifyingGlass size={18} className="student-search-icon" />
@@ -569,18 +565,10 @@ export function StudentExplorePanel({
           />
         </div>
         <div className="student-explore-controls">
-          <select
-            value={exploreLevel}
-            onChange={(e) => setExploreLevel(e.target.value)}
-            aria-label="Filter courses by difficulty level"
-          >
-            <option value="all">All levels</option>
-            {availableLevels.map((lvl) => (
-              <option key={lvl.toLowerCase()} value={lvl.toLowerCase()}>
-                {lvl.charAt(0).toUpperCase() + lvl.slice(1)}
-              </option>
-            ))}
-          </select>
+          <span className="student-explore-result-count">
+            Showing {sortedExploreCourses.length}{" "}
+            {sortedExploreCourses.length === 1 ? "course" : "courses"}
+          </span>
           <select
             className="student-sort-select"
             value={exploreSort}
@@ -595,6 +583,34 @@ export function StudentExplorePanel({
           </select>
         </div>
       </div>
+
+      {availableLevels.length > 0 && (
+        <div className="student-explore-level-chips" role="group" aria-label="Filter by level">
+          <button
+            type="button"
+            className={`student-explore-chip ${exploreLevel === "all" ? "is-active" : ""}`}
+            onClick={() => setExploreLevel("all")}
+            aria-pressed={exploreLevel === "all"}
+          >
+            All levels
+          </button>
+          {availableLevels.map((lvl) => {
+            const val = lvl.toLowerCase();
+            const active = exploreLevel === val;
+            return (
+              <button
+                key={val}
+                type="button"
+                className={`student-explore-chip ${active ? "is-active" : ""}`}
+                onClick={() => setExploreLevel(val)}
+                aria-pressed={active}
+              >
+                {lvl.charAt(0).toUpperCase() + lvl.slice(1)}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Courses Catalogue Grid */}
       {sortedExploreCourses.length ? (
@@ -611,33 +627,30 @@ export function StudentExplorePanel({
 
             return (
               <article className="student-explore-card" key={c.id}>
-                <div
-                  className="student-explore-card-thumb"
-                  style={{ cursor: "pointer" }}
-                  onClick={() =>
-                    isOwned
-                      ? (() => {
+                <div className="student-explore-card-thumb">
+                  <button
+                    type="button"
+                    className="student-course-thumb-trigger"
+                    onClick={() =>
+                      isOwned
+                        ? (() => {
                           onSelectCoursesView();
                           const firstLesson =
                             c.modules.flatMap((m) => m.lessons).find((l) => !l.completed) ||
                             c.modules[0]?.lessons[0];
                           onOpenCourse(c.slug, firstLesson?.id || null);
                         })()
-                      : handleOpenDetail(c.slug)
-                  }
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") handleOpenDetail(c.slug);
-                  }}
-                  aria-label={`View details for ${c.title}`}
-                >
-                  {c.thumbnail ? (
-                    /* eslint-disable-next-line @next/next/no-img-element */
-                    <img src={c.thumbnail} alt={c.title} />
-                  ) : (
-                    <CourseArtwork kind={artworkKind} />
-                  )}
+                        : handleOpenDetail(c.slug)
+                    }
+                    aria-label={`View details for ${c.title}`}
+                  >
+                    {c.thumbnail ? (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img src={c.thumbnail} alt={c.title} />
+                    ) : (
+                      <CourseArtwork kind={artworkKind} />
+                    )}
+                  </button>
                   <span className="student-explore-price-tag">
                     ₹{priceInRupees.toLocaleString("en-IN")}
                   </span>
@@ -645,45 +658,27 @@ export function StudentExplorePanel({
 
                 <div className="student-explore-card-body">
                   <span className="student-explore-level-badge">{c.level}</span>
-                  <h4
-                    style={{ cursor: "pointer" }}
-                    onClick={() => handleOpenDetail(c.slug)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") handleOpenDetail(c.slug);
-                    }}
-                  >
-                    {c.title}
+                  <h4>
+                    <button
+                      type="button"
+                      className="student-course-title-trigger"
+                      onClick={() => handleOpenDetail(c.slug)}
+                    >
+                      {c.title}
+                    </button>
                   </h4>
                   <p>{c.description}</p>
 
-                  <ul className="student-explore-features">
-                    <li>
-                      <Check size={14} color="var(--cobalt, var(--accent))" />
-                      <span>
-                        {c.accessPeriod} {c.accessUnit} full access
-                      </span>
-                    </li>
-                    <li>
-                      <Check size={14} color="var(--cobalt, var(--accent))" />
-                      <span>{c.modules.flatMap((m) => m.lessons).length} detailed lessons</span>
-                    </li>
-                    <li>
-                      <Check size={14} color="var(--cobalt, var(--accent))" />
-                      <span>Hindi audio instruction & notes</span>
-                    </li>
-                    <li>
-                      <Check size={14} color="var(--cobalt, var(--accent))" />
-                      <span>
-                        Prerequisites:{" "}
-                        {c.level?.toLowerCase() === "advanced" ||
-                        c.slug.startsWith("advance-course")
-                          ? "Basic Candlesticks & S/R"
-                          : "None (Beginner-friendly)"}
-                      </span>
-                    </li>
-                  </ul>
+                  <div className="student-explore-meta-row">
+                    <span>
+                      <BookOpen size={14} />
+                      {c.modules.flatMap((m) => m.lessons).length} lessons
+                    </span>
+                    <span>
+                      <Clock size={14} />
+                      {c.accessPeriod} {c.accessUnit} access
+                    </span>
+                  </div>
 
                   <div className="student-explore-card-footer">
                     {isOwned ? (
@@ -700,7 +695,7 @@ export function StudentExplorePanel({
                         }}
                       >
                         <CheckCircle size={16} color="var(--cobalt, var(--accent))" />
-                        <span>Enrolled · Open course</span>
+                        <span>Open course</span>
                       </button>
                     ) : (
                       <button
@@ -709,7 +704,7 @@ export function StudentExplorePanel({
                         style={{ width: "100%", justifyContent: "center" }}
                         onClick={() => handleOpenDetail(c.slug)}
                       >
-                        <span>View course & enroll</span>
+                        <span>View course</span>
                         <ArrowRight size={16} />
                       </button>
                     )}
