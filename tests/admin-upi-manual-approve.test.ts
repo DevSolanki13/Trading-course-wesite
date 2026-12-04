@@ -352,3 +352,102 @@ test("Admin manual UPI approval enforces role, locks order, settles access idemp
     await db.close();
   }
 });
+
+test("purchase_settle and refund_decide handle empty course_snapshot and null/empty review notes safely", async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(`create role anon;create role authenticated;create role service_role bypassrls;create schema auth;
+      create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz default now(),raw_user_meta_data jsonb not null default '{}');
+      create table auth.sessions(id uuid primary key,user_id uuid,created_at timestamptz default now(),not_after timestamptz);
+      create function auth.uid()returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+      create function auth.jwt()returns jsonb language sql stable as $$select '{}'::jsonb$$;
+      grant usage on schema public,auth to anon,authenticated,service_role;`);
+    const root = new URL("../backend/database/migrations/", import.meta.url);
+    for (const file of (await readdir(root)).filter((name) => name.endsWith(".sql")).sort()) {
+      await db.exec(await readFile(new URL(file, root), "utf8"));
+    }
+
+    const adminUser = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const adminSession = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    const studentUser = "11111111-1111-4111-8111-111111111111";
+
+    await db.query(
+      "insert into auth.users(id,email)values($1,'admin@example.invalid'),($2,'student@example.invalid')",
+      [adminUser, studentUser],
+    );
+    await db.query("insert into auth.sessions(id,user_id,created_at)values($1,$2,now())", [
+      adminSession,
+      adminUser,
+    ]);
+    await db.query("update profiles set role='admin', full_name='Head Admin' where id=$1", [
+      adminUser,
+    ]);
+    await db.query(
+      "insert into device_sessions(user_id,auth_session_id,device_name,expires_at,admitted_at)values($1,$2,'Test',now()+interval '1 day',now())",
+      [adminUser, adminSession],
+    );
+
+    const courseId = (
+      await db.query<{ id: string }>(
+        "insert into courses(slug,title,price_paise,status) values('empty-snap-course','Empty Snapshot Course',100000,'published') returning id",
+      )
+    ).rows[0].id;
+
+    // 1. Order with empty {} course_snapshot settles cleanly without notification_outbox.body NOT NULL error
+    const orderId = (
+      await db.query<{ id: string }>(
+        `insert into orders(user_id,course_id,purchase_provider,provider_order_id,base_paise,tax_paise,total_paise,course_snapshot)
+         values($1,$2,'upi','upi_empty_snap_1',100000,0,100000,'{}'::jsonb) returning id`,
+        [studentUser, courseId],
+      )
+    ).rows[0].id;
+
+    await db.query("select purchase_settle($1)", [
+      JSON.stringify({
+        provider: "upi",
+        providerOrderId: "upi_empty_snap_1",
+        providerPaymentId: "upi_tx_empty_snap_1",
+        amount: 100000,
+        currency: "INR",
+        status: "paid",
+      }),
+    ]);
+
+    const outbox = await db.query<{ body: string }>(
+      "select body from notification_outbox where dedupe_key=$1",
+      [`purchase:${orderId}`],
+    );
+    assert.equal(outbox.rows.length, 1);
+    assert.match(outbox.rows[0].body, /Payment confirmed for Course\./);
+    assert.ok(outbox.rows[0].body.includes(`/learn/${courseId}`));
+
+    // 2. refund_decide reject with null/omitted note does not violate notification_outbox.body NOT NULL
+    const refundId = (
+      await db.query<{ id: string }>(
+        "insert into refund_requests(order_id,user_id,reason,requested_evidence) values($1,$2,'Need refund','{}'::jsonb) returning id",
+        [orderId, studentUser],
+      )
+    ).rows[0].id;
+
+    await db.query("select admin_mutate($1,$2,'refund_decide',$3)", [
+      adminUser,
+      adminSession,
+      JSON.stringify({
+        id: refundId,
+        version: 1,
+        decision: "reject",
+        note: null,
+        goodwill: false,
+      }),
+    ]);
+
+    const refundOutbox = await db.query<{ body: string }>(
+      "select body from notification_outbox where dedupe_key=$1",
+      [`refund:${refundId}:rejected`],
+    );
+    assert.equal(refundOutbox.rows.length, 1);
+    assert.match(refundOutbox.rows[0].body, /No additional note provided\./);
+  } finally {
+    await db.close();
+  }
+});

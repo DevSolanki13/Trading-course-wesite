@@ -35,6 +35,12 @@ export async function reconcileGatewayPurchase(order: PurchaseOrder, userId: str
 export async function bindGatewayPurchase(orderId: string, userId: string) {
   let order = (await purchaseOrder(orderId, userId))!;
   if (order.providerOrderId) return order;
+  if (!Number.isSafeInteger(order.amount) || order.amount < 51000 || order.amount > 100000000) {
+    const error = new GatewayError("TOTAL_UNSUPPORTED", { expectedAmount: order.amount });
+    error.orderId = orderId;
+    error.order = order;
+    throw error;
+  }
   const claim = randomUUID();
   let prepared = false;
   let knownToken = false;
@@ -51,8 +57,20 @@ export async function bindGatewayPurchase(orderId: string, userId: string) {
       p_order: orderId,
       p_claim: claim,
     });
-    if (setup.state === "busy" || setup.state === "unknown") {
-      const error = new GatewayError(setup.state === "busy" ? "SETUP_PENDING" : "CREATION_UNKNOWN");
+    if (setup.state === "busy") {
+      for (let attempt = 0; attempt < 6; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        const latest = await purchaseOrder(orderId, userId);
+        if (latest?.providerOrderId || (latest && latest.status !== "pending")) {
+          return latest;
+        }
+      }
+      const error = new GatewayError("SETUP_PENDING");
+      error.retryAfter = setup.retryAfter;
+      throw error;
+    }
+    if (setup.state === "unknown") {
+      const error = new GatewayError("CREATION_UNKNOWN");
       error.retryAfter = setup.retryAfter;
       throw error;
     }

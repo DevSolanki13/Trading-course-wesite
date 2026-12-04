@@ -11,6 +11,7 @@ import { localDemoEnabled } from "../purchase/mode";
 import { purchaseUser } from "../purchase/session";
 import { createPurchase, settlePurchase } from "../purchase/service";
 import {
+  parsePurchaseDomainError,
   purchaseCatalog,
   purchaseCourse,
   purchaseLesson,
@@ -155,11 +156,11 @@ export async function purchaseRequest(request: Request) {
       const verified = await provider.verifyPayment(
         provider.name === "mock"
           ? {
-            providerOrderId: order.providerOrderId,
-            amount: order.amount,
-            currency: order.currency,
-            outcome: input.outcome,
-          }
+              providerOrderId: order.providerOrderId,
+              amount: order.amount,
+              currency: order.currency,
+              outcome: input.outcome,
+            }
           : input.payment,
       );
       if (
@@ -224,6 +225,11 @@ export async function purchaseRequest(request: Request) {
         );
     }
     if (error && typeof error === "object" && "code" in error) {
+      const domainError =
+        typeof parsePurchaseDomainError === "function" ? parsePurchaseDomainError(error) : null;
+      if (domainError) {
+        return json({ error: domainError.message, code: domainError.code }, 400);
+      }
       if (error.code === "23505")
         return json({ error: "You already own this course.", code: "ALREADY_OWNED" }, 409);
       if (error.code === "42501")
