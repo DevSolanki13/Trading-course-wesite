@@ -1,34 +1,13 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import HomePage from "../frontend/pages/home-page";
 import { courses as sampleCourses } from "../frontend/content/courses";
 
-vi.mock("next/font/local", () => ({
-  default: () => ({ variable: "mock-font-var", className: "mock-font" }),
-}));
-
-vi.mock("../frontend/components/hero/HeroAnnotations", () => ({
-  HeroAnnotations: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid="hero-annotations">{children}</div>
-  ),
-}));
-vi.mock("../frontend/components/hero/AnnotatedChart", () => ({
-  AnnotatedChart: () => <div data-testid="annotated-chart" />,
-}));
-vi.mock("../frontend/components/hero/TeacherNotes", () => ({
-  TeacherNotes: () => <div data-testid="teacher-notes" />,
-}));
 vi.mock("../frontend/components/hero/DiwaliDecor", () => ({
   DiwaliDecor: () => null,
   DiwaliGreeting: () => null,
-}));
-vi.mock("../frontend/components/floating-card-marquee", () => ({
-  FloatingCardMarquee: () => <div data-testid="floating-marquee" />,
-}));
-vi.mock("../frontend/components/progress-candlestick-chart", () => ({
-  ProgressCandlestickChart: () => <div data-testid="progress-chart" />,
 }));
 vi.mock("../frontend/components/enroll-button", () => ({
   EnrollButton: () => <button type="button">Start learning</button>,
@@ -37,21 +16,47 @@ vi.mock("../frontend/components/faq", () => ({
   Faq: () => <div data-testid="faq-list" />,
 }));
 
-describe("Restored Landing Page with FinGrad Typography & Zero Neon", () => {
-  it("renders the original hero, annotations, floating marquee, StatsGrid, and why pillars", () => {
+describe("Institutional Precision Landing Page", () => {
+  it("renders the Split Institutional Hero with flagship program card and trust bar", () => {
     const { container } = render(
       <HomePage courses={sampleCourses} published={true} diwaliThemeActive={false} />,
     );
 
-    expect(screen.getByTestId("hero-annotations")).toBeInTheDocument();
-    expect(screen.getByTestId("floating-marquee")).toBeInTheDocument();
-    expect(screen.getByTestId("progress-chart")).toBeInTheDocument();
     expect(container.querySelector("#landing-title")).toBeTruthy();
-    expect(container.querySelector("#about")).toBeTruthy();
+    expect(container.querySelector(".hero-program-card")).toBeTruthy();
+    expect(container.querySelector(".hero-trust-bar")).toBeTruthy();
     expect(container.querySelector("#courses")).toBeTruthy();
-    expect(container.querySelector("#why")).toBeTruthy();
+    expect(container.querySelector("#syllabus")).toBeTruthy();
+    expect(container.querySelector("#about")).toBeTruthy();
+    expect(container.querySelector("#tracks")).toBeTruthy();
     expect(container.querySelector("#faq")).toBeTruthy();
-    expect(container.querySelectorAll(".why-icon-badge")).toHaveLength(3);
+    expect(container.querySelectorAll(".bento-card")).toHaveLength(4);
+  });
+
+  it("filters courses interactively with level-filter pills", () => {
+    render(<HomePage courses={sampleCourses} published={true} diwaliThemeActive={false} />);
+
+    const beginnerBtn = screen.getByRole("button", { name: "Beginner Track" });
+    const allBtn = screen.getByRole("button", { name: "All Programs" });
+    expect(allBtn).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.click(beginnerBtn);
+    expect(beginnerBtn).toHaveAttribute("aria-pressed", "true");
+    expect(allBtn).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(allBtn);
+    expect(allBtn).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("switches curriculum modules in the interactive syllabus explorer", () => {
+    render(<HomePage courses={sampleCourses} published={true} diwaliThemeActive={false} />);
+
+    const riskTab = screen.getByRole("tab", { name: /Module 3 · Risk/i });
+    fireEvent.click(riskTab);
+    expect(riskTab).toHaveAttribute("aria-selected", "true");
+    expect(
+      screen.getByText("Position Sizing, Expectancy & Capital Preservation"),
+    ).toBeInTheDocument();
   });
 
   it("contains zero hero-glow and zero legacy neon green tokens", () => {
