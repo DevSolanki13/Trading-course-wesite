@@ -313,11 +313,8 @@ export function SettingsPanel() {
                 ? "Start and end dates are required while Diwali theme is On and can be edited anytime."
                 : "Diwali theme stays Off across the entire website until you turn it On again."}
             </p>
-            <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
-              <button type="submit" className="button button-primary" disabled={pending}>
-                {pending ? "Saving..." : "Save Diwali theme"}
-              </button>
-              {(diwaliStartsAt || diwaliEndsAt) && (
+            {(diwaliStartsAt || diwaliEndsAt) && (
+              <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
                 <button
                   type="button"
                   className="button button-secondary"
@@ -329,17 +326,7 @@ export function SettingsPanel() {
                 >
                   Clear dates
                 </button>
-              )}
-            </div>
-            {error && (
-              <p role="alert" className="auth-error">
-                {error}
-              </p>
-            )}
-            {message && (
-              <p role="status" className="auth-message">
-                {message}
-              </p>
+              </div>
             )}
           </div>
           <div className="admin-panel">
