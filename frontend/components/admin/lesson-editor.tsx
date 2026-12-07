@@ -127,7 +127,7 @@ export function LessonList({
       ))}
       {draftIds.map((draftId) => (
         <LessonEditor
-          key={`new:${draftId}:${course.version}`}
+          key={`new:${draftId}`}
           moduleId={module.id}
           course={course}
           pending={pending}
