@@ -261,12 +261,9 @@ describe("LessonEditor mid-upload cancellation and CourseEditor module deletion"
     });
   });
 
-  it("saves unsaved new lesson under a module when Save module is clicked", async () => {
-    mockFetch.mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({ message: "Saved successfully.", courseId }),
-    });
+  it("blocks Save module with a popup when a lesson under the module is unsaved", async () => {
+    const { toast } = await import("sonner");
+    const toastErrorSpy = vi.spyOn(toast, "error");
 
     render(
       <CourseEditor
@@ -282,17 +279,9 @@ describe("LessonEditor mid-upload cancellation and CourseEditor module deletion"
 
     fireEvent.click(screen.getByRole("button", { name: /save module/i }));
 
-    await waitFor(() => {
-      expect(mockFetch).toHaveBeenCalledTimes(2);
-    });
-
-    const firstBody = JSON.parse(String((mockFetch.mock.calls[0]?.[1] as RequestInit).body));
-    const secondBody = JSON.parse(String((mockFetch.mock.calls[1]?.[1] as RequestInit).body));
-
-    expect(firstBody.action).toBe("module_save");
-    expect(firstBody.data.version).toBe(2);
-    expect(secondBody.action).toBe("lesson_save");
-    expect(secondBody.data.title).toBe("Intro Lesson");
-    expect(secondBody.data.version).toBe(3);
+    expect(toastErrorSpy).toHaveBeenCalledWith(
+      "Please save all lessons in this module first, then save the module.",
+    );
+    expect(mockFetch).not.toHaveBeenCalled();
   });
 });

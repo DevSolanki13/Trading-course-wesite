@@ -14,7 +14,7 @@ export type LessonPreviewState = {
   frameUrl: string;
 };
 
-export type LessonSaveHandler = (versionOverride: number) => Promise<boolean>;
+export type LessonSaveHandler = () => boolean;
 
 export function LessonList({
   module,
@@ -227,7 +227,7 @@ export function LessonEditor({
   const onVideoBusyChangeRef = useRef(onVideoBusyChange);
   const onLessonPreviewChangeRef = useRef(onLessonPreviewChange);
   const onRegisterLessonSaveRef = useRef(onRegisterLessonSave);
-  const submitLessonRef = useRef<(versionOverride?: number) => Promise<boolean>>(async () => true);
+  const hasUnsavedChangesRef = useRef<() => boolean>(() => false);
   const videoPending = uploading || processing;
 
   useEffect(() => {
@@ -244,9 +244,7 @@ export function LessonEditor({
 
   useEffect(() => {
     if (isOpen) {
-      onRegisterLessonSaveRef.current?.(moduleId, editorKey, (versionOverride) =>
-        submitLessonRef.current(versionOverride),
-      );
+      onRegisterLessonSaveRef.current?.(moduleId, editorKey, () => hasUnsavedChangesRef.current());
     } else {
       onRegisterLessonSaveRef.current?.(moduleId, editorKey, null);
     }
@@ -555,47 +553,17 @@ export function LessonEditor({
       setUploading(false);
     }
   }
-  const submitLesson = async (versionOverride?: number) => {
-    const form = formRef.current;
-    if (!form) return true;
-    const f = new FormData(form);
-    const lessonTitle = formText(f, "title");
-    const lessonNotes = formText(f, "notes");
-    if (
-      !lesson &&
-      versionOverride !== undefined &&
-      !lessonTitle &&
-      !videoId &&
-      !lessonNotes &&
-      resources.length === 0
-    ) {
-      return true;
-    }
-    if (!form.reportValidity()) return false;
-    const ok = await run("lesson_save", {
-      courseId: course.id,
-      version: versionOverride ?? course.version,
-      moduleId,
-      id: lesson?.id,
-      title: lessonTitle,
-      duration_seconds: duration,
-      videoId,
-      notes: lessonNotes,
-      is_preview: f.get("preview") === "on",
-      published: f.get("published") === "on",
-      resources,
-    });
-    if (ok) {
-      toast.success(lesson ? "Lesson updated." : "Lesson saved.");
-      setLocalOpen(false);
-      onSaved?.();
-    } else {
-      toast.error("Lesson could not be saved. Please check the fields and try again.");
-    }
-    return ok;
-  };
   useEffect(() => {
-    submitLessonRef.current = submitLesson;
+    hasUnsavedChangesRef.current = () => {
+      if (!isOpen) return false;
+      if (lesson) return true;
+      const form = formRef.current;
+      if (!form) return false;
+      const f = new FormData(form);
+      return Boolean(
+        formText(f, "title") || formText(f, "notes") || videoId || resources.length > 0,
+      );
+    };
   });
 
   if (lesson && !isOpen) {
@@ -608,7 +576,28 @@ export function LessonEditor({
       className="admin-form"
       onSubmit={async (e) => {
         e.preventDefault();
-        await submitLesson();
+        const form = e.currentTarget;
+        const f = new FormData(form);
+        const ok = await run("lesson_save", {
+          courseId: course.id,
+          version: course.version,
+          moduleId,
+          id: lesson?.id,
+          title: formText(f, "title"),
+          duration_seconds: duration,
+          videoId,
+          notes: formText(f, "notes"),
+          is_preview: f.get("preview") === "on",
+          published: f.get("published") === "on",
+          resources,
+        });
+        if (ok) {
+          toast.success(lesson ? "Lesson updated." : "Lesson saved.");
+          setLocalOpen(false);
+          onSaved?.();
+        } else {
+          toast.error("Lesson could not be saved. Please check the fields and try again.");
+        }
       }}
     >
       <label>

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Clock, Eye, FileText, Info, ListBullets, Plus, Trash } from "@phosphor-icons/react";
+import { toast } from "sonner";
 import { AdminError, adminApi, formNumber, formText, operation } from "../../lib/admin-api";
 import type { AdminCourse } from "../../../shared/admin";
 import {
@@ -86,10 +87,6 @@ export function CourseEditor({
     }
   }
 
-  const latestVersionRef = useRef(course?.version ?? 1);
-  useEffect(() => {
-    latestVersionRef.current = course?.version ?? 1;
-  }, [course?.version]);
   const moduleLessonSaversRef = useRef<Record<string, Record<string, LessonSaveHandler>>>({});
   const handleRegisterLessonSave = useCallback(
     (moduleId: string, lessonKey: string, handler: LessonSaveHandler | null) => {
@@ -112,7 +109,6 @@ export function CourseEditor({
     setMessage("");
     try {
       const d = await operation(action, data);
-      latestVersionRef.current += 1;
       const id = course?.id ?? d.courseId ?? d.id;
       if (action === "course_save") {
         setIsDirty(false);
@@ -786,19 +782,22 @@ export function CourseEditor({
                         className="admin-inline-form"
                         onSubmit={async (e) => {
                           e.preventDefault();
+                          const unsavedCheckers = Object.values(
+                            moduleLessonSaversRef.current[m.id] ?? {},
+                          );
+                          if (unsavedCheckers.some((check) => check())) {
+                            toast.error(
+                              "Please save all lessons in this module first, then save the module.",
+                            );
+                            return;
+                          }
                           const f = new FormData(e.currentTarget);
-                          const moduleOk = await run("module_save", {
+                          await run("module_save", {
                             courseId: course.id,
-                            version: latestVersionRef.current,
+                            version: course.version,
                             id: m.id,
                             title: formText(f, "title"),
                           });
-                          if (!moduleOk) return;
-                          const handlers = Object.values(moduleLessonSaversRef.current[m.id] ?? {});
-                          for (const saveLesson of handlers) {
-                            const ok = await saveLesson(latestVersionRef.current);
-                            if (!ok) break;
-                          }
                         }}
                       >
                         <label>
