@@ -198,6 +198,14 @@ export function LessonEditor({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const videoIdInputRef = useRef<HTMLInputElement | null>(null);
   const pollTimerRef = useRef<number | null>(null);
+  const xhrRef = useRef<XMLHttpRequest | null>(null);
+  const uploadCancelledRef = useRef(false);
+  const activeCandidateIdRef = useRef("");
+  const preUploadRef = useRef({
+    videoId: lesson?.lesson_assets?.provider_video_id ?? "",
+    status: lesson?.lesson_assets?.provider_status ?? "",
+    duration: lesson?.duration_seconds ?? 0,
+  });
   const lockReportedRef = useRef(false);
   const onVideoBusyChangeRef = useRef(onVideoBusyChange);
   const onLessonPreviewChangeRef = useRef(onLessonPreviewChange);
@@ -394,6 +402,35 @@ export function LessonEditor({
       video.src = url;
     });
   }
+  async function cancelUpload(showToast = true) {
+    uploadCancelledRef.current = true;
+    if (xhrRef.current) {
+      xhrRef.current.abort();
+      xhrRef.current = null;
+    }
+    if (pollTimerRef.current !== null) {
+      window.clearTimeout(pollTimerRef.current);
+      pollTimerRef.current = null;
+    }
+    const abortedVideoId = activeCandidateIdRef.current;
+    activeCandidateIdRef.current = "";
+    setUploading(false);
+    setProcessing(false);
+    setProcessingSeconds(0);
+    setUploadProgress(0);
+    setBusy(false);
+    setError("");
+    setVideoId(preUploadRef.current.videoId);
+    setStatus(preUploadRef.current.status);
+    setDuration(preUploadRef.current.duration);
+    if (abortedVideoId && abortedVideoId !== preUploadRef.current.videoId) {
+      try {
+        await adminApi("video-delete", { videoId: abortedVideoId });
+      } catch {}
+    }
+    if (showToast) toast.info("Video upload cancelled.");
+  }
+
   async function upload(file: File | undefined) {
     if (!file) return;
     if (!file.type.startsWith("video/") || file.size > 5 * 1024 ** 3) {
@@ -404,6 +441,9 @@ export function LessonEditor({
       window.clearTimeout(pollTimerRef.current);
       pollTimerRef.current = null;
     }
+    preUploadRef.current = { videoId, status, duration };
+    uploadCancelledRef.current = false;
+    activeCandidateIdRef.current = "";
     setProcessing(false);
     setProcessingSeconds(0);
     setBusy(true);
@@ -412,6 +452,7 @@ export function LessonEditor({
     setError("");
     setUploadProgress(0);
     const meta = await readVideoMeta(file);
+    if (uploadCancelledRef.current) return;
     if (meta.duration > 0) setDuration(meta.duration);
     if (meta.frameDataUrl) setFrameUrl(meta.frameDataUrl);
     try {
@@ -420,6 +461,11 @@ export function LessonEditor({
         uploadLink: string;
         fields: Record<string, string>;
       }>("video-upload", { title: file.name.slice(0, 180) });
+      if (uploadCancelledRef.current) {
+        void adminApi("video-delete", { videoId: d.videoId }).catch(() => {});
+        return;
+      }
+      activeCandidateIdRef.current = d.videoId;
       setVideoId(d.videoId);
       const form = new FormData();
       for (const [k, v] of Object.entries(d.fields)) form.append(k, v);
@@ -428,11 +474,13 @@ export function LessonEditor({
       form.append("file", file);
       await new Promise<void>((resolve, reject) => {
         const xhr = new XMLHttpRequest();
+        xhrRef.current = xhr;
         xhr.open("POST", d.uploadLink);
         xhr.upload.onprogress = (e) => {
           if (e.lengthComputable) setUploadProgress(Math.round((e.loaded / e.total) * 100));
         };
         xhr.onload = () => {
+          xhrRef.current = null;
           if (xhr.status >= 200 && xhr.status < 300) {
             resolve();
             return;
@@ -447,13 +495,24 @@ export function LessonEditor({
             ),
           );
         };
-        xhr.onerror = () => reject(new Error("The upload connection failed."));
+        xhr.onerror = () => {
+          xhrRef.current = null;
+          reject(new Error("The upload connection failed."));
+        };
+        xhr.onabort = () => {
+          xhrRef.current = null;
+          reject(new DOMException("Upload cancelled", "AbortError"));
+        };
         xhr.send(form);
       });
+      if (uploadCancelledRef.current) return;
       setStatus("Queued");
       setUploading(false);
       startProcessingPoll(d.videoId);
     } catch (e) {
+      if (uploadCancelledRef.current || (e instanceof DOMException && e.name === "AbortError")) {
+        return;
+      }
       setError(e instanceof Error ? e.message : "Upload failed.");
     } finally {
       setBusy(false);
@@ -621,6 +680,18 @@ export function LessonEditor({
               <div className="admin-upload-progress is-indeterminate" aria-hidden="true">
                 <div className="admin-upload-progress-fill" />
               </div>
+            )}
+            {videoPending && (
+              <button
+                type="button"
+                className="button button-secondary admin-upload-cancel-btn"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void cancelUpload();
+                }}
+              >
+                {uploading ? "Cancel upload" : "Cancel processing"}
+              </button>
             )}
             <small>
               {uploading
@@ -801,6 +872,9 @@ export function LessonEditor({
             className="text-link"
             onClick={(e) => {
               e.preventDefault();
+              if (videoPending || activeCandidateIdRef.current) {
+                void cancelUpload(false);
+              }
               onDiscard();
             }}
           >

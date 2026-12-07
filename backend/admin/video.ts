@@ -1,5 +1,6 @@
 import "server-only";
 import { requireEnv } from "../config/env";
+import { configuredValue } from "../config/environment";
 import { AuthError } from "../auth/http";
 async function provider(path: string, method = "GET") {
   let r: Response;
@@ -62,5 +63,36 @@ export async function videoUpload(title: string) {
     fields: Object.fromEntries(
       Object.entries(p).filter(([k, v]) => k !== "uploadLink" && typeof v === "string"),
     ),
+  };
+}
+
+const DEMO_VIDEO_ID = "local-demo-video-1";
+const VDOCIPHER_DELETE_BATCH_SIZE = 100;
+
+export async function deleteVideos(videoIds: string[]) {
+  const uniqueIds = Array.from(
+    new Set(videoIds.map((id) => id.trim()).filter((id) => id.length > 0 && id !== DEMO_VIDEO_ID)),
+  );
+  if (uniqueIds.length === 0 || !configuredValue("VDOCIPHER_API_SECRET")) {
+    return { deletedCount: 0, failedCount: 0, warning: null as string | null };
+  }
+  let deletedCount = 0;
+  let failedCount = 0;
+  let lastWarning: string | null = null;
+  for (let i = 0; i < uniqueIds.length; i += VDOCIPHER_DELETE_BATCH_SIZE) {
+    const chunk = uniqueIds.slice(i, i + VDOCIPHER_DELETE_BATCH_SIZE);
+    try {
+      await provider(`videos?videos=${chunk.map(encodeURIComponent).join(",")}`, "DELETE");
+      deletedCount += chunk.length;
+    } catch (e) {
+      failedCount += chunk.length;
+      lastWarning =
+        e instanceof Error ? e.message : "One or more videos could not be deleted from VdoCipher.";
+    }
+  }
+  return {
+    deletedCount,
+    failedCount,
+    warning: failedCount > 0 ? lastWarning : null,
   };
 }

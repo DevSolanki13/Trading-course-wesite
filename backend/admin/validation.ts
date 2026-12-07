@@ -155,6 +155,7 @@ export const operationSchemas = {
     .strict(),
   lesson_save: lessonSchema,
   course_delete: z.object({ courseId: id, version }).strict(),
+  module_delete: z.object({ courseId: id, moduleId: id, version }).strict(),
   lesson_delete: z.object({ courseId: id, moduleId: id, lessonId: id, version }).strict(),
   reorder: z
     .object({

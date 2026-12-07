@@ -8,7 +8,7 @@ import { AuthError, body, failure, json, sameOrigin } from "../auth/http";
 import { operationSchemas, type AdminAction } from "../admin/validation";
 import { databaseError, getCourse, orderQuery, overview } from "../admin/data";
 import { pageNumber, csvRows } from "../admin/policy";
-import { videoStatus, videoUpload } from "../admin/video";
+import { deleteVideos, videoStatus, videoUpload } from "../admin/video";
 import { requireEnv } from "../config/env";
 import { configuredValue } from "../config/environment";
 import { cookies } from "next/headers";
@@ -65,6 +65,92 @@ async function localCourse(db: Awaited<ReturnType<typeof localDatabase>>, id: st
     result.push({ ...moduleRow, lessons: lessonRows });
   }
   return { ...course, modules: result };
+}
+
+async function collectLocalCandidateVideoIds(
+  db: Pick<Awaited<ReturnType<typeof localDatabase>>, "query">,
+  action: "lesson_delete" | "module_delete" | "course_delete",
+  data: Record<string, unknown>,
+) {
+  const sql =
+    action === "lesson_delete"
+      ? "select distinct la.provider_video_id from lesson_assets la where la.lesson_id=$1 and la.provider_video_id is not null"
+      : action === "module_delete"
+        ? "select distinct la.provider_video_id from lesson_assets la join lessons l on l.id=la.lesson_id where l.module_id=$1 and la.provider_video_id is not null"
+        : "select distinct la.provider_video_id from lesson_assets la join lessons l on l.id=la.lesson_id join modules m on m.id=l.module_id where m.course_id=$1 and la.provider_video_id is not null";
+  const targetId =
+    action === "lesson_delete"
+      ? data.lessonId
+      : action === "module_delete"
+        ? data.moduleId
+        : data.courseId;
+  const rows = await db.query<{ provider_video_id: string }>(sql, [targetId]);
+  return rows.rows.map((r) => r.provider_video_id).filter(Boolean);
+}
+
+async function filterLocalUnreferencedVideoIds(
+  db: Pick<Awaited<ReturnType<typeof localDatabase>>, "query">,
+  candidateIds: string[],
+) {
+  if (candidateIds.length === 0) return [];
+  const remaining = await db.query<{ provider_video_id: string }>(
+    "select distinct provider_video_id from lesson_assets where provider_video_id = any($1)",
+    [candidateIds],
+  );
+  const stillUsed = new Set(remaining.rows.map((r) => r.provider_video_id));
+  return candidateIds.filter((id) => !stillUsed.has(id));
+}
+
+async function collectPgCandidateVideoIds(
+  client: ReturnType<typeof createPgAdminClient>,
+  action: "lesson_delete" | "module_delete" | "course_delete",
+  data: Record<string, unknown>,
+) {
+  let lessonIds: string[] = [];
+  if (action === "lesson_delete") {
+    lessonIds = [String(data.lessonId)];
+  } else if (action === "module_delete") {
+    const lessons = await client.from("lessons").select("id").eq("module_id", data.moduleId);
+    databaseError(lessons.error);
+    lessonIds = (lessons.data ?? []).map((l: { id: string }) => l.id);
+  } else {
+    const mods = await client.from("modules").select("id").eq("course_id", data.courseId);
+    databaseError(mods.error);
+    const modIds = (mods.data ?? []).map((m: { id: string }) => m.id);
+    if (modIds.length === 0) return [];
+    const lessons = await client.from("lessons").select("id").in("module_id", modIds);
+    databaseError(lessons.error);
+    lessonIds = (lessons.data ?? []).map((l: { id: string }) => l.id);
+  }
+  if (lessonIds.length === 0) return [];
+  const assets = await client
+    .from("lesson_assets")
+    .select("provider_video_id")
+    .in("lesson_id", lessonIds);
+  databaseError(assets.error);
+  return Array.from(
+    new Set(
+      (assets.data ?? [])
+        .map((a: { provider_video_id: string | null }) => a.provider_video_id ?? "")
+        .filter(Boolean),
+    ),
+  );
+}
+
+async function filterPgUnreferencedVideoIds(
+  client: ReturnType<typeof createPgAdminClient>,
+  candidateIds: string[],
+) {
+  if (candidateIds.length === 0) return [];
+  const remaining = await client
+    .from("lesson_assets")
+    .select("provider_video_id")
+    .in("provider_video_id", candidateIds);
+  databaseError(remaining.error);
+  const stillUsed = new Set(
+    (remaining.data ?? []).map((r: { provider_video_id: string | null }) => r.provider_video_id),
+  );
+  return candidateIds.filter((id) => !stillUsed.has(id));
 }
 
 async function localAdminOperation(
@@ -240,6 +326,42 @@ async function localAdminOperation(
     await db.query("delete from lesson_resources where lesson_id=$1", [data.lessonId]);
     await db.query("delete from lesson_assets where lesson_id=$1", [data.lessonId]);
     await db.query("delete from lessons where id=$1", [data.lessonId]);
+    await db.query("update courses set version=version+1,updated_at=now() where id=$1", [
+      data.courseId,
+    ]);
+    return { courseId: data.courseId };
+  }
+  if (action === "module_delete") {
+    const mod = await db.query<{ version: number }>(
+      "select c.version from courses c join modules m on m.course_id=c.id where c.id=$1 and m.id=$2",
+      [data.courseId, data.moduleId],
+    );
+    if (!mod.rows.length) throw new AuthError(404, "Module not found.");
+    if (mod.rows[0].version !== data.version)
+      throw new AuthError(
+        409,
+        "This course was updated elsewhere. Reload the latest version before saving.",
+        "STALE_RECORD",
+      );
+    const used = await db.query<{ used: boolean }>(
+      "select exists(select 1 from lesson_progress lp join lessons l on l.id=lp.lesson_id where l.module_id=$1) or exists(select 1 from order_watch_ranges owr join lessons l on l.id=owr.lesson_id where l.module_id=$1) as used",
+      [data.moduleId],
+    );
+    if (used.rows[0]?.used)
+      throw new AuthError(
+        409,
+        "This module has learner history and cannot be deleted. Archive the course instead.",
+      );
+    await db.query(
+      "delete from lesson_resources where lesson_id in (select id from lessons where module_id=$1)",
+      [data.moduleId],
+    );
+    await db.query(
+      "delete from lesson_assets where lesson_id in (select id from lessons where module_id=$1)",
+      [data.moduleId],
+    );
+    await db.query("delete from lessons where module_id=$1", [data.moduleId]);
+    await db.query("delete from modules where id=$1", [data.moduleId]);
     await db.query("update courses set version=version+1,updated_at=now() where id=$1", [
       data.courseId,
     ]);
@@ -497,6 +619,26 @@ export async function adminRequest(request: Request) {
         );
         return json(await videoUpload(input.title));
       }
+      if (request.method === "POST" && action === "video-delete") {
+        const input = parse(
+          z.object({ videoId: z.string().regex(/^[A-Za-z0-9_-]{8,128}$/) }).strict(),
+          await body(request),
+        );
+        const db = await localDatabase();
+        const inUse = await db.query<{ used: boolean }>(
+          "select exists(select 1 from lesson_assets where provider_video_id=$1) as used",
+          [input.videoId],
+        );
+        if (inUse.rows[0]?.used) {
+          throw new AuthError(
+            409,
+            "This video is linked to a saved lesson and cannot be cancelled.",
+            "VIDEO_IN_USE",
+          );
+        }
+        const cleanup = await deleteVideos([input.videoId]);
+        return json({ deleted: true, ...cleanup });
+      }
       if (request.method === "POST" && action === "operations") {
         const envelope = parse(
           z
@@ -507,6 +649,7 @@ export async function adminRequest(request: Request) {
                 "lesson_save",
                 "course_state",
                 "course_delete",
+                "module_delete",
                 "lesson_delete",
                 "settings",
               ]),
@@ -519,12 +662,24 @@ export async function adminRequest(request: Request) {
           operationSchemas[envelope.action] as z.ZodType<Record<string, unknown>>,
           envelope.data,
         );
-        if (envelope.action === "course_delete" || envelope.action === "lesson_delete") {
-          const result = await (
-            await localDatabase()
-          ).transaction((tx) => localAdminOperation(tx, envelope.action, data));
+        if (
+          envelope.action === "course_delete" ||
+          envelope.action === "module_delete" ||
+          envelope.action === "lesson_delete"
+        ) {
+          const db = await localDatabase();
+          const candidateVideoIds = await collectLocalCandidateVideoIds(db, envelope.action, data);
+          const result = await db.transaction((tx) =>
+            localAdminOperation(tx, envelope.action, data),
+          );
+          const unreferencedIds = await filterLocalUnreferencedVideoIds(db, candidateVideoIds);
+          const cleanup = await deleteVideos(unreferencedIds);
           invalidatePublicCatalog(envelope.action);
-          return json({ message: "Deleted successfully.", ...result });
+          return json({
+            message: "Deleted successfully.",
+            ...result,
+            ...(cleanup.warning ? { videoCleanupWarning: cleanup.warning } : {}),
+          });
         }
         const result = await (
           await localDatabase()
@@ -899,6 +1054,28 @@ export async function adminRequest(request: Request) {
       await audit(context, "video_upload_prepared", upload.videoId);
       return json(upload);
     }
+    if (action === "video-delete") {
+      const input = parse(
+        z.object({ videoId: z.string().regex(/^[A-Za-z0-9_-]{8,128}$/) }).strict(),
+        await body(request),
+      );
+      const existing = await context.admin
+        .from("lesson_assets")
+        .select("lesson_id")
+        .eq("provider_video_id", input.videoId)
+        .limit(1);
+      databaseError(existing.error);
+      if ((existing.data?.length ?? 0) > 0) {
+        throw new AuthError(
+          409,
+          "This video is linked to a saved lesson and cannot be cancelled.",
+          "VIDEO_IN_USE",
+        );
+      }
+      const cleanup = await deleteVideos([input.videoId]);
+      await audit(context, "video_upload_cancelled", input.videoId);
+      return json({ deleted: true, ...cleanup });
+    }
     if (action === "reconcile" || action === "invoice-resend" || action === "refund-process")
       throw new AuthError(
         503,
@@ -921,9 +1098,23 @@ export async function adminRequest(request: Request) {
       operationSchemas[envelope.action] as z.ZodType<Record<string, unknown>>,
       envelope.data,
     );
-    if (envelope.action === "course_delete" || envelope.action === "lesson_delete") {
-      const deleted = await context.admin.rpc(
-        envelope.action === "course_delete" ? "admin_delete_course" : "admin_delete_lesson",
+    if (
+      envelope.action === "course_delete" ||
+      envelope.action === "module_delete" ||
+      envelope.action === "lesson_delete"
+    ) {
+      const candidateVideoIds = await collectPgCandidateVideoIds(
+        context.admin,
+        envelope.action,
+        data,
+      );
+      const rpcName =
+        envelope.action === "course_delete"
+          ? "admin_delete_course"
+          : envelope.action === "module_delete"
+            ? "admin_delete_module"
+            : "admin_delete_lesson";
+      const rpcParams =
         envelope.action === "course_delete"
           ? {
               p_actor: context.user.id,
@@ -931,18 +1122,32 @@ export async function adminRequest(request: Request) {
               p_course: data.courseId,
               p_version: data.version,
             }
-          : {
-              p_actor: context.user.id,
-              p_session: context.sessionId,
-              p_course: data.courseId,
-              p_module: data.moduleId,
-              p_lesson: data.lessonId,
-              p_version: data.version,
-            },
-      );
+          : envelope.action === "module_delete"
+            ? {
+                p_actor: context.user.id,
+                p_session: context.sessionId,
+                p_course: data.courseId,
+                p_module: data.moduleId,
+                p_version: data.version,
+              }
+            : {
+                p_actor: context.user.id,
+                p_session: context.sessionId,
+                p_course: data.courseId,
+                p_module: data.moduleId,
+                p_lesson: data.lessonId,
+                p_version: data.version,
+              };
+      const deleted = await context.admin.rpc(rpcName, rpcParams);
       databaseError(deleted.error);
+      const unreferencedIds = await filterPgUnreferencedVideoIds(context.admin, candidateVideoIds);
+      const cleanup = await deleteVideos(unreferencedIds);
       invalidatePublicCatalog(envelope.action);
-      return json({ message: "Deleted successfully.", ...deleted.data });
+      return json({
+        message: "Deleted successfully.",
+        ...deleted.data,
+        ...(cleanup.warning ? { videoCleanupWarning: cleanup.warning } : {}),
+      });
     }
     if (context.profile.role === "support" && envelope.action === "grant") {
       const target = await context.admin

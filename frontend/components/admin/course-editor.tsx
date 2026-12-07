@@ -792,6 +792,25 @@ export function CourseEditor({
                         >
                           Save module
                         </button>
+                        <button
+                          type="button"
+                          className="button button-secondary admin-module-delete-btn"
+                          disabled={pending || busyVideos > 0}
+                          onClick={() => {
+                            if (
+                              window.confirm(
+                                "Permanently delete this module and all its lessons and videos? Learner history prevents deletion.",
+                              )
+                            )
+                              void run("module_delete", {
+                                courseId: course.id,
+                                moduleId: m.id,
+                                version: course.version,
+                              });
+                          }}
+                        >
+                          Delete module
+                        </button>
                       </form>
                     </div>
                     <LessonList
