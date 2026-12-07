@@ -91,7 +91,7 @@ export function LessonList({
               </button>
               <button
                 type="button"
-                className="text-link"
+                className="button button-secondary admin-lesson-edit-btn admin-lesson-delete-btn"
                 disabled={pending}
                 onClick={() => {
                   if (

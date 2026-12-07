@@ -1057,7 +1057,7 @@ body:has(.admin-page) .site-footer {
 }
 
 .admin-breadcrumb-current {
-  color: var(--ink-inverse);
+  color: var(--foreground);
   font-weight: 600;
   font-size: 13px;
 }
@@ -1074,7 +1074,7 @@ body:has(.admin-page) .site-footer {
   font-size: 32px;
   font-weight: 700;
   letter-spacing: -0.025em;
-  color: var(--ink-inverse);
+  color: var(--foreground);
   margin: 0;
   line-height: 1.15;
 }
@@ -1850,6 +1850,11 @@ body:has(.admin-page) .site-footer {
   margin-bottom: 14px;
 }
 
+.admin-module-head input {
+  font-size: 16px !important;
+  font-weight: 700 !important;
+}
+
 .admin-lesson-row {
   display: flex;
   align-items: center;
@@ -1864,8 +1869,8 @@ body:has(.admin-page) .site-footer {
 
 .admin-lesson-title {
   color: var(--foreground);
-  font-size: 16px;
-  font-weight: 650;
+  font-size: 14px;
+  font-weight: 500;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1887,6 +1892,17 @@ body:has(.admin-page) .site-footer {
   font-size: 12px;
   font-weight: 600;
   line-height: 1;
+}
+
+.admin-lesson-row .admin-lesson-delete-btn {
+  color: var(--danger);
+  border-color: var(--danger-soft, color-mix(in srgb, var(--danger) 35%, transparent));
+  background: color-mix(in srgb, var(--danger) 6%, transparent);
+}
+
+.admin-lesson-row .admin-lesson-delete-btn:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
 }
 
 .admin-lesson-editor {
