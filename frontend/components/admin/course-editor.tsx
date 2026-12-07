@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Clock, Eye, FileText, Info, ListBullets, Plus, Trash } from "@phosphor-icons/react";
 import { AdminError, adminApi, formNumber, formText, operation } from "../../lib/admin-api";
@@ -10,7 +10,7 @@ import {
   THUMBNAIL_TYPES,
   UPLOADED_THUMBNAIL,
 } from "../../../shared/course-thumbnail";
-import { LessonList, type LessonPreviewState } from "./lesson-editor";
+import { LessonList, type LessonPreviewState, type LessonSaveHandler } from "./lesson-editor";
 
 export function CourseEditor({
   course,
@@ -86,6 +86,25 @@ export function CourseEditor({
     }
   }
 
+  const latestVersionRef = useRef(course?.version ?? 1);
+  useEffect(() => {
+    latestVersionRef.current = course?.version ?? 1;
+  }, [course?.version]);
+  const moduleLessonSaversRef = useRef<Record<string, Record<string, LessonSaveHandler>>>({});
+  const handleRegisterLessonSave = useCallback(
+    (moduleId: string, lessonKey: string, handler: LessonSaveHandler | null) => {
+      if (!moduleLessonSaversRef.current[moduleId]) {
+        moduleLessonSaversRef.current[moduleId] = {};
+      }
+      if (handler) {
+        moduleLessonSaversRef.current[moduleId][lessonKey] = handler;
+      } else {
+        delete moduleLessonSaversRef.current[moduleId][lessonKey];
+      }
+    },
+    [],
+  );
+
   async function run(action: string, data: unknown) {
     setPending(true);
     setError("");
@@ -93,6 +112,7 @@ export function CourseEditor({
     setMessage("");
     try {
       const d = await operation(action, data);
+      latestVersionRef.current += 1;
       const id = course?.id ?? d.courseId ?? d.id;
       if (action === "course_save") {
         setIsDirty(false);
@@ -767,12 +787,18 @@ export function CourseEditor({
                         onSubmit={async (e) => {
                           e.preventDefault();
                           const f = new FormData(e.currentTarget);
-                          await run("module_save", {
+                          const moduleOk = await run("module_save", {
                             courseId: course.id,
-                            version: course.version,
+                            version: latestVersionRef.current,
                             id: m.id,
                             title: formText(f, "title"),
                           });
+                          if (!moduleOk) return;
+                          const handlers = Object.values(moduleLessonSaversRef.current[m.id] ?? {});
+                          for (const saveLesson of handlers) {
+                            const ok = await saveLesson(latestVersionRef.current);
+                            if (!ok) break;
+                          }
                         }}
                       >
                         <label>
@@ -821,6 +847,7 @@ export function CourseEditor({
                       reorder={reorder}
                       onVideoBusyChange={handleVideoBusyChange}
                       onLessonPreviewChange={handleLessonPreviewChange}
+                      onRegisterLessonSave={handleRegisterLessonSave}
                     />
                   </article>
                 ))}

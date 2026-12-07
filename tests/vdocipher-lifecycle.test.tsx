@@ -260,4 +260,39 @@ describe("LessonEditor mid-upload cancellation and CourseEditor module deletion"
       );
     });
   });
+
+  it("saves unsaved new lesson under a module when Save module is clicked", async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ message: "Saved successfully.", courseId }),
+    });
+
+    render(
+      <CourseEditor
+        course={makeCourse()}
+        tab="curriculum"
+        onSaved={async () => {}}
+        onBack={() => {}}
+      />,
+    );
+
+    const lessonTitleInput = screen.getByLabelText(/lesson title/i) as HTMLInputElement;
+    fireEvent.change(lessonTitleInput, { target: { value: "Intro Lesson" } });
+
+    fireEvent.click(screen.getByRole("button", { name: /save module/i }));
+
+    await waitFor(() => {
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+    });
+
+    const firstBody = JSON.parse(String((mockFetch.mock.calls[0]?.[1] as RequestInit).body));
+    const secondBody = JSON.parse(String((mockFetch.mock.calls[1]?.[1] as RequestInit).body));
+
+    expect(firstBody.action).toBe("module_save");
+    expect(firstBody.data.version).toBe(2);
+    expect(secondBody.action).toBe("lesson_save");
+    expect(secondBody.data.title).toBe("Intro Lesson");
+    expect(secondBody.data.version).toBe(3);
+  });
 });

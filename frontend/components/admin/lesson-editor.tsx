@@ -14,6 +14,8 @@ export type LessonPreviewState = {
   frameUrl: string;
 };
 
+export type LessonSaveHandler = (versionOverride: number) => Promise<boolean>;
+
 export function LessonList({
   module,
   course,
@@ -22,6 +24,7 @@ export function LessonList({
   reorder,
   onVideoBusyChange,
   onLessonPreviewChange,
+  onRegisterLessonSave,
 }: {
   module: AdminModule;
   course: AdminCourse;
@@ -36,6 +39,11 @@ export function LessonList({
   ) => Promise<void>;
   onVideoBusyChange?: (busy: boolean) => void;
   onLessonPreviewChange?: (lessonKey: string, state: LessonPreviewState) => void;
+  onRegisterLessonSave?: (
+    moduleId: string,
+    lessonKey: string,
+    handler: LessonSaveHandler | null,
+  ) => void;
 }) {
   const lessons = [...module.lessons].sort((a, b) => a.position - b.position);
   const [openLessonIds, setOpenLessonIds] = useState<Record<string, boolean>>({});
@@ -122,6 +130,7 @@ export function LessonList({
             onSaved={() => setOpenLessonIds((prev) => ({ ...prev, [l.id]: false }))}
             onVideoBusyChange={onVideoBusyChange}
             onLessonPreviewChange={onLessonPreviewChange}
+            onRegisterLessonSave={onRegisterLessonSave}
           />
         </div>
       ))}
@@ -137,6 +146,7 @@ export function LessonList({
           onDiscard={() => removeDraft(draftId)}
           onVideoBusyChange={onVideoBusyChange}
           onLessonPreviewChange={onLessonPreviewChange}
+          onRegisterLessonSave={onRegisterLessonSave}
         />
       ))}
       <div className="admin-actions" style={{ marginTop: "12px" }}>
@@ -165,6 +175,7 @@ export function LessonEditor({
   onDiscard,
   onVideoBusyChange,
   onLessonPreviewChange,
+  onRegisterLessonSave,
 }: {
   lesson?: AdminLesson;
   moduleId: string;
@@ -177,6 +188,11 @@ export function LessonEditor({
   onDiscard?: () => void;
   onVideoBusyChange?: (busy: boolean) => void;
   onLessonPreviewChange?: (lessonKey: string, state: LessonPreviewState) => void;
+  onRegisterLessonSave?: (
+    moduleId: string,
+    lessonKey: string,
+    handler: LessonSaveHandler | null,
+  ) => void;
 }) {
   const editorKey = useId();
   const [localOpen, setLocalOpen] = useState(defaultOpen);
@@ -197,6 +213,7 @@ export function LessonEditor({
   const [dragging, setDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const videoIdInputRef = useRef<HTMLInputElement | null>(null);
+  const formRef = useRef<HTMLFormElement | null>(null);
   const pollTimerRef = useRef<number | null>(null);
   const xhrRef = useRef<XMLHttpRequest | null>(null);
   const uploadCancelledRef = useRef(false);
@@ -209,6 +226,8 @@ export function LessonEditor({
   const lockReportedRef = useRef(false);
   const onVideoBusyChangeRef = useRef(onVideoBusyChange);
   const onLessonPreviewChangeRef = useRef(onLessonPreviewChange);
+  const onRegisterLessonSaveRef = useRef(onRegisterLessonSave);
+  const submitLessonRef = useRef<(versionOverride?: number) => Promise<boolean>>(async () => true);
   const videoPending = uploading || processing;
 
   useEffect(() => {
@@ -218,6 +237,23 @@ export function LessonEditor({
   useEffect(() => {
     onLessonPreviewChangeRef.current = onLessonPreviewChange;
   }, [onLessonPreviewChange]);
+
+  useEffect(() => {
+    onRegisterLessonSaveRef.current = onRegisterLessonSave;
+  }, [onRegisterLessonSave]);
+
+  useEffect(() => {
+    if (isOpen) {
+      onRegisterLessonSaveRef.current?.(moduleId, editorKey, (versionOverride) =>
+        submitLessonRef.current(versionOverride),
+      );
+    } else {
+      onRegisterLessonSaveRef.current?.(moduleId, editorKey, null);
+    }
+    return () => {
+      onRegisterLessonSaveRef.current?.(moduleId, editorKey, null);
+    };
+  }, [moduleId, editorKey, isOpen]);
 
   useEffect(() => {
     onLessonPreviewChangeRef.current?.(editorKey, { open: isOpen, videoId, frameUrl });
@@ -519,36 +555,60 @@ export function LessonEditor({
       setUploading(false);
     }
   }
+  const submitLesson = async (versionOverride?: number) => {
+    const form = formRef.current;
+    if (!form) return true;
+    const f = new FormData(form);
+    const lessonTitle = formText(f, "title");
+    const lessonNotes = formText(f, "notes");
+    if (
+      !lesson &&
+      versionOverride !== undefined &&
+      !lessonTitle &&
+      !videoId &&
+      !lessonNotes &&
+      resources.length === 0
+    ) {
+      return true;
+    }
+    if (!form.reportValidity()) return false;
+    const ok = await run("lesson_save", {
+      courseId: course.id,
+      version: versionOverride ?? course.version,
+      moduleId,
+      id: lesson?.id,
+      title: lessonTitle,
+      duration_seconds: duration,
+      videoId,
+      notes: lessonNotes,
+      is_preview: f.get("preview") === "on",
+      published: f.get("published") === "on",
+      resources,
+    });
+    if (ok) {
+      toast.success(lesson ? "Lesson updated." : "Lesson saved.");
+      setLocalOpen(false);
+      onSaved?.();
+    } else {
+      toast.error("Lesson could not be saved. Please check the fields and try again.");
+    }
+    return ok;
+  };
+  useEffect(() => {
+    submitLessonRef.current = submitLesson;
+  });
+
   if (lesson && !isOpen) {
     return null;
   }
 
   const formContent = (
     <form
+      ref={formRef}
       className="admin-form"
       onSubmit={async (e) => {
         e.preventDefault();
-        const f = new FormData(e.currentTarget);
-        const ok = await run("lesson_save", {
-          courseId: course.id,
-          version: course.version,
-          moduleId,
-          id: lesson?.id,
-          title: formText(f, "title"),
-          duration_seconds: duration,
-          videoId,
-          notes: formText(f, "notes"),
-          is_preview: f.get("preview") === "on",
-          published: f.get("published") === "on",
-          resources,
-        });
-        if (ok) {
-          toast.success(lesson ? "Lesson updated." : "Lesson saved.");
-          setLocalOpen(false);
-          onSaved?.();
-        } else {
-          toast.error("Lesson could not be saved. Please check the fields and try again.");
-        }
+        await submitLesson();
       }}
     >
       <label>
