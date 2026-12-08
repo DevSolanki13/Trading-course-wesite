@@ -105,7 +105,7 @@
 
 .hero-giant {
   position: absolute;
-  top: clamp(72px, 11.5vh, 118px);
+  top: clamp(78px, 12vh, 122px);
   left: 0;
   right: 0;
   bottom: auto;
@@ -130,30 +130,14 @@
   display: block;
 }
 
-.hero-giant-split {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  column-gap: clamp(1.15em, 9.5vw, 1.45em);
-  width: min(96vw, 1360px);
+.hero-giant-accent {
   color: var(--hero-orange);
-}
-
-.hero-giant-split b {
-  font-weight: 400;
-}
-
-.hero-giant-split b:first-child {
-  text-align: right;
-}
-
-.hero-giant-split b:last-child {
-  text-align: left;
 }
 
 .hero-car {
   inset: auto;
   position: relative;
-  width: min(640px, 50vw, 72vh);
+  width: min(680px, 54vw, 78vh);
   z-index: 3;
   align-self: end;
   margin-bottom: 0;
@@ -230,19 +214,6 @@
     transform: none;
     padding-bottom: 0;
     font-size: clamp(2.8rem, 13.5vw, 5.4rem);
-  }
-
-  .hero-giant-split {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 0.22em;
-    width: 100%;
-  }
-
-  .hero-giant-split b:first-child,
-  .hero-giant-split b:last-child {
-    text-align: center;
   }
 
   .hero-car {

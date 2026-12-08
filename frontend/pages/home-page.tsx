@@ -147,11 +147,6 @@ export default function HomePage({
     },
   ];
 
-  const accentWords = (content?.heroAccent || "Learn to trade.").trim().split(/\s+/);
-  const splitIndex = Math.max(1, Math.ceil(accentWords.length / 2));
-  const accentLeft = accentWords.slice(0, splitIndex).join(" ");
-  const accentRight = accentWords.slice(splitIndex).join(" ");
-
   return (
     <main id="main-content" className={`landing-page ${heroDisplayFont.variable}`}>
       <div
@@ -188,10 +183,7 @@ export default function HomePage({
         )}
         <h1 id="landing-title" className="hero-layer hero-giant">
           <span>{content?.heroTitle || "Take your first step."}</span>
-          <span className="hero-giant-split">
-            <b>{accentLeft}</b>
-            <b>{accentRight || "\u00A0"}</b>
-          </span>
+          <span className="hero-giant-accent">{content?.heroAccent || "Learn to trade."}</span>
         </h1>
         <div className="hero-layer hero-car">
           <div className="hero-car-shadow" aria-hidden="true" />
