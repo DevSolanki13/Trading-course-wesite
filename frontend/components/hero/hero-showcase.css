@@ -166,7 +166,7 @@
 .hero-copy {
   position: absolute;
   z-index: 5;
-  bottom: clamp(32px, 6.5vh, 64px);
+  bottom: clamp(16px, 3vh, 28px);
 }
 
 .hero-copy-left {
@@ -175,6 +175,27 @@
   align-items: center;
   gap: 20px;
   white-space: nowrap;
+}
+
+.hero-copy-left .button-primary {
+  min-height: 42px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: var(--foreground);
+  color: var(--background);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  box-shadow: none;
+  transition:
+    background-color 180ms ease,
+    color 180ms ease,
+    transform 150ms ease;
+}
+
+.hero-copy-left .button-primary:hover {
+  background: var(--hero-orange);
+  color: #ffffff;
 }
 
 .hero-syllabus-link {

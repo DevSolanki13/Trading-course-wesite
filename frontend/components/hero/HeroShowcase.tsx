@@ -10,7 +10,8 @@ interface LiveCandle {
 }
 
 const VISIBLE_CANDLES = 52;
-const CANDLE_INTERVAL_MS = 1650;
+const CANDLE_INTERVAL_MS = 2800;
+const INTRO_DURATION_MS = 4200;
 
 // Deterministic zig-zag OHLC pattern (bullish rallies + pullbacks) that repeats seamlessly.
 const PATTERN_DELTAS = [
@@ -96,9 +97,16 @@ export function HeroShowcase({
     };
 
     const draw = (now: number) => {
-      const elapsed = reducedMotion ? 0 : now - startTime;
-      const cycle = Math.floor(elapsed / CANDLE_INTERVAL_MS);
-      const phase = reducedMotion ? 0.85 : (elapsed % CANDLE_INTERVAL_MS) / CANDLE_INTERVAL_MS;
+      const elapsed = reducedMotion ? INTRO_DURATION_MS : now - startTime;
+      const inIntro = !reducedMotion && elapsed < INTRO_DURATION_MS;
+      const liveElapsed = Math.max(0, elapsed - INTRO_DURATION_MS);
+
+      const cycle = Math.floor(liveElapsed / CANDLE_INTERVAL_MS);
+      const phase = reducedMotion
+        ? 0.85
+        : inIntro
+          ? 0
+          : (liveElapsed % CANDLE_INTERVAL_MS) / CANDLE_INTERVAL_MS;
 
       while (cycle > lastCycle) {
         const finalClose = currentOpen + currentDelta;
@@ -120,10 +128,11 @@ export function HeroShowcase({
 
       // Smooth real-time tick curve for the active forming candle
       const smoothProgress = 1 - Math.pow(1 - phase, 2.2);
-      const microTick = reducedMotion
-        ? 0
-        : Math.sin(phase * Math.PI * 5) * 0.011 * (1 - phase * 0.6) +
-          Math.cos(phase * Math.PI * 3) * 0.006;
+      const microTick =
+        reducedMotion || inIntro
+          ? 0
+          : Math.sin(phase * Math.PI * 5) * 0.011 * (1 - phase * 0.6) +
+            Math.cos(phase * Math.PI * 3) * 0.006;
       const liveClose = currentOpen + currentDelta * smoothProgress + microTick;
       liveHigh = Math.max(liveHigh, currentOpen, liveClose);
       liveLow = Math.min(liveLow, currentOpen, liveClose);
@@ -147,34 +156,63 @@ export function HeroShowcase({
 
       const toY = (val: number) => topPad + (1 - (val - minVal) / range) * usableHeight;
 
+      const introEase = inIntro ? 1 - Math.pow(1 - elapsed / INTRO_DURATION_MS, 1.35) : 1;
+      const revealExact = inIntro ? introEase * visibleSlice.length : visibleSlice.length;
+      const revealedFull = Math.floor(revealExact);
+      const revealPartial = revealExact - revealedFull;
+
+      let tipX = 0.5 * slotWidth;
+      let tipY = visibleSlice.length ? toY(visibleSlice[0].open) : toY(currentOpen);
+      let tipColor = up;
+
       // Subtle close-price trend line
       ctx.beginPath();
-      visibleSlice.forEach((c, idx) => {
+      const trendLimit = inIntro
+        ? Math.min(visibleSlice.length, revealedFull + 1)
+        : visibleSlice.length;
+      for (let idx = 0; idx < trendLimit; idx += 1) {
+        const c = visibleSlice[idx];
         const cx = (idx - phase + 0.5) * slotWidth;
-        const cy = toY(c.close);
+        const frac = inIntro && idx === revealedFull ? revealPartial : 1;
+        const cy = toY(c.open + (c.close - c.open) * frac);
         if (idx === 0) ctx.moveTo(cx, cy);
         else ctx.lineTo(cx, cy);
-      });
-      const activeX = (visibleSlice.length - phase + 0.5) * slotWidth;
-      const activeY = toY(liveClose);
-      ctx.lineTo(activeX, activeY);
+        tipX = cx;
+        tipY = cy;
+      }
+
+      if (!inIntro) {
+        tipX = (visibleSlice.length - phase + 0.5) * slotWidth;
+        tipY = toY(liveClose);
+        ctx.lineTo(tipX, tipY);
+      }
+
       ctx.strokeStyle = up;
       ctx.globalAlpha = 0.42;
       ctx.lineWidth = 1.4;
       ctx.stroke();
 
-      // Completed candles
+      // Completed (and intro-sweeping) candles
       ctx.globalAlpha = 1;
-      for (let i = 0; i < visibleSlice.length; i += 1) {
+      const drawCount = inIntro
+        ? Math.min(visibleSlice.length, revealedFull + 1)
+        : visibleSlice.length;
+      for (let i = 0; i < drawCount; i += 1) {
         const c = visibleSlice[i];
         const cx = (i - phase + 0.5) * slotWidth;
-        const isUp = c.close >= c.open;
-        const color = isUp ? up : down;
+        const frac = inIntro && i === revealedFull ? revealPartial : 1;
+        const shownClose = c.open + (c.close - c.open) * frac;
+        const shownHigh = c.open + (c.high - c.open) * frac;
+        const shownLow = c.open + (c.low - c.open) * frac;
 
-        const yHigh = toY(c.high);
-        const yLow = toY(c.low);
+        const isUp = shownClose >= c.open;
+        const color = isUp ? up : down;
+        if (inIntro) tipColor = color;
+
+        const yHigh = toY(Math.max(shownHigh, c.open, shownClose));
+        const yLow = toY(Math.min(shownLow, c.open, shownClose));
         const yOpen = toY(c.open);
-        const yClose = toY(c.close);
+        const yClose = toY(shownClose);
         const rectTop = Math.min(yOpen, yClose);
         const rectH = Math.max(3, Math.abs(yClose - yOpen));
 
@@ -189,23 +227,26 @@ export function HeroShowcase({
         ctx.fillRect(cx - bodyWidth / 2, rectTop, bodyWidth, rectH);
       }
 
-      // Live active forming candle on the leading edge
-      const activeColor = liveClose >= currentOpen ? up : down;
-      const yActiveHigh = toY(liveHigh);
-      const yActiveLow = toY(liveLow);
-      const yActiveOpen = toY(currentOpen);
-      const activeTop = Math.min(yActiveOpen, activeY);
-      const activeH = Math.max(3, Math.abs(activeY - yActiveOpen));
+      // Live active forming candle after intro sweep completes
+      if (!inIntro) {
+        const activeColor = liveClose >= currentOpen ? up : down;
+        tipColor = activeColor;
+        const yActiveHigh = toY(liveHigh);
+        const yActiveLow = toY(liveLow);
+        const yActiveOpen = toY(currentOpen);
+        const activeTop = Math.min(yActiveOpen, tipY);
+        const activeH = Math.max(3, Math.abs(tipY - yActiveOpen));
 
-      ctx.strokeStyle = activeColor;
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(activeX, yActiveHigh);
-      ctx.lineTo(activeX, yActiveLow);
-      ctx.stroke();
+        ctx.strokeStyle = activeColor;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(tipX, yActiveHigh);
+        ctx.lineTo(tipX, yActiveLow);
+        ctx.stroke();
 
-      ctx.fillStyle = activeColor;
-      ctx.fillRect(activeX - bodyWidth / 2, activeTop, bodyWidth, activeH);
+        ctx.fillStyle = activeColor;
+        ctx.fillRect(tipX - bodyWidth / 2, activeTop, bodyWidth, activeH);
+      }
 
       // Subtle dashed live price level + pulsing tip dot
       ctx.save();
@@ -214,14 +255,14 @@ export function HeroShowcase({
       ctx.globalAlpha = 0.45;
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(0, activeY);
-      ctx.lineTo(width, activeY);
+      ctx.moveTo(0, tipY);
+      ctx.lineTo(width, tipY);
       ctx.stroke();
       ctx.restore();
 
       ctx.beginPath();
-      ctx.arc(activeX, activeY, 3.2, 0, Math.PI * 2);
-      ctx.fillStyle = activeColor;
+      ctx.arc(tipX, tipY, 3.2, 0, Math.PI * 2);
+      ctx.fillStyle = tipColor;
       ctx.fill();
 
       if (!reducedMotion) {
