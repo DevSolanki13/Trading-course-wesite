@@ -16,7 +16,7 @@ const panelLoaders = {
   refunds: () => import("./refunds-panel"),
   settings: () => import("./settings-panel"),
   coupons: () => import("./coupons-panel"),
-  announcements: () => import("./announcements-panel"),
+  community: () => import("../community/community-workspace"),
   profile: () => import("./admin-profile-panel"),
   team: () => import("./team-panel"),
   content: () => import("./content-panel"),
@@ -33,8 +33,8 @@ const UpiPaymentsPanel = dynamic(() =>
 const RefundsPanel = dynamic(() => panelLoaders.refunds().then((module) => module.RefundsPanel));
 const SettingsPanel = dynamic(() => panelLoaders.settings().then((module) => module.SettingsPanel));
 const CouponsPanel = dynamic(() => panelLoaders.coupons().then((module) => module.CouponsPanel));
-const AnnouncementsPanel = dynamic(() =>
-  panelLoaders.announcements().then((module) => module.AnnouncementsPanel),
+const CommunityWorkspace = dynamic(() =>
+  panelLoaders.community().then((module) => module.CommunityWorkspace),
 );
 const AdminProfilePanel = dynamic(() =>
   panelLoaders.profile().then((module) => module.AdminProfilePanel),
@@ -58,7 +58,7 @@ import {
   UserCircle,
   ShieldCheck,
   SignOut,
-  MegaphoneSimple,
+  ChatsCircle,
   List,
   X,
 } from "@phosphor-icons/react";
@@ -80,7 +80,7 @@ const allViews = [
   { id: "payments", label: "UPI payments", Icon: Bank, admin: true },
   { id: "refunds", label: "Refunds", Icon: ClipboardText },
   { id: "coupons", label: "Coupons", Icon: Ticket, admin: true },
-  { id: "announcements", label: "Announcements", Icon: MegaphoneSimple, admin: true },
+  { id: "community", label: "Community", Icon: ChatsCircle, admin: true },
   { id: "team", label: "Admins & Team", Icon: ShieldCheck, admin: true },
   { id: "settings", label: "Settings", Icon: Gear, admin: true },
   { id: "profile", label: "Profile & account", Icon: UserCircle },
@@ -310,9 +310,9 @@ export function AdminWorkspace() {
     ["orders", "payments", "refunds", "coupons"].includes(item.id),
   );
   const manageItems = views.filter((item) =>
-    ["announcements", "content", "operations", "team", "settings"].includes(item.id),
+    ["community", "content", "operations", "team", "settings"].includes(item.id),
   );
-  const drawerManageItems = views.filter((item) => ["announcements", "settings"].includes(item.id));
+  const drawerManageItems = views.filter((item) => ["community", "settings"].includes(item.id));
   const renderNavItems = (items: typeof views, onSelect?: () => void) =>
     items.map(({ id, label, Icon }) => (
       <button
@@ -648,9 +648,9 @@ export function AdminWorkspace() {
               <CouponsPanel />
             </div>
           )}
-          {visitedViews.has("announcements") && user.role === "admin" && (
-            <div hidden={view !== "announcements"} aria-hidden={view !== "announcements"}>
-              <AnnouncementsPanel />
+          {visitedViews.has("community") && user.role === "admin" && (
+            <div hidden={view !== "community"} aria-hidden={view !== "community"}>
+              <CommunityWorkspace mode="admin" currentUserId={user.id} />
             </div>
           )}
           {visitedViews.has("content") && user.role === "admin" && (

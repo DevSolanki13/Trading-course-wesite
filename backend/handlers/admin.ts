@@ -299,8 +299,25 @@ async function localAdminOperation(
          where m.course_id=$1 and l.published and a.provider_status='ready'`,
         [data.courseId],
       );
-      if (!lessons.rows.length)
-        throw new AuthError(400, "Publish at least one verified lesson first.");
+      if (!lessons.rows.length) {
+        const draftReady = await db.query(
+          `select l.id from lessons l join modules m on m.id=l.module_id
+           join lesson_assets a on a.lesson_id=l.id
+           where m.course_id=$1 and a.provider_status='ready'
+           limit 1`,
+          [data.courseId],
+        );
+        if (draftReady.rows.length > 0) {
+          throw new AuthError(
+            400,
+            "Mark at least one lesson with a ready video as 'Published' before publishing the course.",
+          );
+        }
+        throw new AuthError(
+          400,
+          "Add and save at least one ready video lesson before publishing the course.",
+        );
+      }
     }
     await db.query("update courses set status=$2,version=version+1,updated_at=now() where id=$1", [
       data.courseId,
@@ -1204,8 +1221,20 @@ export async function adminRequest(request: Request) {
       const course = await getCourse(context, String(data.courseId));
       if (course.version !== data.version)
         throw new AuthError(409, "Reload this course before publishing.");
-      const lessons = course.modules.flatMap((m) => m.lessons).filter((l) => l.published);
-      if (!lessons.length || lessons.length > 100)
+      const allLessons = course.modules.flatMap((m) => m.lessons);
+      const lessons = allLessons.filter((l) => l.published);
+      if (!lessons.length) {
+        const hasDraftVideo = allLessons.some((l) =>
+          Boolean((l.lesson_assets as { provider_video_id?: string } | null)?.provider_video_id),
+        );
+        throw new AuthError(
+          400,
+          hasDraftVideo
+            ? "Mark at least one lesson with a ready video as 'Published' before publishing the course."
+            : "Add and save at least one ready video lesson before publishing the course.",
+        );
+      }
+      if (lessons.length > 100)
         throw new AuthError(400, "Publish between one and 100 verified lessons first.");
       for (let i = 0; i < lessons.length; i += 4) {
         await Promise.all(

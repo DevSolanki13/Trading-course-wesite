@@ -36,8 +36,8 @@ vi.mock("../frontend/components/admin/refunds-panel", () => ({
 vi.mock("../frontend/components/admin/coupons-panel", () => ({
   CouponsPanel: () => <div data-testid="panel-coupons">Coupons Panel</div>,
 }));
-vi.mock("../frontend/components/admin/announcements-panel", () => ({
-  AnnouncementsPanel: () => <div data-testid="panel-announcements">Announcements Panel</div>,
+vi.mock("../frontend/components/community/community-workspace", () => ({
+  CommunityWorkspace: () => <div data-testid="panel-community">Community Workspace</div>,
 }));
 vi.mock("../frontend/components/admin/content-panel", () => ({
   ContentPanel: () => <div data-testid="panel-content">Content Panel</div>,
@@ -119,9 +119,9 @@ describe("Admin mobile drawer & sign-out", () => {
     expect(drawerEl.querySelector('[aria-label="Commerce navigation"]')).toBeInTheDocument();
     expect(drawerEl.querySelector('[aria-label="Manage navigation"]')).toBeInTheDocument();
 
-    // Verify Manage navigation has only Announcements and Settings on mobile drawer
+    // Verify Manage navigation has Community and Settings on mobile drawer
     const manageNav = drawerEl.querySelector('[aria-label="Manage navigation"]')!;
-    expect(manageNav).toHaveTextContent("Announcements");
+    expect(manageNav).toHaveTextContent("Community");
     expect(manageNav).toHaveTextContent("Settings");
     expect(manageNav).not.toHaveTextContent("Site content");
     expect(manageNav).not.toHaveTextContent("Operations & audit");

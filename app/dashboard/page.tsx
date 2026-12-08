@@ -1,7 +1,7 @@
 import { requirePurchaseUser } from "@/backend/purchase/pages";
 import { purchaseCatalog, purchaseOrders } from "@/backend/purchase/repository";
 import { localDemoEnabled } from "@/backend/purchase/mode";
-import { listAnnouncements } from "@/backend/announcements/service";
+import { getCommunityUnreadCount } from "@/backend/community/service";
 import { PurchaseDashboard } from "@/frontend/components/purchase-dashboard";
 import { redirect } from "next/navigation";
 import "@/frontend/styles/learning.css";
@@ -24,23 +24,25 @@ export default async function Dashboard({
   if (user.role === "admin") {
     redirect("/admin");
   }
-  const [courses, orders, announcements] = await Promise.all([
+  const [courses, orders, initialCommunityUnread] = await Promise.all([
     purchaseCatalog(user.id),
     purchaseOrders(user.id),
-    listAnnouncements(true),
+    getCommunityUnreadCount(user.id).catch(() => 0),
   ]);
   const viewParam = query.view || query.tab;
   const ownedCourses = courses.filter((c) => c.owned || c.accessExpiresAt);
   const initialView =
     viewParam === "courses" || viewParam === "study"
       ? "courses"
-      : viewParam === "billing" || viewParam === "orders"
-        ? "billing"
-        : viewParam === "account" || viewParam === "profile" || viewParam === "devices"
-          ? "account"
-          : query.course || ownedCourses.length > 0
-            ? "courses"
-            : "explore";
+      : viewParam === "community"
+        ? "community"
+        : viewParam === "billing" || viewParam === "orders"
+          ? "billing"
+          : viewParam === "account" || viewParam === "profile" || viewParam === "devices"
+            ? "account"
+            : query.course || ownedCourses.length > 0
+              ? "courses"
+              : "explore";
 
   return (
     <PurchaseDashboard
@@ -48,7 +50,7 @@ export default async function Dashboard({
       courses={ownedCourses}
       allCourses={courses}
       orders={orders}
-      announcements={announcements}
+      initialCommunityUnread={initialCommunityUnread}
       local={localDemoEnabled()}
       initialCourseSlug={query.course}
       initialLessonId={query.lesson}
