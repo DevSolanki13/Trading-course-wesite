@@ -150,7 +150,8 @@ function escapeHtml(value: string): string {
 function inlineMarkdownToHtml(text: string): string {
   return parseTextWithLinks(text)
     .map((seg) => {
-      if (seg.kind === "bold_italic") return `<strong><em>${inlineMarkdownToHtml(seg.value)}</em></strong>`;
+      if (seg.kind === "bold_italic")
+        return `<strong><em>${inlineMarkdownToHtml(seg.value)}</em></strong>`;
       if (seg.kind === "bold") return `<strong>${inlineMarkdownToHtml(seg.value)}</strong>`;
       if (seg.kind === "italic") return `<em>${inlineMarkdownToHtml(seg.value)}</em>`;
       if (seg.kind === "underline") return `<u>${inlineMarkdownToHtml(seg.value)}</u>`;

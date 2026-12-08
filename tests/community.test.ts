@@ -45,7 +45,10 @@ test("parseTextWithLinks supports multi-line bold, italic, bold+italic, underlin
 });
 
 test("normalizeSafeHttpUrl allows http/https and rejects javascript/data URLs", () => {
-  assert.equal(normalizeSafeHttpUrl("https://indianxtrade.in/chart"), "https://indianxtrade.in/chart");
+  assert.equal(
+    normalizeSafeHttpUrl("https://indianxtrade.in/chart"),
+    "https://indianxtrade.in/chart",
+  );
   assert.equal(normalizeSafeHttpUrl("javascript:alert(1)"), null);
   assert.equal(extractDomainLabel("https://www.tradingview.com/chart/123"), "tradingview.com");
 });
@@ -84,11 +87,15 @@ test("ws-auth parses cookies and enforces same-origin CSWSH checks", () => {
   });
 
   assert.equal(
-    isAllowedWsOrigin({ headers: { host: "127.0.0.1:3000", origin: "http://127.0.0.1:3000" } } as never),
+    isAllowedWsOrigin({
+      headers: { host: "127.0.0.1:3000", origin: "http://127.0.0.1:3000" },
+    } as never),
     true,
   );
   assert.equal(
-    isAllowedWsOrigin({ headers: { host: "127.0.0.1:3000", origin: "https://evil.example" } } as never),
+    isAllowedWsOrigin({
+      headers: { host: "127.0.0.1:3000", origin: "https://evil.example" },
+    } as never),
     false,
   );
 });

@@ -70,7 +70,9 @@ export function StudentDashboard({
   const [view, setView] = useState<"courses" | "community" | "explore" | "billing" | "account">(
     ordersOnly ? "billing" : initialView,
   );
-  const activateView = (targetView: "courses" | "community" | "explore" | "billing" | "account") => {
+  const activateView = (
+    targetView: "courses" | "community" | "explore" | "billing" | "account",
+  ) => {
     setView(targetView);
   };
   const [courseFilter, setCourseFilter] = useState<"all" | "in_progress" | "completed">("all");

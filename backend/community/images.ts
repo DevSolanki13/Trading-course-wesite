@@ -5,10 +5,7 @@ import { AuthError, body, json } from "../auth/http";
 import { createPgAdminClient } from "../database/postgres";
 import { localDatabase } from "../local/database";
 import { localDemoEnabled } from "../purchase/mode";
-import {
-  COMMUNITY_IMAGE_URL_PATTERN,
-  MAX_COMMUNITY_IMAGE_BYTES,
-} from "../../shared/community";
+import { COMMUNITY_IMAGE_URL_PATTERN, MAX_COMMUNITY_IMAGE_BYTES } from "../../shared/community";
 
 /** Resizes and stores an uploaded community image (admin-only after caller checks). */
 export async function uploadCommunityImage(request: Request) {
@@ -58,9 +55,7 @@ export async function uploadCommunityImage(request: Request) {
       content,
     ]);
   } else {
-    const { error } = await createPgAdminClient()
-      .from("community_images")
-      .insert({ id, content });
+    const { error } = await createPgAdminClient().from("community_images").insert({ id, content });
     if (error) throw new AuthError(503, "Photo could not be uploaded. Please try again.");
   }
 

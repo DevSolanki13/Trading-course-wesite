@@ -16,12 +16,7 @@ interface RichMessageEditorProps {
   extraToolbarActions?: React.ReactNode;
 }
 
-function serializeInline(
-  node: Node,
-  bold: boolean,
-  italic: boolean,
-  underline: boolean,
-): string {
+function serializeInline(node: Node, bold: boolean, italic: boolean, underline: boolean): string {
   if (node.nodeType === Node.TEXT_NODE) {
     let text = node.textContent ?? "";
     if (!text) return "";
@@ -92,7 +87,10 @@ export function editorElementToMarkdown(root: HTMLElement): string {
     }
   }
 
-  return lines.join("\n").replace(/\u00A0/g, " ").trimEnd();
+  return lines
+    .join("\n")
+    .replace(/\u00A0/g, " ")
+    .trimEnd();
 }
 
 export function RichMessageEditor({
@@ -135,9 +133,9 @@ export function RichMessageEditor({
     const anchor = sel?.anchorNode;
     const insideCode = Boolean(
       anchor &&
-        (anchor.nodeType === Node.ELEMENT_NODE
-          ? (anchor as HTMLElement).closest("code")
-          : anchor.parentElement?.closest("code")),
+      (anchor.nodeType === Node.ELEMENT_NODE
+        ? (anchor as HTMLElement).closest("code")
+        : anchor.parentElement?.closest("code")),
     );
     try {
       setFormats({

@@ -24,9 +24,7 @@ export async function GET(request: Request) {
 
     const url = new URL(request.url);
     if (url.searchParams.get("summary") === "true") {
-      const unreadCount = access.isStaff
-        ? 0
-        : await getCommunityUnreadCount(access.viewer.id);
+      const unreadCount = access.isStaff ? 0 : await getCommunityUnreadCount(access.viewer.id);
       return NextResponse.json({ unreadCount });
     }
 
@@ -84,10 +82,7 @@ export async function POST(request: Request) {
     }
 
     if (!access.isAdmin) {
-      return NextResponse.json(
-        { error: "Unauthorized: Admin access required." },
-        { status: 403 },
-      );
+      return NextResponse.json({ error: "Unauthorized: Admin access required." }, { status: 403 });
     }
 
     if (action === "create_post") {
