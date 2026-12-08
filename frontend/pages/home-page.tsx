@@ -210,8 +210,8 @@ export default function HomePage({
         </div>
         <div className="hero-copy hero-copy-left">
           <EnrollButton initialLoggedIn={user} />
-          <a href="#courses" className="button button-secondary">
-            View syllabus
+          <a href="#courses" className="hero-syllabus-link">
+            View syllabus <ArrowUpRight size={15} weight="bold" aria-hidden="true" />
           </a>
         </div>
       </HeroShowcase>

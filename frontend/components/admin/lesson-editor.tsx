@@ -252,18 +252,25 @@ export function LessonEditor({
   const savedVideoStatus = lesson?.lesson_assets?.provider_status ?? "";
   const savedDuration = lesson?.duration_seconds ?? 0;
   const savedPublished = Boolean(lesson?.published);
-  useEffect(() => {
-    if (!lesson) return;
+  const savedKey = lesson
+    ? `${lesson.id}:${savedVideoId}:${savedVideoStatus}:${savedDuration}:${savedPublished}`
+    : "";
+  const [prevSavedKey, setPrevSavedKey] = useState(savedKey);
+  if (lesson && savedKey !== prevSavedKey) {
+    setPrevSavedKey(savedKey);
     setVideoId(savedVideoId);
     setStatus(savedVideoStatus);
     setDuration(savedDuration);
     setPublished(savedPublished);
+  }
+  useEffect(() => {
+    if (!lesson) return;
     preUploadRef.current = {
       videoId: savedVideoId,
       status: savedVideoStatus,
       duration: savedDuration,
     };
-  }, [lesson, savedVideoId, savedVideoStatus, savedDuration, savedPublished]);
+  }, [lesson, savedVideoId, savedVideoStatus, savedDuration]);
 
   // Auto-check "Publish this lesson" for a brand-new lesson once its video is ready
   useEffect(() => {
