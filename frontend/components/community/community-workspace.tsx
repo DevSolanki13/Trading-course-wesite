@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ChangeEvent,
-  type FormEvent,
-} from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { toast } from "sonner";
 import {
   ArrowSquareOut,
@@ -202,7 +195,13 @@ export function CommunityWorkspace({
   const [lightboxImage, setLightboxImage] = useState<{ src: string; alt: string } | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
   const [typingEntries, setTypingEntries] = useState<
-    Array<{ userId: string; userName: string; role: string; postId: string | null; expiresAt: number }>
+    Array<{
+      userId: string;
+      userName: string;
+      role: string;
+      postId: string | null;
+      expiresAt: number;
+    }>
   >([]);
   const wsRef = useRef<WebSocket | null>(null);
   const typingStopTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
@@ -277,7 +276,11 @@ export function CommunityWorkspace({
 
   useEffect(() => {
     const controller = new AbortController();
-    void loadFeed({ signal: controller.signal });
+    void Promise.resolve().then(() => {
+      if (!controller.signal.aborted) {
+        void loadFeed({ signal: controller.signal });
+      }
+    });
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -544,9 +547,7 @@ export function CommunityWorkspace({
         streamEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
       });
       toast.success(
-        postType === "announcement"
-          ? "Announcement sent and pinned at the top."
-          : "Message sent.",
+        postType === "announcement" ? "Announcement sent and pinned at the top." : "Message sent.",
       );
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not send post.");
@@ -754,9 +755,7 @@ export function CommunityWorkspace({
         throw new Error(data.error || "Could not update post.");
       }
       setPosts((prev) =>
-        prev.map((item) =>
-          item.id === post.id ? { ...data.post, replies: item.replies } : item,
-        ),
+        prev.map((item) => (item.id === post.id ? { ...data.post, replies: item.replies } : item)),
       );
       cancelEditPost();
       toast.success("Post updated.");
@@ -1046,6 +1045,7 @@ export function CommunityWorkspace({
                       </div>
                       {editImageUrl && (
                         <div className="community-image-preview">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img src={editImageUrl} alt="Edited attachment preview" />
                           <button
                             type="button"
@@ -1116,6 +1116,7 @@ export function CommunityWorkspace({
                           title="Click to enlarge photo"
                           aria-label="Enlarge photo"
                         >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={post.image_url}
                             alt={post.title || "Community photo"}
@@ -1150,9 +1151,7 @@ export function CommunityWorkspace({
 
                   <div className="community-replies-bar">
                     {replyCount === 0 && !canReply ? (
-                      <span className="community-reply-locked">
-                        Purchase a course to reply
-                      </span>
+                      <span className="community-reply-locked">Purchase a course to reply</span>
                     ) : (
                       <button
                         type="button"
@@ -1176,8 +1175,7 @@ export function CommunityWorkspace({
                     <div className="community-replies-panel">
                       {post.replies.map((reply) => {
                         const canDelete =
-                          mode === "admin" ||
-                          (currentUserId && reply.user_id === currentUserId);
+                          mode === "admin" || (currentUserId && reply.user_id === currentUserId);
                         return (
                           <div key={reply.id} className="community-reply-item">
                             <div className="community-reply-head">
@@ -1343,6 +1341,7 @@ export function CommunityWorkspace({
 
           {imageUrl && (
             <div className="community-image-preview">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={imageUrl} alt="Attached preview" />
               <button
                 type="button"
@@ -1411,11 +1410,7 @@ export function CommunityWorkspace({
             >
               <PaperPlaneTilt size={15} weight="fill" />
               <span>
-                {publishing
-                  ? "Sending…"
-                  : postType === "announcement"
-                    ? "Publish & Pin"
-                    : "Send"}
+                {publishing ? "Sending…" : postType === "announcement" ? "Publish & Pin" : "Send"}
               </span>
             </button>
           </div>
@@ -1438,6 +1433,7 @@ export function CommunityWorkspace({
           >
             <X size={20} weight="bold" />
           </button>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={lightboxImage.src}
             alt={lightboxImage.alt}

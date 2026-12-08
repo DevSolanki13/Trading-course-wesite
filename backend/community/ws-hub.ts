@@ -34,12 +34,6 @@ function getHub(): CommunityWsHubState {
   return globalThis.__communityWsHub;
 }
 
-function sendJson(socket: WebSocket, payload: CommunityWsEvent) {
-  if (socket.readyState === 1) {
-    socket.send(JSON.stringify(payload));
-  }
-}
-
 export function broadcastCommunityEvent(event: CommunityWsEvent, excludeSocket?: WebSocket): void {
   const hub = getHub();
   const serialized = JSON.stringify(event);
