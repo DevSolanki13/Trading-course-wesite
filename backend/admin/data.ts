@@ -93,13 +93,90 @@ export async function overview(context: Identity, range: string) {
             : range === "30"
               ? new Date(Date.now() - 30 * 86400000).toISOString()
               : "1970-01-01T00:00:00Z";
-  const result = await context.admin.rpc("admin_overview", {
-    p_actor: context.user.id,
-    p_session: context.sessionId,
-    p_since: since,
-  });
+  const [result, totalStudentsRes, activeEnrollmentsRes] = await Promise.all([
+    context.admin.rpc("admin_overview", {
+      p_actor: context.user.id,
+      p_session: context.sessionId,
+      p_since: since,
+    }),
+    context.admin.from("profiles").select("id", { count: "exact" }).eq("role", "student"),
+    context.admin.from("enrollments").select("user_id,course_id").eq("active", true),
+  ]);
   databaseError(result.error);
-  return result.data;
+
+  const enrollmentRows = (activeEnrollmentsRes.data ?? []) as Array<{
+    user_id: string;
+    course_id: string;
+  }>;
+  const userIds = Array.from(new Set(enrollmentRows.map((e) => e.user_id).filter(Boolean)));
+  const courseIds = Array.from(new Set(enrollmentRows.map((e) => e.course_id).filter(Boolean)));
+
+  const [profilesRes, coursesRes, usersRes] = await Promise.all([
+    userIds.length > 0
+      ? context.admin.from("profiles").select("id,full_name").in("id", userIds)
+      : Promise.resolve({
+          data: [] as Array<{ id: string; full_name: string | null }>,
+        }),
+    courseIds.length > 0
+      ? context.admin.from("courses").select("id,title").in("id", courseIds)
+      : Promise.resolve({ data: [] as Array<{ id: string; title: string }> }),
+    userIds.length > 0
+      ? Promise.all(
+          userIds.map((uid) =>
+            context.admin.auth.admin
+              .getUserById(uid)
+              .then((res) => ({
+                id: uid,
+                email: res.data?.user?.email ?? "",
+                metaName: String(
+                  (res.data?.user?.raw_user_meta_data as { full_name?: string } | undefined)
+                    ?.full_name ?? "",
+                ),
+              }))
+              .catch(() => ({ id: uid, email: "", metaName: "" })),
+          ),
+        )
+      : Promise.resolve([] as Array<{ id: string; email: string; metaName: string }>),
+  ]);
+
+  const profileMap = new Map(
+    ((profilesRes.data ?? []) as Array<{ id: string; full_name: string | null }>).map((p) => [
+      p.id,
+      p.full_name,
+    ]),
+  );
+  const userMap = new Map(usersRes.map((u) => [u.id, u]));
+  const courseMap = new Map(
+    ((coursesRes.data ?? []) as Array<{ id: string; title: string }>).map((c) => [c.id, c.title]),
+  );
+
+  const grouped = new Map<
+    string,
+    { userId: string; name: string; email: string; courses: string[] }
+  >();
+  for (const row of enrollmentRows) {
+    const profileName = profileMap.get(row.user_id);
+    const userInfo = userMap.get(row.user_id);
+    const courseTitle = courseMap.get(row.course_id) ?? row.course_id;
+    const entry = grouped.get(row.user_id) ?? {
+      userId: row.user_id,
+      name: profileName || userInfo?.metaName || "Learner",
+      email: userInfo?.email || "",
+      courses: [],
+    };
+    if (!entry.courses.includes(courseTitle)) {
+      entry.courses.push(courseTitle);
+    }
+    grouped.set(row.user_id, entry);
+  }
+  const enrolledList = Array.from(grouped.values());
+
+  return {
+    ...(result.data as Record<string, unknown>),
+    totalStudents: totalStudentsRes.count ?? 0,
+    enrolledStudents: enrolledList.length,
+    enrolledList,
+  };
 }
 
 export async function localCourseLearners(courseId: string): Promise<AdminCourseLearners> {

@@ -615,7 +615,7 @@ export function AdminWorkspace() {
         <div className="admin-main">
           {visitedViews.has("overview") && (
             <div hidden={view !== "overview"} aria-hidden={view !== "overview"}>
-              <OverviewPanel />
+              <OverviewPanel onNavigateView={handleSelectView} />
             </div>
           )}
           {visitedViews.has("courses") && user.role === "admin" && (

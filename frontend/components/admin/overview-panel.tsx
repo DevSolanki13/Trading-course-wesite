@@ -11,17 +11,22 @@ type Overview = {
   newStudents: number;
   coursesCount: number;
   enrolledStudents: number;
+  totalStudents?: number;
+  enrolledList?: { userId: string; name: string; email: string; courses: string[] }[];
   pendingRefunds: number;
   chart: { day: string; total: number }[];
   courses: { title: string; sales: number; gross: number; net: number }[];
   limited: boolean;
 };
-export function OverviewPanel() {
+export function OverviewPanel({
+  onNavigateView,
+}: { onNavigateView?: (view: string) => void } = {}) {
   const [range, setRange] = useState("month");
   const [data, setData] = useState<Overview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reloadTrigger, setReloadTrigger] = useState(0);
+  const [showEnrolled, setShowEnrolled] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -49,25 +54,41 @@ export function OverviewPanel() {
     <section>
       <div className="admin-section-head">
         <div>
-          <h2>Overview</h2>
-          <p>Confirmed sales only. Pending and failed payments are excluded from revenue.</p>
+          <h2>
+            {showEnrolled ? `Enrolled students (${data?.enrolledStudents ?? 0})` : "Overview"}
+          </h2>
+          <p>
+            {showEnrolled
+              ? "All students who currently have active course access."
+              : "Confirmed sales only. Pending and failed payments are excluded from revenue."}
+          </p>
         </div>
-        <label className="admin-range">
-          Period
-          <select
-            value={range}
-            onChange={(e) => {
-              setRange(e.target.value);
-              setLoading(true);
-              setError("");
-            }}
+        {showEnrolled ? (
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={() => setShowEnrolled(false)}
           >
-            <option value="today">Today (IST)</option>
-            <option value="week">This week</option>
-            <option value="month">This month</option>
-            <option value="all">All time</option>
-          </select>
-        </label>
+            Back to overview
+          </button>
+        ) : (
+          <label className="admin-range">
+            Period
+            <select
+              value={range}
+              onChange={(e) => {
+                setRange(e.target.value);
+                setLoading(true);
+                setError("");
+              }}
+            >
+              <option value="today">Today (IST)</option>
+              <option value="week">This week</option>
+              <option value="month">This month</option>
+              <option value="all">All time</option>
+            </select>
+          </label>
+        )}
       </div>
       {error && (
         <div
@@ -101,22 +122,95 @@ export function OverviewPanel() {
         <OverviewSkeleton />
       ) : !data ? (
         <p>No overview data available. Check server connection.</p>
+      ) : showEnrolled ? (
+        <section className="admin-panel admin-enrolled-drawer">
+          {data.enrolledList && data.enrolledList.length > 0 ? (
+            <div className="admin-table-wrap admin-table-cards">
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Course</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.enrolledList.map((student) => (
+                    <tr key={student.userId}>
+                      <td data-label="Name">
+                        <strong>{student.name}</strong>
+                      </td>
+                      <td data-label="Email" className="admin-break">
+                        {student.email || "—"}
+                      </td>
+                      <td data-label="Course">
+                        <div
+                          className="admin-enrolled-courses"
+                          style={{ justifyContent: "flex-start" }}
+                        >
+                          {student.courses.map((courseTitle) => (
+                            <span className="admin-badge" key={courseTitle}>
+                              {courseTitle}
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="admin-help">No active course enrollments yet.</p>
+          )}
+        </section>
       ) : (
         <>
           <div className="admin-metrics">
             {[
-              ["Net revenue", money(data.net)],
-              ["Courses", String(data.coursesCount)],
-              ["Enrolled students", String(data.enrolledStudents)],
-              ["Confirmed refunds", money(data.refunded)],
-              ["Paid sales", String(data.sales)],
-              ["Refund rate", `${data.refundRate.toFixed(1)}%`],
-              ["New accounts", String(data.newStudents)],
-              ["Pending requests", String(data.pendingRefunds)],
-            ].map(([label, value]) => (
-              <article key={label}>
-                <span>{label}</span>
-                <strong style={{ fontVariantNumeric: "tabular-nums" }}>{value}</strong>
+              { label: "Net revenue", value: money(data.net) },
+              { label: "Courses", value: String(data.coursesCount) },
+              {
+                label: "Total students",
+                value: String(data.totalStudents ?? data.enrolledStudents),
+                onClick: onNavigateView ? () => onNavigateView("students") : undefined,
+              },
+              {
+                label: "Enrolled students",
+                value: String(data.enrolledStudents),
+                onClick: () => setShowEnrolled(true),
+                expanded: showEnrolled,
+              },
+              { label: "Confirmed refunds", value: money(data.refunded) },
+              { label: "Paid sales", value: String(data.sales) },
+              { label: "Refund rate", value: `${data.refundRate.toFixed(1)}%` },
+              { label: "New accounts", value: String(data.newStudents) },
+              { label: "Pending requests", value: String(data.pendingRefunds) },
+            ].map((card) => (
+              <article
+                key={card.label}
+                className={
+                  card.onClick
+                    ? `admin-metric-clickable${card.expanded ? " is-expanded" : ""}`
+                    : undefined
+                }
+                role={card.onClick ? "button" : undefined}
+                tabIndex={card.onClick ? 0 : undefined}
+                aria-expanded={card.expanded}
+                onClick={card.onClick}
+                onKeyDown={
+                  card.onClick
+                    ? (e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          card.onClick?.();
+                        }
+                      }
+                    : undefined
+                }
+              >
+                <span>{card.label}</span>
+                <strong style={{ fontVariantNumeric: "tabular-nums" }}>{card.value}</strong>
               </article>
             ))}
           </div>

@@ -8,6 +8,7 @@ type List = { items: StudentRow[]; total: number };
 export function StudentsPanel({ role }: { role: "admin" | "support" }) {
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState<"all" | "student" | "admin">("all");
   const [page, setPage] = useState(0);
   const [items, setItems] = useState<List | null>(null);
   const [selected, setSelected] = useState<StudentDetail | null>(null);
@@ -37,8 +38,10 @@ export function StudentsPanel({ role }: { role: "admin" | "support" }) {
         });
       }
     }
-    return Array.from(map.values());
-  }, [items]);
+    const deduped = Array.from(map.values());
+    if (roleFilter === "all") return deduped;
+    return deduped.filter((s) => s.role === roleFilter);
+  }, [items, roleFilter]);
 
   async function load() {
     const d = await adminApi<List>(`students?q=${encodeURIComponent(search)}&page=${page}`);
@@ -134,6 +137,15 @@ export function StudentsPanel({ role }: { role: "admin" | "support" }) {
         <button type="submit" className="button button-secondary admin-search-btn">
           Search
         </button>
+        <select
+          aria-label="Filter by role"
+          value={roleFilter}
+          onChange={(e) => setRoleFilter(e.target.value as "all" | "student" | "admin")}
+        >
+          <option value="all">All roles</option>
+          <option value="student">Students</option>
+          <option value="admin">Admins</option>
+        </select>
         {search && (
           <button
             type="button"
