@@ -16,24 +16,26 @@ import {
   Clock,
   GraduationCap,
   ArrowsDownUp,
+  ChatsCircle,
 } from "@phosphor-icons/react";
 import { BullMark } from "./bull-mark";
 import { CourseArtwork } from "./course-artwork";
 const PurchasePlayer = dynamic(() =>
   import("./purchase-player").then((module) => module.PurchasePlayer),
 );
+const CommunityWorkspace = dynamic(() =>
+  import("./community/community-workspace").then((module) => module.CommunityWorkspace),
+);
 import { ThemeToggle } from "./theme-toggle";
 import { StudentExplorePanel } from "./student/student-explore-panel";
 import { StudentBillingPanel } from "./student/student-billing-panel";
 import { StudentProfilePanel } from "./student/student-profile-panel";
-import { StudentAnnouncementTicker } from "./student/student-announcement-ticker";
 import type {
   PurchaseUser,
   PurchaseCourse,
   PurchaseOrder,
   PurchaseLessonContent,
 } from "../../shared/purchase";
-import type { Announcement } from "../../shared/announcements";
 import { accessExpiryLabel } from "../../shared/course-access";
 import { useBillingOrders } from "../lib/use-billing-orders";
 import { useHydrated } from "../lib/use-hydrated";
@@ -43,8 +45,8 @@ interface StudentDashboardProps {
   courses: PurchaseCourse[];
   allCourses?: PurchaseCourse[];
   orders: PurchaseOrder[];
-  announcements?: Announcement[];
-  initialView?: "courses" | "explore" | "billing" | "account";
+  initialCommunityUnread?: number;
+  initialView?: "courses" | "community" | "explore" | "billing" | "account";
   ordersOnly?: boolean;
   local?: boolean;
   initialCourseSlug?: string;
@@ -56,7 +58,7 @@ export function StudentDashboard({
   courses,
   allCourses = [],
   orders: initialOrders,
-  announcements = [],
+  initialCommunityUnread = 0,
   initialView = "courses",
   ordersOnly = false,
   local = false,
@@ -65,10 +67,10 @@ export function StudentDashboard({
 }: StudentDashboardProps) {
   const router = useRouter();
   const interactive = useHydrated();
-  const [view, setView] = useState<"courses" | "explore" | "billing" | "account">(
+  const [view, setView] = useState<"courses" | "community" | "explore" | "billing" | "account">(
     ordersOnly ? "billing" : initialView,
   );
-  const activateView = (targetView: "courses" | "explore" | "billing" | "account") => {
+  const activateView = (targetView: "courses" | "community" | "explore" | "billing" | "account") => {
     setView(targetView);
   };
   const [courseFilter, setCourseFilter] = useState<"all" | "in_progress" | "completed">("all");
@@ -83,20 +85,19 @@ export function StudentDashboard({
   const [exploreLevel, setExploreLevel] = useState("all");
   const [loggingOut, setLoggingOut] = useState(false);
 
-  // Admin Announcements state
-  const [announcementsList, setAnnouncementsList] = useState<Announcement[]>(announcements);
+  const [communityUnread, setCommunityUnread] = useState<number>(initialCommunityUnread);
 
   useEffect(() => {
-    // If not passed initially or to ensure fresh data, fetch active announcements
-    fetch("/api/announcements", { cache: "no-store" })
-      .then((res) => res.json())
+    if (view === "community") return;
+    fetch("/api/community?summary=true", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (data.announcements && Array.isArray(data.announcements)) {
-          setAnnouncementsList(data.announcements);
+        if (data && typeof data.unreadCount === "number") {
+          setCommunityUnread(data.unreadCount);
         }
       })
       .catch(() => {});
-  }, []);
+  }, [view]);
 
   // Active playing course state (when video player is open in the main area)
   const [activeCourseSlug, setActiveCourseSlug] = useState<string | null>(
@@ -111,7 +112,7 @@ export function StudentDashboard({
   const [lessonFetchTrigger, setLessonFetchTrigger] = useState(0);
 
   const handleSelectView = (
-    targetView: "courses" | "explore" | "billing" | "account",
+    targetView: "courses" | "community" | "explore" | "billing" | "account",
     event?: React.MouseEvent<HTMLButtonElement>,
   ) => {
     activateView(targetView);
@@ -433,6 +434,26 @@ export function StudentDashboard({
               <span className="student-nav-badge">({enrolledCourses.length})</span>
             )}
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === "community"}
+            className={view === "community" ? "is-active" : ""}
+            onClick={(e) => handleSelectView("community", e)}
+            aria-current={view === "community" ? "page" : undefined}
+          >
+            <ChatsCircle size={18} weight={view === "community" ? "fill" : "regular"} />
+            <span>Community</span>
+            {communityUnread > 0 && (
+              <span
+                className="student-nav-badge"
+                style={{ fontVariantNumeric: "tabular-nums" }}
+                aria-label={`${communityUnread} unread posts`}
+              >
+                {communityUnread}
+              </span>
+            )}
+          </button>
         </div>
 
         {/* Navigation Group: DISCOVER */}
@@ -540,6 +561,7 @@ export function StudentDashboard({
                 ) : (
                   "My courses"
                 ))}
+              {view === "community" && "Community"}
               {view === "explore" && "Explore courses"}
               {view === "billing" && "Billing & receipts"}
               {view === "account" && "Profile & settings"}
@@ -551,8 +573,6 @@ export function StudentDashboard({
             {local && <span className="student-demo-badge">Local demo</span>}
           </div>
         </header>
-
-        <StudentAnnouncementTicker announcements={announcementsList} />
 
         {/* Inner Content Area */}
         <div className="student-main-content">
@@ -1049,6 +1069,17 @@ export function StudentDashboard({
             </div>
           )}
 
+          {view === "community" && (
+            <div key="community" className="student-tab-panel-enter">
+              <CommunityWorkspace
+                mode="student"
+                currentUserId={user.id}
+                canReply={enrolledCourses.length > 0}
+                onUnreadChange={setCommunityUnread}
+              />
+            </div>
+          )}
+
           {/* =====================================================================
               VIEW: PROFILE & SETTINGS
               ===================================================================== */}
@@ -1076,6 +1107,15 @@ export function StudentDashboard({
         >
           <Books size={20} weight={view === "courses" ? "fill" : "regular"} />
           <span>My courses</span>
+        </button>
+        <button
+          type="button"
+          className={view === "community" ? "is-active" : ""}
+          aria-current={view === "community" ? "page" : undefined}
+          onClick={(e) => handleSelectView("community", e)}
+        >
+          <ChatsCircle size={20} weight={view === "community" ? "fill" : "regular"} />
+          <span>Community</span>
         </button>
         <button
           type="button"

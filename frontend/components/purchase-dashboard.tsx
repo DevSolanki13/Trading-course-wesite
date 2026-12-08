@@ -2,14 +2,13 @@
 
 import { StudentDashboard } from "./student-dashboard";
 import type { PurchaseUser, PurchaseCourse, PurchaseOrder } from "../../shared/purchase";
-import type { Announcement } from "../../shared/announcements";
 
 export function PurchaseDashboard({
   user,
   courses,
   allCourses,
   orders,
-  announcements,
+  initialCommunityUnread = 0,
   ordersOnly = false,
   local = false,
   initialCourseSlug,
@@ -20,12 +19,12 @@ export function PurchaseDashboard({
   courses: PurchaseCourse[];
   allCourses?: PurchaseCourse[];
   orders: PurchaseOrder[];
-  announcements?: Announcement[];
+  initialCommunityUnread?: number;
   ordersOnly?: boolean;
   local?: boolean;
   initialCourseSlug?: string;
   initialLessonId?: string;
-  initialView?: "courses" | "explore" | "billing" | "account";
+  initialView?: "courses" | "community" | "explore" | "billing" | "account";
 }) {
   return (
     <StudentDashboard
@@ -33,7 +32,7 @@ export function PurchaseDashboard({
       courses={courses}
       allCourses={allCourses}
       orders={orders}
-      announcements={announcements}
+      initialCommunityUnread={initialCommunityUnread}
       ordersOnly={ordersOnly}
       local={local}
       initialCourseSlug={initialCourseSlug}

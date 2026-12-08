@@ -84,6 +84,15 @@ export function LessonList({
               {String(index + 1).padStart(2, "0")} · {l.title}
             </span>
             <div className="admin-lesson-row-actions">
+              {l.lesson_assets?.provider_video_id ? (
+                (l.lesson_assets.provider_status ?? "").toLowerCase() === "ready" ? (
+                  <span className="admin-badge admin-badge-ready">✓ Video ready</span>
+                ) : (
+                  <span className="admin-badge">Video processing</span>
+                )
+              ) : (
+                <span className="admin-badge admin-badge-muted">No video</span>
+              )}
               <span className="admin-badge">{l.published ? "Published" : "Draft"}</span>
               <button
                 type="button"
@@ -201,15 +210,15 @@ export function LessonEditor({
   const [frameUrl, setFrameUrl] = useState("");
   const [duration, setDuration] = useState(lesson?.duration_seconds ?? 0);
   const [status, setStatus] = useState(lesson?.lesson_assets?.provider_status ?? "");
+  const [published, setPublished] = useState(Boolean(lesson?.published));
+  const publishedTouchedRef = useRef(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [processingSeconds, setProcessingSeconds] = useState(0);
   const [uploadProgress, setUploadProgress] = useState(0);
-  const [videoMode, setVideoMode] = useState<"upload" | "id">(
-    lesson?.lesson_assets?.provider_video_id ? "id" : "upload",
-  );
+  const [videoMode, setVideoMode] = useState<"upload" | "id">("upload");
   const [dragging, setDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const videoIdInputRef = useRef<HTMLInputElement | null>(null);
@@ -237,6 +246,43 @@ export function LessonEditor({
   useEffect(() => {
     onLessonPreviewChangeRef.current = onLessonPreviewChange;
   }, [onLessonPreviewChange]);
+
+  // Keep local state in sync if the lesson prop refreshes from the server
+  const savedVideoId = lesson?.lesson_assets?.provider_video_id ?? "";
+  const savedVideoStatus = lesson?.lesson_assets?.provider_status ?? "";
+  const savedDuration = lesson?.duration_seconds ?? 0;
+  const savedPublished = Boolean(lesson?.published);
+  useEffect(() => {
+    if (!lesson) return;
+    setVideoId(savedVideoId);
+    setStatus(savedVideoStatus);
+    setDuration(savedDuration);
+    setPublished(savedPublished);
+    preUploadRef.current = {
+      videoId: savedVideoId,
+      status: savedVideoStatus,
+      duration: savedDuration,
+    };
+  }, [lesson, savedVideoId, savedVideoStatus, savedDuration, savedPublished]);
+
+  // Auto-check "Publish this lesson" for a brand-new lesson once its video is ready
+  useEffect(() => {
+    if (!lesson && status.toLowerCase() === "ready" && videoId && !publishedTouchedRef.current) {
+      setPublished(true);
+    }
+  }, [lesson, status, videoId]);
+
+  const hasUnsavedVideo = Boolean(videoId && videoId !== savedVideoId);
+
+  useEffect(() => {
+    if (!hasUnsavedVideo && !videoPending) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [hasUnsavedVideo, videoPending]);
 
   useEffect(() => {
     onRegisterLessonSaveRef.current = onRegisterLessonSave;
@@ -495,7 +541,7 @@ export function LessonEditor({
           videoId: "",
           notes: lessonNotes,
           is_preview: f ? f.get("preview") === "on" : lesson.is_preview,
-          published: f ? f.get("published") === "on" : lesson.published,
+          published,
           resources,
         });
         if (!ok) return;
@@ -646,7 +692,7 @@ export function LessonEditor({
           videoId,
           notes: formText(f, "notes"),
           is_preview: f.get("preview") === "on",
-          published: f.get("published") === "on",
+          published,
           resources,
         });
         if (ok) {
@@ -664,6 +710,47 @@ export function LessonEditor({
       </label>
       <div className="admin-video-section">
         <span className="admin-field-label">Lesson video</span>
+        {hasExistingVideo && (
+          <div
+            className={`admin-video-attached-card${
+              status.toLowerCase() === "ready" ? " is-ready" : ""
+            }`}
+            role="status"
+          >
+            <div className="admin-video-attached-info">
+              {status.toLowerCase() === "ready" ? (
+                <svg
+                  className="admin-upload-tick"
+                  viewBox="0 0 36 36"
+                  width="26"
+                  height="26"
+                  aria-hidden="true"
+                >
+                  <circle className="admin-upload-tick-circle" cx="18" cy="18" r="16" fill="none" />
+                  <path
+                    className="admin-upload-tick-check"
+                    fill="none"
+                    d="M11 18.5l4.8 4.8L25 13.5"
+                  />
+                </svg>
+              ) : (
+                <CircleNotch size={22} />
+              )}
+              <div>
+                <strong>
+                  {status.toLowerCase() === "ready"
+                    ? "Video ready in VdoCipher"
+                    : `Video attached (${status || "Pending verification"})`}
+                </strong>
+                <small>
+                  ID: {videoId}
+                  {duration > 0 ? ` · ${Math.round(duration)}s` : ""}
+                  {hasUnsavedVideo ? " · Unsaved — click Save lesson below" : " · Saved"}
+                </small>
+              </div>
+            </div>
+          </div>
+        )}
         <div className="admin-video-tabs" role="tablist" aria-label="Video input method">
           <button
             type="button"
@@ -961,8 +1048,16 @@ export function LessonEditor({
           preview
         </label>
         <label className="admin-checkbox">
-          <input type="checkbox" name="published" defaultChecked={lesson?.published} /> Publish this
-          lesson
+          <input
+            type="checkbox"
+            name="published"
+            checked={published}
+            onChange={(e) => {
+              publishedTouchedRef.current = true;
+              setPublished(e.target.checked);
+            }}
+          />{" "}
+          Publish this lesson
         </label>
       </div>
       <p className="admin-help">
