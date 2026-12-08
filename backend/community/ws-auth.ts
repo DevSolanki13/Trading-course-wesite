@@ -107,9 +107,12 @@ export async function authenticateWsRequest(req: IncomingMessage): Promise<WsVie
 
     const admin = createPgAdminClient();
     const { data: profile, error } = await admin
-      .from<{ id: string; full_name: string; role: "admin" | "support" | "student"; blocked: boolean }>(
-        "profiles",
-      )
+      .from<{
+        id: string;
+        full_name: string;
+        role: "admin" | "support" | "student";
+        blocked: boolean;
+      }>("profiles")
       .select("id,full_name,role,blocked")
       .eq("id", resolved.userId)
       .maybeSingle();

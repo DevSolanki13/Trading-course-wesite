@@ -26,10 +26,7 @@ async function requireAdmin(): Promise<boolean> {
 export async function POST(request: Request) {
   try {
     if (!(await requireAdmin())) {
-      return NextResponse.json(
-        { error: "Unauthorized: Admin access required." },
-        { status: 401 },
-      );
+      return NextResponse.json({ error: "Unauthorized: Admin access required." }, { status: 401 });
     }
     return await uploadCommunityImage(request);
   } catch (error) {

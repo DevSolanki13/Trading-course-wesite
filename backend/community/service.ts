@@ -146,9 +146,7 @@ export async function listCommunityFeed(
     throw new Error(repliesRes.error.message || "Failed to load community replies.");
 
   const posts = groupReplies(postsRes.data ?? [], repliesRes.data ?? []);
-  const lastRead = readRes.data?.last_read_at
-    ? new Date(readRes.data.last_read_at).getTime()
-    : 0;
+  const lastRead = readRes.data?.last_read_at ? new Date(readRes.data.last_read_at).getTime() : 0;
   const unreadCount = isAdmin
     ? 0
     : posts.filter((p) => new Date(p.created_at).getTime() > lastRead).length;
@@ -263,8 +261,13 @@ export async function createCommunityPost(
 ): Promise<CommunityPost> {
   const postType: CommunityPostType =
     input.post_type === "announcement" ? "announcement" : "message";
-  const { title, content: rawContent, imageUrl, linkUrl, linkTitle } =
-    validateCommunityPostFields({ ...input, requireTitle: postType === "announcement" });
+  const {
+    title,
+    content: rawContent,
+    imageUrl,
+    linkUrl,
+    linkTitle,
+  } = validateCommunityPostFields({ ...input, requireTitle: postType === "announcement" });
 
   // Announcements are automatically pinned; normal messages start unpinned.
   const pinned = postType === "announcement";
@@ -358,7 +361,9 @@ function extractImageId(imageUrl: string | null | undefined): string | null {
   return match ? match[1] : null;
 }
 
-export async function deleteCommunityImageByUrl(imageUrl: string | null | undefined): Promise<void> {
+export async function deleteCommunityImageByUrl(
+  imageUrl: string | null | undefined,
+): Promise<void> {
   const imageId = extractImageId(imageUrl);
   if (!imageId) return;
 
@@ -376,8 +381,13 @@ export async function updateCommunityPost(input: UpdateCommunityPostInput): Prom
   const postId = typeof input.postId === "string" ? input.postId.trim() : "";
   if (!postId) throw new Error("Post ID is required.");
 
-  const { title, content: rawContent, imageUrl, linkUrl, linkTitle } =
-    validateCommunityPostFields(input);
+  const {
+    title,
+    content: rawContent,
+    imageUrl,
+    linkUrl,
+    linkTitle,
+  } = validateCommunityPostFields(input);
   const rawTitle = title ?? "";
   const now = new Date().toISOString();
 
