@@ -429,7 +429,9 @@ export function StudentDashboard({
           >
             <Books size={18} weight={view === "courses" ? "fill" : "regular"} />
             <span>My courses</span>
-            <span className="student-nav-badge">({enrolledCourses.length})</span>
+            {enrolledCourses.length > 0 && (
+              <span className="student-nav-badge">({enrolledCourses.length})</span>
+            )}
           </button>
         </div>
 
@@ -462,7 +464,7 @@ export function StudentDashboard({
           >
             <Receipt size={18} weight={view === "billing" ? "fill" : "regular"} />
             <span>Billing & receipts</span>
-            <span className="student-nav-badge">({orders.length})</span>
+            {orders.length > 0 && <span className="student-nav-badge">({orders.length})</span>}
           </button>
           <button
             type="button"

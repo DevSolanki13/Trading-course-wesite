@@ -1891,6 +1891,23 @@ tr.is-expanded {
   background: color-mix(in srgb, var(--foreground) 3%, var(--surface));
 }
 
+.admin-detail .admin-grant-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.admin-detail .admin-grant-form label {
+  width: 100%;
+}
+
+.admin-detail .admin-grant-form .button {
+  align-self: flex-start;
+}
+
 .admin-lesson-row {
   display: flex;
   align-items: center;

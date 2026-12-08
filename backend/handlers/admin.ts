@@ -935,7 +935,25 @@ export async function adminRequest(request: Request) {
           .order("created_at", { ascending: false })
           .limit(200);
         databaseError(r.error);
-        return json({ items: r.data });
+        const sevenDaysAgoMs = Date.now() - 7 * 24 * 60 * 60 * 1000;
+        const rows = (r.data ?? []) as Array<{
+          id: string;
+          expires_at: string | null;
+          coupon_redemptions?: unknown[];
+        }>;
+        const expiredUnredeemedIds = rows
+          .filter(
+            (c) =>
+              c.expires_at &&
+              Date.parse(c.expires_at) < sevenDaysAgoMs &&
+              (c.coupon_redemptions?.length ?? 0) === 0,
+          )
+          .map((c) => c.id);
+        if (expiredUnredeemedIds.length > 0) {
+          await context.admin.from("coupons").delete().in("id", expiredUnredeemedIds);
+        }
+        const deletedSet = new Set(expiredUnredeemedIds);
+        return json({ items: rows.filter((c) => !deletedSet.has(c.id)) });
       }
       if (action === "audit") {
         const page = pageNumber(url.searchParams.get("page"));

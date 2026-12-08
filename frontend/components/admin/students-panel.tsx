@@ -268,7 +268,7 @@ export function StudentsPanel({ role }: { role: "admin" | "support" }) {
                                     <p className="admin-help">No enrollments yet.</p>
                                   )}
                                   <form
-                                    className="admin-inline-form"
+                                    className="admin-form admin-grant-form"
                                     onSubmit={async (e) => {
                                       e.preventDefault();
                                       const form = e.currentTarget;
