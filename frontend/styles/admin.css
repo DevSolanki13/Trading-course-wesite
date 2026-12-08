@@ -1876,6 +1876,21 @@ body:has(.admin-page) .site-footer {
   border-color: var(--danger-soft, color-mix(in srgb, var(--danger) 35%, transparent));
 }
 
+tr.is-expanded {
+  background: color-mix(in srgb, var(--foreground) 5%, var(--surface));
+}
+
+.admin-student-detail-row td {
+  padding: 0 14px 16px;
+  background: color-mix(in srgb, var(--foreground) 4%, var(--surface));
+  border-top: 0;
+}
+
+.admin-detail-inline {
+  margin-top: 8px;
+  background: color-mix(in srgb, var(--foreground) 3%, var(--surface));
+}
+
 .admin-lesson-row {
   display: flex;
   align-items: center;

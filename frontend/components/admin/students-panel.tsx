@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { Devices, MagnifyingGlass, X } from "@phosphor-icons/react";
 import { adminApi, operation, when, money } from "../../lib/admin-api";
 import type { StudentRow, StudentDetail } from "../../../shared/admin";
@@ -172,47 +172,209 @@ export function StudentsPanel({ role }: { role: "admin" | "support" }) {
                 </tr>
               </thead>
               <tbody>
-                {students.map((s) => (
-                  <tr key={s.id}>
-                    <td data-label="Learner">
-                      <div className="student-name-group">
-                        <span className="student-name">{s.full_name || "Unnamed learner"}</span>
-                        {typeof s.active_devices === "number" && s.active_devices > 0 && (
+                {students.map((s) => {
+                  const isExpanded = selected?.profile.id === s.id;
+                  return (
+                    <Fragment key={s.id}>
+                      <tr className={isExpanded ? "is-expanded" : undefined}>
+                        <td data-label="Learner">
+                          <div className="student-name-group">
+                            <span className="student-name">{s.full_name || "Unnamed learner"}</span>
+                            {typeof s.active_devices === "number" && s.active_devices > 0 && (
+                              <span
+                                className={`device-badge ${s.active_devices >= 2 ? "is-max" : ""}`}
+                                title={`${s.active_devices} device${s.active_devices > 1 ? "s" : ""} currently active (limit is 2)`}
+                              >
+                                <Devices size={13} weight="bold" aria-hidden="true" />
+                                <span>
+                                  {s.active_devices >= 2
+                                    ? "2 devices active"
+                                    : `${s.active_devices} device`}
+                                </span>
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td data-label="Email" className="admin-break">
+                          {s.email}
+                        </td>
+                        <td data-label="Role">
+                          <span className="admin-role-tag">{s.role}</span>
+                        </td>
+                        <td data-label="Status">
                           <span
-                            className={`device-badge ${s.active_devices >= 2 ? "is-max" : ""}`}
-                            title={`${s.active_devices} device${s.active_devices > 1 ? "s" : ""} currently active (limit is 2)`}
+                            className={`admin-status-pill ${s.blocked ? "is-danger" : "is-success"}`}
                           >
-                            <Devices size={13} weight="bold" aria-hidden="true" />
-                            <span>
-                              {s.active_devices >= 2
-                                ? "2 devices active"
-                                : `${s.active_devices} device`}
-                            </span>
+                            <span className="admin-status-dot" aria-hidden="true" />
+                            {s.blocked ? "Blocked" : "Active"}
                           </span>
-                        )}
-                      </div>
-                    </td>
-                    <td data-label="Email" className="admin-break">
-                      {s.email}
-                    </td>
-                    <td data-label="Role">
-                      <span className="admin-role-tag">{s.role}</span>
-                    </td>
-                    <td data-label="Status">
-                      <span
-                        className={`admin-status-pill ${s.blocked ? "is-danger" : "is-success"}`}
-                      >
-                        <span className="admin-status-dot" aria-hidden="true" />
-                        {s.blocked ? "Blocked" : "Active"}
-                      </span>
-                    </td>
-                    <td data-label="Action" className="admin-col-action">
-                      <button className="text-link" onClick={() => open(s.id)}>
-                        View
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                        </td>
+                        <td data-label="Action" className="admin-col-action">
+                          <button
+                            className="text-link"
+                            onClick={() => (isExpanded ? setSelected(null) : void open(s.id))}
+                          >
+                            {isExpanded ? "Hide" : "View"}
+                          </button>
+                        </td>
+                      </tr>
+                      {isExpanded && selected && (
+                        <tr className="admin-student-detail-row">
+                          <td colSpan={5}>
+                            <section className="admin-panel admin-detail admin-detail-inline">
+                              <div className="admin-section-head">
+                                <div>
+                                  <h3>{selected.profile.full_name || "Learner"}</h3>
+                                  <p>
+                                    {selected.profile.email} · {selected.profile.role}
+                                  </p>
+                                </div>
+                                <button className="text-link" onClick={() => setSelected(null)}>
+                                  Close detail
+                                </button>
+                              </div>
+                              <div className="admin-detail-grid">
+                                <div>
+                                  <h4>Enrollments</h4>
+                                  {selected.enrollments.length ? (
+                                    selected.enrollments.map((e) => (
+                                      <div className="admin-detail-row" key={e.id}>
+                                        <div>
+                                          <strong>
+                                            {selected.courses.find((c) => c.id === e.course_id)
+                                              ?.title || e.course_id}
+                                          </strong>
+                                          <small>
+                                            {e.active ? "Active" : "Revoked"} · {e.source}
+                                          </small>
+                                        </div>
+                                        {role === "admin" && e.active && (
+                                          <button
+                                            className="text-link"
+                                            disabled={pending}
+                                            onClick={() =>
+                                              run("revoke", {
+                                                enrollmentId: e.id,
+                                                note: "Access revoked after owner review",
+                                              })
+                                            }
+                                          >
+                                            Revoke
+                                          </button>
+                                        )}
+                                      </div>
+                                    ))
+                                  ) : (
+                                    <p className="admin-help">No enrollments yet.</p>
+                                  )}
+                                  <form
+                                    className="admin-inline-form"
+                                    onSubmit={async (e) => {
+                                      e.preventDefault();
+                                      const form = e.currentTarget;
+                                      const f = new FormData(form);
+                                      await run("grant", {
+                                        userId: selected.profile.id,
+                                        courseId: String(f.get("courseId") ?? ""),
+                                        note: String(f.get("note") ?? ""),
+                                      });
+                                      form.reset();
+                                    }}
+                                  >
+                                    <label>
+                                      Grant course access
+                                      <select name="courseId" required>
+                                        {selected.courses.map((c) => (
+                                          <option key={c.id} value={c.id}>
+                                            {c.title}
+                                          </option>
+                                        ))}
+                                      </select>
+                                    </label>
+                                    <label>
+                                      Reason
+                                      <input
+                                        name="note"
+                                        required
+                                        minLength={5}
+                                        maxLength={500}
+                                        placeholder="Offline purchase, review access, or goodwill"
+                                      />
+                                    </label>
+                                    <button className="button button-secondary" disabled={pending}>
+                                      Grant access
+                                    </button>
+                                  </form>
+                                </div>
+                                <div>
+                                  <h4>Progress and orders</h4>
+                                  <p className="admin-help">
+                                    {selected.progress.length} lesson records ·{" "}
+                                    {selected.devices.length} active devices
+                                  </p>
+                                  {selected.progress.slice(0, 20).map((p) => (
+                                    <div className="admin-detail-row" key={p.lesson_id}>
+                                      <span>{p.lesson_id}</span>
+                                      <small>
+                                        {p.completed ? "Completed" : `${p.watched_seconds}s`}
+                                      </small>
+                                    </div>
+                                  ))}
+                                  <h4>Orders</h4>
+                                  {selected.orders.length ? (
+                                    selected.orders.map((o) => (
+                                      <div className="admin-detail-row" key={o.id}>
+                                        <span>
+                                          {o.status} · {money(o.total_paise)}
+                                        </span>
+                                        <small>{when(o.created_at)}</small>
+                                      </div>
+                                    ))
+                                  ) : (
+                                    <p className="admin-help">No orders yet.</p>
+                                  )}
+                                  {role === "admin" && selected.profile.role === "student" && (
+                                    <div className="admin-actions">
+                                      <button
+                                        className="button button-secondary"
+                                        disabled={pending}
+                                        onClick={() =>
+                                          run("block", {
+                                            userId: selected.profile.id,
+                                            blocked: !selected.profile.blocked,
+                                            note: selected.profile.blocked
+                                              ? "Account restored after review"
+                                              : "Account blocked after policy review",
+                                          })
+                                        }
+                                      >
+                                        {selected.profile.blocked
+                                          ? "Unblock account"
+                                          : "Block account"}
+                                      </button>
+                                      <button
+                                        className="text-link"
+                                        disabled={pending}
+                                        onClick={() =>
+                                          run("logout_student", {
+                                            userId: selected.profile.id,
+                                            note: "Sessions cleared after device review",
+                                          })
+                                        }
+                                      >
+                                        Force sign out
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            </section>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
               </tbody>
             </table>
             {!students.length && (
@@ -234,146 +396,6 @@ export function StudentsPanel({ role }: { role: "admin" | "support" }) {
             </button>
           </div>
         </>
-      )}
-      {selected && (
-        <section className="admin-panel admin-detail">
-          <div className="admin-section-head">
-            <div>
-              <h3>{selected.profile.full_name || "Learner"}</h3>
-              <p>
-                {selected.profile.email} · {selected.profile.role}
-              </p>
-            </div>
-            <button className="text-link" onClick={() => setSelected(null)}>
-              Close detail
-            </button>
-          </div>
-          <div className="admin-detail-grid">
-            <div>
-              <h4>Courses & grants</h4>
-              {selected.enrollments.length ? (
-                selected.enrollments.map((e) => (
-                  <div className="admin-list-row" key={e.id}>
-                    <div>
-                      <strong>
-                        {selected.courses.find((c) => c.id === e.course_id)?.title || e.course_id}
-                      </strong>
-                      <span>
-                        {e.source} · {e.active ? "Active" : "Revoked"}
-                      </span>
-                    </div>
-                    {role === "admin" && e.active && (
-                      <button
-                        className="text-link"
-                        disabled={pending}
-                        onClick={() =>
-                          run("revoke", {
-                            enrollmentId: e.id,
-                            note: "Access revoked after owner review",
-                          })
-                        }
-                      >
-                        Revoke
-                      </button>
-                    )}
-                  </div>
-                ))
-              ) : (
-                <p>No access grants yet.</p>
-              )}
-              <form
-                className="admin-form"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const f = new FormData(e.currentTarget);
-                  void run("grant", {
-                    userId: selected.profile.id,
-                    courseId: String(f.get("course")),
-                    note: String(f.get("note") ?? "").trim(),
-                  });
-                }}
-              >
-                <label>
-                  Grant a published course
-                  <select name="course" required>
-                    <option value="">Choose course</option>
-                    {selected.courses.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.title}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Grant reason
-                  <input
-                    name="note"
-                    required
-                    minLength={5}
-                    maxLength={1000}
-                    placeholder="Offline purchase, review access, or goodwill"
-                  />
-                </label>
-                <button className="button button-primary" disabled={pending}>
-                  Grant access
-                </button>
-              </form>
-            </div>
-            <div>
-              <h4>Learning activity</h4>
-              <p>
-                {selected.progress.length} lesson records · {selected.devices.length} active devices
-              </p>
-              {selected.progress.slice(0, 20).map((p) => (
-                <p key={p.lesson_id}>
-                  {p.lesson_id} · {p.completed ? "Completed" : "In progress"} ·{" "}
-                  {Math.round(p.watched_seconds)}s watched
-                </p>
-              ))}
-              <h4>Orders</h4>
-              {selected.orders.length ? (
-                selected.orders.map((o) => (
-                  <p key={o.id}>
-                    {o.status} · {money(o.total_paise)} · {when(o.created_at)}
-                  </p>
-                ))
-              ) : (
-                <p>No orders.</p>
-              )}
-              {role === "admin" && selected.profile.role === "student" && (
-                <div className="admin-stack admin-account-actions">
-                  <button
-                    className="button button-secondary"
-                    disabled={pending}
-                    onClick={() =>
-                      run("block", {
-                        userId: selected.profile.id,
-                        blocked: !selected.profile.blocked,
-                        note: selected.profile.blocked
-                          ? "Owner-authorised account restoration"
-                          : "Owner-authorised account block",
-                      })
-                    }
-                  >
-                    {selected.profile.blocked ? "Unblock account" : "Block account"}
-                  </button>
-                  <button
-                    className="button button-secondary"
-                    disabled={pending}
-                    onClick={() =>
-                      run("logout_student", {
-                        userId: selected.profile.id,
-                        note: "Owner-authorised session reset",
-                      })
-                    }
-                  >
-                    Sign out all devices
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </section>
       )}
     </section>
   );

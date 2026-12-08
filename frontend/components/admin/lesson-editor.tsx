@@ -429,7 +429,7 @@ export function LessonEditor({
             finish(dataUrl);
             return;
           }
-        } catch { }
+        } catch {}
         finish(null);
       };
       video.onerror = () => finish(null);
@@ -460,7 +460,7 @@ export function LessonEditor({
     if (abortedVideoId && abortedVideoId !== preUploadRef.current.videoId) {
       try {
         await adminApi("video-delete", { videoId: abortedVideoId });
-      } catch { }
+      } catch {}
     }
     if (showToast) toast.info("Video upload cancelled.");
   }
@@ -554,7 +554,7 @@ export function LessonEditor({
         fields: Record<string, string>;
       }>("video-upload", { title: file.name.slice(0, 180) });
       if (uploadCancelledRef.current) {
-        void adminApi("video-delete", { videoId: d.videoId }).catch(() => { });
+        void adminApi("video-delete", { videoId: d.videoId }).catch(() => {});
         return;
       }
       activeCandidateIdRef.current = d.videoId;
