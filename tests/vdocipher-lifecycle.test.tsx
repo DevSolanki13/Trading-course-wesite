@@ -131,7 +131,8 @@ describe("LessonEditor mid-upload cancellation and CourseEditor module deletion"
     vi.unstubAllGlobals();
   });
 
-  it("aborts in-flight XHR, calls video-delete, and restores prior saved videoId on cancel", async () => {
+  it("deletes existing video first, then aborts in-flight XHR and calls video-delete on cancel", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
     let xhrSent = false;
     let abortCalled = false;
     class MockXHR {
@@ -203,8 +204,14 @@ describe("LessonEditor mid-upload cancellation and CourseEditor module deletion"
       />,
     );
 
-    // Switch to Upload video tab
+    // Switch to Upload video tab and delete existing video first
     fireEvent.click(screen.getByRole("tab", { name: /upload video/i }));
+    fireEvent.click(screen.getByRole("button", { name: /delete existing video/i }));
+    await waitFor(() => {
+      const videoIdInput = screen.getByLabelText(/vdocipher video id/i) as HTMLInputElement;
+      expect(videoIdInput.value).toBe("");
+    });
+
     const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
     const videoFile = new File(["video-bytes"], "lesson.mp4", { type: "video/mp4" });
     fireEvent.change(fileInput, { target: { files: [videoFile] } });
@@ -225,7 +232,7 @@ describe("LessonEditor mid-upload cancellation and CourseEditor module deletion"
     });
 
     const videoIdInput = screen.getByLabelText(/vdocipher video id/i) as HTMLInputElement;
-    expect(videoIdInput.value).toBe("savedvideo123456");
+    expect(videoIdInput.value).toBe("");
   });
 
   it("confirms and dispatches module_delete when Delete module is clicked", async () => {

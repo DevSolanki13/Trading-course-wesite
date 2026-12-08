@@ -429,7 +429,7 @@ export function LessonEditor({
             finish(dataUrl);
             return;
           }
-        } catch {}
+        } catch { }
         finish(null);
       };
       video.onerror = () => finish(null);
@@ -460,13 +460,71 @@ export function LessonEditor({
     if (abortedVideoId && abortedVideoId !== preUploadRef.current.videoId) {
       try {
         await adminApi("video-delete", { videoId: abortedVideoId });
-      } catch {}
+      } catch { }
     }
     if (showToast) toast.info("Video upload cancelled.");
   }
 
+  const hasExistingVideo = !videoPending && Boolean(videoId);
+
+  async function deleteExistingVideo() {
+    if (!videoId) return;
+    if (
+      !window.confirm(
+        "Delete the existing video from this lesson and VdoCipher? You can upload a new video afterwards.",
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    setError("");
+    const targetVideoId = videoId;
+    try {
+      if (lesson && lesson.lesson_assets?.provider_video_id === targetVideoId) {
+        const form = formRef.current;
+        const f = form ? new FormData(form) : null;
+        const lessonTitle = f ? formText(f, "title") : lesson.title;
+        const lessonNotes = f ? formText(f, "notes") : "";
+        const ok = await run("lesson_save", {
+          courseId: course.id,
+          version: course.version,
+          moduleId,
+          id: lesson.id,
+          title: lessonTitle || lesson.title,
+          duration_seconds: 0,
+          videoId: "",
+          notes: lessonNotes,
+          is_preview: f ? f.get("preview") === "on" : lesson.is_preview,
+          published: f ? f.get("published") === "on" : lesson.published,
+          resources,
+        });
+        if (!ok) return;
+      }
+      try {
+        await adminApi("video-delete", { videoId: targetVideoId });
+      } catch {
+        // Ignore if shared by another lesson or already deleted on VdoCipher.
+      }
+      activeCandidateIdRef.current = "";
+      preUploadRef.current = { videoId: "", status: "", duration: 0 };
+      setVideoId("");
+      setStatus("");
+      setDuration(0);
+      setFrameUrl("");
+      toast.success("Existing video deleted. You can now upload a new video.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function upload(file: File | undefined) {
     if (!file) return;
+    if (videoId) {
+      const msg = "Delete the existing video first before uploading a new one.";
+      setError(msg);
+      toast.error(msg);
+      return;
+    }
     if (!file.type.startsWith("video/") || file.size > 5 * 1024 ** 3) {
       setError("Choose a video smaller than 5 GB.");
       return;
@@ -496,7 +554,7 @@ export function LessonEditor({
         fields: Record<string, string>;
       }>("video-upload", { title: file.name.slice(0, 180) });
       if (uploadCancelledRef.current) {
-        void adminApi("video-delete", { videoId: d.videoId }).catch(() => {});
+        void adminApi("video-delete", { videoId: d.videoId }).catch(() => { });
         return;
       }
       activeCandidateIdRef.current = d.videoId;
@@ -633,13 +691,13 @@ export function LessonEditor({
           <div
             className={`admin-upload-zone ${dragging ? "is-dragging" : ""} ${videoPending ? "is-busy" : ""}`}
             role="button"
-            tabIndex={videoPending ? -1 : 0}
+            tabIndex={videoPending || hasExistingVideo ? -1 : 0}
             aria-label="Drag a video here or browse files to upload to VdoCipher"
             onClick={() => {
-              if (!videoPending) fileInputRef.current?.click();
+              if (!videoPending && !hasExistingVideo) fileInputRef.current?.click();
             }}
             onKeyDown={(e) => {
-              if (!videoPending && (e.key === "Enter" || e.key === " ")) {
+              if (!videoPending && !hasExistingVideo && (e.key === "Enter" || e.key === " ")) {
                 e.preventDefault();
                 fileInputRef.current?.click();
               }
@@ -647,12 +705,12 @@ export function LessonEditor({
             onDragEnter={(e) => {
               e.preventDefault();
               e.stopPropagation();
-              if (!videoPending) setDragging(true);
+              if (!videoPending && !hasExistingVideo) setDragging(true);
             }}
             onDragOver={(e) => {
               e.preventDefault();
               e.stopPropagation();
-              if (!videoPending) setDragging(true);
+              if (!videoPending && !hasExistingVideo) setDragging(true);
             }}
             onDragLeave={(e) => {
               e.preventDefault();
@@ -664,6 +722,10 @@ export function LessonEditor({
               e.stopPropagation();
               setDragging(false);
               if (videoPending) return;
+              if (hasExistingVideo) {
+                toast.error("Delete the existing video first before uploading a new one.");
+                return;
+              }
               const droppedFile = e.dataTransfer.files?.[0];
               void upload(droppedFile);
             }}
@@ -672,7 +734,7 @@ export function LessonEditor({
               ref={fileInputRef}
               type="file"
               accept="video/*"
-              disabled={videoPending}
+              disabled={videoPending || hasExistingVideo}
               className="sr-only"
               onChange={(e) => {
                 const selectedFile = e.target.files?.[0];
@@ -711,6 +773,8 @@ export function LessonEditor({
                 `Step 2/2: Processing in VdoCipher… (${status || "Queued"})`
               ) : status.toLowerCase() === "ready" && videoId ? (
                 "Video ready in VdoCipher — ready to save"
+              ) : hasExistingVideo ? (
+                "Video attached to this lesson"
               ) : (
                 <>
                   Drag a video here, or <span>browse files</span>
@@ -742,13 +806,26 @@ export function LessonEditor({
                 {uploading ? "Cancel upload" : "Cancel processing"}
               </button>
             )}
+            {hasExistingVideo && (
+              <button
+                type="button"
+                className="button button-secondary admin-upload-cancel-btn"
+                disabled={busy}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void deleteExistingVideo();
+                }}
+              >
+                Delete existing video
+              </button>
+            )}
             <small>
               {uploading
                 ? "Uploading file to VdoCipher storage. Processing begins automatically at 100%."
                 : processing
                   ? `Live status: ${status || "Queued"} · ${processingSeconds}s elapsed — waiting before saving lesson or module.`
-                  : status.toLowerCase() === "ready" && videoId
-                    ? "VdoCipher finished processing. You can now save the lesson or module."
+                  : hasExistingVideo
+                    ? "Only 1 video per lesson. Delete the existing video first to upload a new one."
                     : "Video uploads directly to VdoCipher for DRM & watermarked playback."}
             </small>
           </div>
