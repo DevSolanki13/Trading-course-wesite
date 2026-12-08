@@ -5,27 +5,13 @@ import path from "node:path";
 import HomePage from "../frontend/pages/home-page";
 import { courses as sampleCourses } from "../frontend/content/courses";
 
-vi.mock("next/font/local", () => ({
-  default: () => ({ variable: "mock-font-var", className: "mock-font" }),
+vi.mock("next/font/google", () => ({
+  Anton: () => ({ variable: "mock-anton-var", className: "mock-anton" }),
 }));
 
-vi.mock("../frontend/components/hero/HeroAnnotations", () => ({
-  HeroAnnotations: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid="hero-annotations">{children}</div>
-  ),
-}));
-vi.mock("../frontend/components/hero/AnnotatedChart", () => ({
-  AnnotatedChart: () => <div data-testid="annotated-chart" />,
-}));
-vi.mock("../frontend/components/hero/TeacherNotes", () => ({
-  TeacherNotes: () => <div data-testid="teacher-notes" />,
-}));
 vi.mock("../frontend/components/hero/DiwaliDecor", () => ({
   DiwaliDecor: () => null,
   DiwaliGreeting: () => null,
-}));
-vi.mock("../frontend/components/floating-card-marquee", () => ({
-  FloatingCardMarquee: () => <div data-testid="floating-marquee" />,
 }));
 vi.mock("../frontend/components/progress-candlestick-chart", () => ({
   ProgressCandlestickChart: () => <div data-testid="progress-chart" />,
@@ -37,14 +23,21 @@ vi.mock("../frontend/components/faq", () => ({
   Faq: () => <div data-testid="faq-list" />,
 }));
 
-describe("Restored Landing Page with FinGrad Typography & Zero Neon", () => {
-  it("renders the original hero, annotations, floating marquee, StatsGrid, and why pillars", () => {
+describe("Restored Landing Page with Mustang Hero Showcase & Zero Neon", () => {
+  it("renders the Mustang hero showcase, cutout images, StatsGrid, and why pillars", () => {
     const { container } = render(
       <HomePage courses={sampleCourses} published={true} diwaliThemeActive={false} />,
     );
 
-    expect(screen.getByTestId("hero-annotations")).toBeInTheDocument();
-    expect(screen.getByTestId("floating-marquee")).toBeInTheDocument();
+    expect(container.querySelector(".hero-showcase")).toBeTruthy();
+    expect(container.querySelector(".hero-cutout-dark")).toHaveAttribute(
+      "src",
+      "/images/hero-dark.png",
+    );
+    expect(container.querySelector(".hero-cutout-light")).toHaveAttribute(
+      "src",
+      "/images/hero-light.png",
+    );
     expect(screen.getByTestId("progress-chart")).toBeInTheDocument();
     expect(container.querySelector("#landing-title")).toBeTruthy();
     expect(container.querySelector("#about")).toBeTruthy();
