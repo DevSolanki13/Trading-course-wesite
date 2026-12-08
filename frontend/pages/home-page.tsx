@@ -1,37 +1,29 @@
 import Link from "next/link";
-import localFont from "next/font/local";
+import { Anton } from "next/font/google";
 import {
   ArrowUpRight,
   ChartLineUp,
   Compass,
   ShieldCheck,
   Target,
-  TrendUp,
 } from "@phosphor-icons/react/dist/ssr";
-import { AnnotatedChart } from "../components/hero/AnnotatedChart";
-import { TeacherNotes } from "../components/hero/TeacherNotes";
-import { HeroAnnotations } from "../components/hero/HeroAnnotations";
+import { HeroShowcase } from "../components/hero/HeroShowcase";
 import { DiwaliDecor, DiwaliGreeting } from "../components/hero/DiwaliDecor";
 import { CourseCard } from "../components/course-card";
-import { FloatingCardMarquee } from "../components/floating-card-marquee";
 import { ProgressCandlestickChart } from "../components/progress-candlestick-chart";
 import { Faq } from "../components/faq";
 import { EnrollButton } from "../components/enroll-button";
 import { courses as sampleCourses, type Course } from "../content/courses";
 import type { SiteDocument } from "../../shared/admin";
 import "../styles/landing.css";
-import "../components/hero/hero-annotations.css";
-import "../styles/hero-fonts.css";
+import "../components/hero/hero-showcase.css";
 import "../styles/diwali.css";
 
-const annotationFont = localFont({
-  src: "../assets/fonts/caveat-500-latin.woff2",
-  weight: "500",
-  style: "normal",
-  variable: "--font-annotations",
+const heroDisplayFont = Anton({
+  weight: "400",
+  subsets: ["latin"],
+  variable: "--font-hero-display",
   display: "swap",
-  adjustFontFallback: false,
-  fallback: ["Caveat Fallback"],
 });
 
 const ticker = ["NIFTY 50", "BANKNIFTY", "BTC/USD", "ETH/USD", "GOLD", "USD/INR"];
@@ -155,8 +147,13 @@ export default function HomePage({
     },
   ];
 
+  const accentWords = (content?.heroAccent || "Learn to trade.").trim().split(/\s+/);
+  const splitIndex = Math.max(1, Math.ceil(accentWords.length / 2));
+  const accentLeft = accentWords.slice(0, splitIndex).join(" ");
+  const accentRight = accentWords.slice(splitIndex).join(" ");
+
   return (
-    <main id="main-content" className="landing-page">
+    <main id="main-content" className={`landing-page ${heroDisplayFont.variable}`}>
       <div
         className="ticker-strip"
         aria-label="Illustrative market values for education only, not live prices"
@@ -177,52 +174,55 @@ export default function HomePage({
         </div>
         <span className="sr-only">Illustrative values for education only. Not live prices.</span>
       </div>
-      <section
-        className={
-          diwaliThemeActive ? "hero-modern hero-modern--diwali container" : "hero-modern container"
-        }
-        aria-labelledby="landing-title"
-      >
-        {diwaliThemeActive && <DiwaliDecor />}
-        {diwaliThemeActive && <DiwaliGreeting />}
-        {unavailable && (
-          <p role="alert" className="auth-error">
-            Course information is temporarily unavailable. Please try again later.
-          </p>
+      <HeroShowcase className={diwaliThemeActive ? "hero-modern--diwali" : ""}>
+        {(diwaliThemeActive || unavailable) && (
+          <div className="hero-alerts">
+            {diwaliThemeActive && <DiwaliDecor />}
+            {diwaliThemeActive && <DiwaliGreeting />}
+            {unavailable && (
+              <p role="alert" className="auth-error">
+                Course information is temporarily unavailable. Please try again later.
+              </p>
+            )}
+          </div>
         )}
-        <HeroAnnotations className={annotationFont.variable}>
-          <AnnotatedChart />
-          <TeacherNotes />
-        </HeroAnnotations>
-        <div className="eyebrow">
-          <TrendUp size={13} weight="bold" aria-hidden="true" /> INDIANXTRADE · TRADING EDUCATION
-        </div>
-        <h1 id="landing-title">
-          {content?.heroTitle ? (
-            <>
-              {content.heroTitle} <em>{content.heroAccent}</em>
-            </>
-          ) : (
-            <>
-              Take your first step.
-              <br />
-              <em>Learn to trade.</em>
-            </>
-          )}
+        <h1 id="landing-title" className="hero-layer hero-giant">
+          <span>{content?.heroTitle || "Take your first step."}</span>
+          <span className="hero-giant-split">
+            <b>{accentLeft}</b>
+            <b>{accentRight || "\u00A0"}</b>
+          </span>
         </h1>
-        <p className="hero-lede">
-          {content?.heroDescription ||
-            "Structured trading courses on price action, risk management and market psychology."}
-        </p>
-        <div className="hero-actions">
+        <div className="hero-layer hero-car">
+          <div className="hero-car-shadow" aria-hidden="true" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            className="hero-cutout hero-cutout-dark"
+            src="/images/hero-dark.png"
+            alt="indianXtrade founder leaning on an orange Ford Mustang convertible"
+            width={1024}
+            height={818}
+            decoding="async"
+            fetchPriority="high"
+          />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            className="hero-cutout hero-cutout-light"
+            src="/images/hero-light.png"
+            alt="indianXtrade founder leaning on an orange Ford Mustang convertible"
+            width={1024}
+            height={818}
+            decoding="async"
+            fetchPriority="high"
+          />
+        </div>
+        <div className="hero-copy hero-copy-left">
           <EnrollButton initialLoggedIn={user} />
           <a href="#courses" className="button button-secondary">
             View syllabus
           </a>
         </div>
-        <div className="trust-line">A structured, risk-aware place to start learning.</div>
-        <FloatingCardMarquee />
-      </section>
+      </HeroShowcase>
       <StatsGrid content={content} />
       <section className="landing-section landing-courses container" id="courses">
         <div className="section-heading">
