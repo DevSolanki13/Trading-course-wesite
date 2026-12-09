@@ -3,7 +3,7 @@
   --hero-orange-soft: rgba(249, 115, 22, 0.24);
   --hero-brand-soft: rgba(37, 99, 235, 0.14);
   --hero-floor-line: rgba(249, 115, 22, 0.22);
-  --hero-shadow: rgba(0, 0, 0, 0.65);
+  --hero-shadow: rgba(0, 0, 0, 0.74);
   position: relative;
   min-height: clamp(620px, calc(100svh - 76px), 860px);
   display: grid;
@@ -133,13 +133,30 @@
 
 .hero-car-shadow {
   position: absolute;
-  left: 11%;
-  right: 11%;
-  bottom: 2.5%;
-  height: 11%;
+  left: 6%;
+  right: 6%;
+  bottom: 1%;
+  height: 15%;
   border-radius: 999px;
-  background: radial-gradient(closest-side, var(--hero-shadow), transparent 72%);
+  background: radial-gradient(
+    ellipse 68% 58% at 44% 58%,
+    var(--hero-shadow) 0%,
+    rgba(0, 0, 0, 0.35) 48%,
+    transparent 76%
+  );
   filter: blur(18px);
+}
+
+.hero-car-shadow::after {
+  content: "";
+  position: absolute;
+  left: 24%;
+  right: 26%;
+  bottom: 8%;
+  height: 42%;
+  border-radius: 999px;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.72) 0%, transparent 72%);
+  filter: blur(8px);
 }
 
 .hero-cutout {
@@ -147,8 +164,9 @@
   width: 100%;
   height: auto;
   display: block;
-  -webkit-mask-image: linear-gradient(to bottom, #000 84%, transparent);
-  mask-image: linear-gradient(to bottom, #000 84%, transparent);
+  -webkit-mask-image: linear-gradient(to bottom, #000 94%, transparent);
+  mask-image: linear-gradient(to bottom, #000 94%, transparent);
+  filter: drop-shadow(0 24px 28px rgba(0, 0, 0, 0.52)) drop-shadow(0 6px 12px rgba(0, 0, 0, 0.36));
 }
 
 .hero-cutout-light {
@@ -161,17 +179,11 @@
 
 :root[data-theme="light"] .hero-cutout-light {
   display: block;
-  -webkit-mask-image: linear-gradient(to bottom, #000 94%, transparent);
-  mask-image: linear-gradient(to bottom, #000 94%, transparent);
   filter: drop-shadow(0 22px 24px rgba(18, 20, 23, 0.18))
     drop-shadow(0 6px 10px rgba(18, 20, 23, 0.12));
 }
 
 :root[data-theme="light"] .hero-car-shadow {
-  left: 6%;
-  right: 6%;
-  bottom: 1%;
-  height: 15%;
   background: radial-gradient(
     ellipse 68% 58% at 44% 58%,
     var(--hero-shadow) 0%,
@@ -182,13 +194,6 @@
 }
 
 :root[data-theme="light"] .hero-car-shadow::after {
-  content: "";
-  position: absolute;
-  left: 24%;
-  right: 26%;
-  bottom: 8%;
-  height: 42%;
-  border-radius: 999px;
   background: radial-gradient(ellipse at center, rgba(18, 20, 23, 0.36) 0%, transparent 72%);
   filter: blur(7px);
 }
