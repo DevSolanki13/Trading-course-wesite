@@ -29,7 +29,8 @@ describe("Restored Landing Page with Mustang Hero Showcase & Zero Neon", () => {
       <HomePage courses={sampleCourses} published={true} diwaliThemeActive={false} />,
     );
 
-    expect(container.querySelector(".hero-showcase")).toBeTruthy();
+    expect(container.querySelector(".hero-track")).toBeTruthy();
+    expect(container.querySelector(".hero-stage")).toBeTruthy();
     expect(container.querySelector(".hero-cutout-dark")).toHaveAttribute(
       "src",
       "/images/hero-dark.png",

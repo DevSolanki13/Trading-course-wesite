@@ -84,6 +84,7 @@ export function SiteHeader() {
   const signedIn = !!user;
   const role = user?.role ?? null;
   const [scrolled, setScrolled] = useState(false);
+  const [heroIntroDone, setHeroIntroDone] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -107,9 +108,17 @@ export function SiteHeader() {
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 18);
+    const onStoryHeader = (event: Event) => {
+      const detail = (event as CustomEvent<{ visible?: boolean }>).detail;
+      setHeroIntroDone(Boolean(detail?.visible));
+    };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    window.addEventListener("hero-story-header", onStoryHeader);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("hero-story-header", onStoryHeader);
+    };
   }, []);
 
   useEffect(() => {
@@ -171,7 +180,7 @@ export function SiteHeader() {
         Skip to content
       </a>
       <header
-        className={`site-header ${isLanding ? "site-header-landing" : ""} ${isCheckout ? "site-header-checkout" : ""} ${scrolled ? "is-scrolled" : ""}`}
+        className={`site-header ${isLanding ? "site-header-landing" : ""} ${isCheckout ? "site-header-checkout" : ""} ${scrolled ? "is-scrolled" : ""} ${heroIntroDone ? "is-ready" : ""}`}
       >
         <div className="container header-inner">
           <Brand isLanding={isLanding} compact />
@@ -201,139 +210,132 @@ export function SiteHeader() {
                 Sign in
               </Link>
             )}
-            {!isLanding && (
-              <>
-                {signedIn && user ? (
-                  <div className="profile-menu-container" ref={profileRef}>
+            {signedIn && user ? (
+              <div className="profile-menu-container" ref={profileRef}>
+                <button
+                  type="button"
+                  className="profile-avatar-button"
+                  aria-label="Account details"
+                  aria-expanded={profileOpen}
+                  onClick={() => setProfileOpen((prev) => !prev)}
+                >
+                  {user.name?.trim().charAt(0).toUpperCase() ||
+                    user.email?.trim().charAt(0).toUpperCase() || <UserIcon size={18} />}
+                </button>
+                {profileOpen && (
+                  <div className="profile-dropdown-card" aria-label="Account options">
+                    <div className="profile-dropdown-header">
+                      <div className="profile-dropdown-avatar">
+                        {user.name?.trim().charAt(0).toUpperCase() ||
+                          user.email?.trim().charAt(0).toUpperCase() || <UserIcon size={20} />}
+                      </div>
+                      <div className="profile-dropdown-info">
+                        <span className="profile-dropdown-name">{user.name || "User"}</span>
+                        <span className="profile-dropdown-email">{user.email || ""}</span>
+                        <span className="profile-dropdown-role">
+                          {user.role === "admin"
+                            ? "Administrator"
+                            : user.role === "support"
+                              ? "Support"
+                              : "Student"}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="profile-dropdown-links">
+                      {user.role === "admin" ? (
+                        <>
+                          <Link
+                            href="/admin"
+                            className="profile-dropdown-item"
+                            onClick={() => setProfileOpen(false)}
+                          >
+                            <Gear size={17} /> Admin workspace
+                          </Link>
+                          <Link
+                            href="/admin/security"
+                            className="profile-dropdown-item"
+                            onClick={() => setProfileOpen(false)}
+                          >
+                            <ShieldCheck size={17} /> Team security
+                          </Link>
+                        </>
+                      ) : (
+                        <>
+                          <Link
+                            href="/dashboard"
+                            className="profile-dropdown-item"
+                            onClick={() => setProfileOpen(false)}
+                          >
+                            <Books size={17} /> My courses
+                          </Link>
+                          <Link
+                            href="/dashboard/orders"
+                            className="profile-dropdown-item"
+                            onClick={() => setProfileOpen(false)}
+                          >
+                            <Receipt size={17} /> Purchase history
+                          </Link>
+                          <Link
+                            href="/dashboard?view=explore"
+                            className="profile-dropdown-item"
+                            onClick={() => setProfileOpen(false)}
+                          >
+                            <Books size={17} /> Explore courses
+                          </Link>
+                        </>
+                      )}
+                    </div>
                     <button
                       type="button"
-                      className="profile-avatar-button"
-                      aria-label="Account details"
-                      aria-expanded={profileOpen}
-                      onClick={() => setProfileOpen((prev) => !prev)}
+                      className="profile-dropdown-logout"
+                      onClick={() => void logout()}
                     >
-                      {user.name?.trim().charAt(0).toUpperCase() ||
-                        user.email?.trim().charAt(0).toUpperCase() || <UserIcon size={18} />}
+                      <SignOut size={17} /> Sign out
                     </button>
-                    {profileOpen && (
-                      <div className="profile-dropdown-card" aria-label="Account options">
-                        <div className="profile-dropdown-header">
-                          <div className="profile-dropdown-avatar">
-                            {user.name?.trim().charAt(0).toUpperCase() ||
-                              user.email?.trim().charAt(0).toUpperCase() || <UserIcon size={20} />}
-                          </div>
-                          <div className="profile-dropdown-info">
-                            <span className="profile-dropdown-name">{user.name || "User"}</span>
-                            <span className="profile-dropdown-email">{user.email || ""}</span>
-                            <span className="profile-dropdown-role">
-                              {user.role === "admin"
-                                ? "Administrator"
-                                : user.role === "support"
-                                  ? "Support"
-                                  : "Student"}
-                            </span>
-                          </div>
-                        </div>
-                        <div className="profile-dropdown-links">
-                          {user.role === "admin" ? (
-                            <>
-                              <Link
-                                href="/admin"
-                                className="profile-dropdown-item"
-                                onClick={() => setProfileOpen(false)}
-                              >
-                                <Gear size={17} /> Admin workspace
-                              </Link>
-                              <Link
-                                href="/admin/security"
-                                className="profile-dropdown-item"
-                                onClick={() => setProfileOpen(false)}
-                              >
-                                <ShieldCheck size={17} /> Team security
-                              </Link>
-                            </>
-                          ) : (
-                            <>
-                              <Link
-                                href="/dashboard"
-                                className="profile-dropdown-item"
-                                onClick={() => setProfileOpen(false)}
-                              >
-                                <Books size={17} /> My courses
-                              </Link>
-                              <Link
-                                href="/dashboard/orders"
-                                className="profile-dropdown-item"
-                                onClick={() => setProfileOpen(false)}
-                              >
-                                <Receipt size={17} /> Purchase history
-                              </Link>
-                              <Link
-                                href="/dashboard?view=explore"
-                                className="profile-dropdown-item"
-                                onClick={() => setProfileOpen(false)}
-                              >
-                                <Books size={17} /> Explore courses
-                              </Link>
-                            </>
-                          )}
-                        </div>
-                        <button
-                          type="button"
-                          className="profile-dropdown-logout"
-                          onClick={() => void logout()}
-                        >
-                          <SignOut size={17} /> Sign out
-                        </button>
-                      </div>
-                    )}
                   </div>
-                ) : null}
-                {!isCheckout && navLinks.length > 0 && (
-                  <Dialog.Root open={open} onOpenChange={setOpen}>
-                    <Dialog.Trigger asChild>
-                      <button
-                        className="icon-button mobile-menu-button"
-                        aria-label="Open navigation"
-                      >
-                        <List size={23} />
-                      </button>
-                    </Dialog.Trigger>
-                    <Dialog.Portal>
-                      <Dialog.Overlay className="dialog-overlay" />
-                      <Dialog.Content className="mobile-menu">
-                        <div className="menu-heading">
-                          <Dialog.Title>Explore indianXtrade</Dialog.Title>
-                          <Dialog.Close className="icon-button" aria-label="Close navigation">
-                            <X size={22} />
-                          </Dialog.Close>
-                        </div>
-                        <Dialog.Description className="sr-only">
-                          Choose a page to visit.
-                        </Dialog.Description>
-                        <nav aria-label="Mobile navigation">
-                          {navLinks.map((link) => (
-                            <Dialog.Close key={link.href} asChild>
-                              <Link
-                                href={link.href}
-                                aria-current={pathname === link.href ? "page" : undefined}
-                              >
-                                {link.label}
-                                <ArrowUpRight size={21} />
-                              </Link>
-                            </Dialog.Close>
-                          ))}
-                        </nav>
-                        <p>
-                          Learn the process.
-                          <br />
-                          Respect the risk.
-                        </p>
-                      </Dialog.Content>
-                    </Dialog.Portal>
-                  </Dialog.Root>
                 )}
-              </>
+              </div>
+            ) : null}
+            {!isCheckout && navLinks.length > 0 && (
+              <Dialog.Root open={open} onOpenChange={setOpen}>
+                <Dialog.Trigger asChild>
+                  <button className="icon-button mobile-menu-button" aria-label="Open navigation">
+                    <List size={23} />
+                  </button>
+                </Dialog.Trigger>
+                <Dialog.Portal>
+                  <Dialog.Overlay className="dialog-overlay" />
+                  <Dialog.Content className="mobile-menu">
+                    <div className="menu-heading">
+                      <Dialog.Title>Explore indianXtrade</Dialog.Title>
+                      <Dialog.Close className="icon-button" aria-label="Close navigation">
+                        <X size={22} />
+                      </Dialog.Close>
+                    </div>
+                    <Dialog.Description className="sr-only">
+                      Choose a page to visit.
+                    </Dialog.Description>
+                    <nav aria-label="Mobile navigation">
+                      {navLinks.map((link) => (
+                        <Dialog.Close key={link.href} asChild>
+                          <Link
+                            href={link.href}
+                            aria-current={pathname === link.href ? "page" : undefined}
+                          >
+                            {link.label}
+                            <ArrowUpRight size={21} />
+                          </Link>
+                        </Dialog.Close>
+                      ))}
+                    </nav>
+                    <p>
+                      Learn the process.
+                      <br />
+                      Respect the risk.
+                    </p>
+                  </Dialog.Content>
+                </Dialog.Portal>
+              </Dialog.Root>
             )}
           </div>
         </div>

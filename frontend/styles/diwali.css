@@ -1,7 +1,6 @@
 /* Seasonal accents stay local to the landing hero; the brand palette is unchanged. */
 .hero-modern--diwali {
   --diwali-gold: var(--amber);
-  padding-top: 136px;
 }
 
 :root[data-theme="light"] .hero-modern--diwali {

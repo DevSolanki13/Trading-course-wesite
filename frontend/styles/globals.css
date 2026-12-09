@@ -548,6 +548,67 @@ main {
     background 0.25s;
 }
 
+.site-header.site-header-landing {
+  top: 14px;
+  left: 50%;
+  right: auto;
+  width: min(calc(100% - 32px), 1080px);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 84%, transparent);
+  box-shadow: var(--panel-shadow);
+  opacity: 0;
+  transform: translate(-50%, calc(-100% - 24px));
+  pointer-events: none;
+  transition:
+    opacity 650ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 700ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.25s,
+    background 0.25s;
+}
+
+.site-header.site-header-landing .header-inner {
+  padding-inline: 20px 10px;
+}
+
+.site-header.site-header-landing .header-actions {
+  gap: 8px;
+}
+
+.site-header.site-header-landing .header-actions .button {
+  min-height: 36px;
+  height: 36px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    border-color 160ms ease;
+}
+
+.site-header.site-header-landing .header-actions .button:hover {
+  background: var(--foreground);
+  color: var(--background);
+  border-color: var(--foreground);
+}
+
+.site-header.site-header-landing.is-ready,
+.site-header.site-header-landing:focus-within {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  pointer-events: auto;
+}
+
+@media (max-width: 768px) {
+  .site-header.site-header-landing {
+    top: 10px;
+    width: calc(100% - 24px);
+  }
+}
+
 .site-header-spacer {
   height: 56px;
   width: 100%;
@@ -565,13 +626,7 @@ body:has(.admin-page) .site-header-spacer {
 }
 
 body:has(.landing-page) .site-header-spacer {
-  height: 52px;
-}
-
-@media (max-width: 768px) {
-  body:has(.landing-page) .site-header-spacer {
-    height: 52px;
-  }
+  display: none;
 }
 
 .site-header .header-inner {
