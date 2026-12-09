@@ -18,6 +18,7 @@ playwright-report/
 .impeccable/review/
 *.log
 .DS_Store
+mockup/
 # Local agent installations and onboarding screen recordings are not site assets.
 .agents/
 .worktrees/

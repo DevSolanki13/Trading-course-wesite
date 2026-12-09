@@ -26,8 +26,6 @@ const heroDisplayFont = Anton({
   display: "swap",
 });
 
-const ticker = ["NIFTY 50", "BANKNIFTY", "BTC/USD", "ETH/USD", "GOLD", "USD/INR"];
-
 function StatsGrid({ content }: { content?: SiteDocument | null }) {
   return (
     <section className="about-section container" id="about" aria-labelledby="about-heading">
@@ -81,9 +79,6 @@ function StatsGrid({ content }: { content?: SiteDocument | null }) {
             <br />
             Your pace. Your progress.
           </p>
-          <span className="card-arrow" aria-hidden="true">
-            <ArrowUpRight size={24} weight="bold" />
-          </span>
         </article>
         <article className="stat-dark">
           <span className="card-label">Grow through the process</span>
@@ -149,26 +144,6 @@ export default function HomePage({
 
   return (
     <main id="main-content" className={`landing-page ${heroDisplayFont.variable}`}>
-      <div
-        className="ticker-strip"
-        aria-label="Illustrative market values for education only, not live prices"
-      >
-        <div className="ticker-label-badge" aria-hidden="true">
-          <span>Illustrative, not live feed</span>
-        </div>
-        <div className="ticker-track">
-          {[...ticker, ...ticker].map((item, index) => (
-            <span key={`${item}-${index}`} aria-hidden={index >= ticker.length}>
-              <b>{item}</b>
-              <em className={index % 3 === 0 ? "down" : "up"}>
-                {index % 3 === 0 ? "−" : "+"}
-                {(index % 3) + 1}.{index + 2}%
-              </em>
-            </span>
-          ))}
-        </div>
-        <span className="sr-only">Illustrative values for education only. Not live prices.</span>
-      </div>
       <HeroShowcase className={diwaliThemeActive ? "hero-modern--diwali" : ""}>
         {(diwaliThemeActive || unavailable) && (
           <div className="hero-alerts">
@@ -181,11 +156,28 @@ export default function HomePage({
             )}
           </div>
         )}
-        <h1 id="landing-title" className="hero-layer hero-giant">
+        <p className="hero-story-act hero-story-intro" data-story-act="0">
+          Most people lose before they <span className="hero-giant-accent">learn.</span>
+          <small className="hero-intro-cue">
+            Scroll to see why <span aria-hidden="true">↓</span>
+          </small>
+        </p>
+        <p className="hero-story-act" data-story-act="1">
+          <span className="hero-act1-line hero-act1-l1">Guessing.</span>
+          <span className="hero-act1-line hero-act1-l2">Following tips.</span>
+          <span className="hero-story-bad hero-act1-line hero-act1-l3">Losing.</span>
+          <small>This is where most people start.</small>
+        </p>
+        <p className="hero-story-act" data-story-act="2">
+          Then you learn
+          <br />
+          <span className="hero-story-hot">how it works.</span>
+        </p>
+        <h1 id="landing-title" className="hero-story-act hero-giant" data-story-act="3">
           <span>{content?.heroTitle || "Take your first step."}</span>
           <span className="hero-giant-accent">{content?.heroAccent || "Learn to trade."}</span>
         </h1>
-        <div className="hero-layer hero-car">
+        <div className="hero-car" data-story-car>
           <div className="hero-car-shadow" aria-hidden="true" />
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -208,7 +200,7 @@ export default function HomePage({
             fetchPriority="high"
           />
         </div>
-        <div className="hero-copy hero-copy-left">
+        <div className="hero-copy hero-copy-left" data-story-cta>
           <EnrollButton initialLoggedIn={user} />
           <a href="#courses" className="hero-syllabus-link">
             View syllabus <ArrowUpRight size={15} weight="bold" aria-hidden="true" />
@@ -259,7 +251,6 @@ export default function HomePage({
                 </div>
                 <h3>{item.t}</h3>
                 <p>{item.d}</p>
-                <ArrowUpRight size={18} weight="bold" aria-hidden="true" />
               </article>
             );
           })}
