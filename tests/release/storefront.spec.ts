@@ -112,7 +112,7 @@ test("mobile navigation and reduced motion", async ({ page }, info) => {
       .getByRole("navigation", { name: "Mobile navigation" })
       .getByRole("link", { name: "Courses", exact: true })
       .click();
-    await expect(page).toHaveURL(/\/login\?redirect=.*dashboard/);
+    await expect(page).toHaveURL(/\/#courses/);
     await expect(page.getByRole("dialog")).toHaveCount(0);
   }
 });
