@@ -3,7 +3,7 @@
   --hero-blue: #3b82f6;
   --hero-shadow: rgba(0, 0, 0, 0.74);
   position: relative;
-  height: 1200vh;
+  height: 650vh;
 }
 
 :root[data-theme="light"] .hero-track {
