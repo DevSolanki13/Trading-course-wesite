@@ -85,7 +85,11 @@ export function SiteHeader() {
   const role = user?.role ?? null;
   const [scrolled, setScrolled] = useState(false);
   const [heroIntroDone, setHeroIntroDone] = useState(false);
+  const [menuClosing, setMenuClosing] = useState(false);
+  const [menuOrigin, setMenuOrigin] = useState({ right: 24, top: 24 });
   const profileRef = useRef<HTMLDivElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const closeTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     function onDocClick(e: MouseEvent) {
@@ -122,9 +126,19 @@ export function SiteHeader() {
   }, []);
 
   useEffect(() => {
-    const close = () => setOpen(false);
+    const close = () => {
+      if (closeTimerRef.current) {
+        window.clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+      setMenuClosing(false);
+      setOpen(false);
+    };
     window.addEventListener("popstate", close);
-    return () => window.removeEventListener("popstate", close);
+    return () => {
+      window.removeEventListener("popstate", close);
+      if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
+    };
   }, []);
 
   useEffect(() => {
@@ -305,19 +319,66 @@ export function SiteHeader() {
               </div>
             ) : null}
             {!isCheckout && navLinks.length > 0 && (
-              <Dialog.Root open={open} onOpenChange={setOpen}>
+              <Dialog.Root
+                open={open}
+                onOpenChange={(nextOpen) => {
+                  if (nextOpen) {
+                    if (closeTimerRef.current) {
+                      window.clearTimeout(closeTimerRef.current);
+                      closeTimerRef.current = null;
+                    }
+                    if (menuButtonRef.current && typeof window !== "undefined") {
+                      const rect = menuButtonRef.current.getBoundingClientRect();
+                      const right = Math.max(
+                        12,
+                        Math.round(window.innerWidth - 12 - (rect.left + rect.width / 2)),
+                      );
+                      const top = Math.max(12, Math.round(rect.top + rect.height / 2 - 12));
+                      setMenuOrigin({ right, top });
+                    }
+                    setMenuClosing(false);
+                    setOpen(true);
+                    return;
+                  }
+                  if (!open || menuClosing) return;
+                  setMenuClosing(true);
+                  closeTimerRef.current = window.setTimeout(() => {
+                    setOpen(false);
+                    setMenuClosing(false);
+                    closeTimerRef.current = null;
+                  }, 260);
+                }}
+              >
                 <Dialog.Trigger asChild>
-                  <button className="icon-button mobile-menu-button" aria-label="Open navigation">
+                  <button
+                    ref={menuButtonRef}
+                    className="icon-button mobile-menu-button"
+                    aria-label="Open navigation"
+                  >
                     <List size={23} />
                   </button>
                 </Dialog.Trigger>
                 <Dialog.Portal>
-                  <Dialog.Overlay className="dialog-overlay" />
-                  <Dialog.Content className="mobile-menu">
+                  <Dialog.Overlay
+                    className={`dialog-overlay mobile-menu-overlay ${menuClosing ? "is-closing" : ""}`}
+                  />
+                  <Dialog.Content
+                    className={`mobile-menu ${menuClosing ? "is-closing" : ""}`}
+                    style={
+                      {
+                        "--menu-origin-right": `${menuOrigin.right}px`,
+                        "--menu-origin-top": `${menuOrigin.top}px`,
+                      } as React.CSSProperties
+                    }
+                  >
                     <div className="menu-heading">
-                      <Dialog.Title>Explore indianXtrade</Dialog.Title>
-                      <Dialog.Close className="icon-button" aria-label="Close navigation">
-                        <X size={22} />
+                      <Dialog.Title className="sr-only">Explore indianXtrade</Dialog.Title>
+                      <Brand compact />
+                      <Dialog.Close
+                        className="icon-button mobile-menu-close"
+                        aria-label="Close navigation"
+                      >
+                        <X size={19} />
                       </Dialog.Close>
                     </div>
                     <Dialog.Description className="sr-only">
@@ -330,17 +391,22 @@ export function SiteHeader() {
                             href={link.href}
                             aria-current={pathname === link.href ? "page" : undefined}
                           >
-                            {link.label}
-                            <ArrowUpRight size={21} />
+                            <span>{link.label}</span>
+                            <ArrowUpRight size={18} />
                           </Link>
                         </Dialog.Close>
                       ))}
                     </nav>
-                    <p>
-                      Learn the process.
-                      <br />
-                      Respect the risk.
-                    </p>
+                    <div className="mobile-menu-footer">
+                      {!signedIn && (
+                        <Dialog.Close asChild>
+                          <Link href="/login" className="button button-primary mobile-menu-cta">
+                            Sign in
+                          </Link>
+                        </Dialog.Close>
+                      )}
+                      <p className="mobile-menu-tagline">Learn the process. Respect the risk.</p>
+                    </div>
                   </Dialog.Content>
                 </Dialog.Portal>
               </Dialog.Root>
