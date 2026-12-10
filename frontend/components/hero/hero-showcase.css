@@ -363,6 +363,45 @@
   }
 }
 
+@media (max-width: 640px) {
+  .hero-story-act {
+    top: 20%;
+    font-size: clamp(32px, 9.5vw, 52px);
+  }
+
+  .hero-story-intro {
+    top: 50%;
+    font-size: clamp(28px, 8.2vw, 42px);
+  }
+
+  .hero-giant {
+    top: clamp(82px, 14svh, 128px);
+    font-size: clamp(2.45rem, 11.4vw, 4rem);
+    line-height: 1.02;
+  }
+
+  .hero-car {
+    bottom: clamp(72px, 11svh, 102px);
+    width: min(440px, 95vw);
+  }
+
+  .hero-copy-left {
+    bottom: max(18px, env(safe-area-inset-bottom, 18px));
+    gap: 12px;
+    padding: 6px 14px 6px 6px;
+  }
+
+  .hero-copy-left .button-primary {
+    min-height: 38px;
+    padding: 8px 16px;
+    font-size: 12.5px;
+  }
+
+  .hero-story-hint {
+    bottom: max(14px, env(safe-area-inset-bottom, 14px));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hero-story-intro {
     opacity: 0;

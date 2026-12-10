@@ -444,12 +444,20 @@ export function HeroShowcase({
         markerCtx.clearRect(0, 0, width, height);
       }
 
+      const isMobile = width < 640;
+      const visibleSlots = isMobile ? 38 : STORY_BARS;
       const leftPad = width < 480 ? 0.025 : 0.015;
       const rightEdge = width < 480 ? 0.97 : 0.96;
-      const candleW = Math.max(4, ((width * (rightEdge - leftPad)) / STORY_BARS) * 0.54);
+      const candleW = Math.max(
+        isMobile ? 5 : 4,
+        ((width * (rightEdge - leftPad)) / visibleSlots) * (isMobile ? 0.52 : 0.54),
+      );
       const toX = (slotIdx: number) =>
-        width * leftPad + width * (rightEdge - leftPad) * (slotIdx / (STORY_BARS - 1));
-      const toY = (v: number) => height * 0.9 - (v / 100) * height * 0.78;
+        width * leftPad + width * (rightEdge - leftPad) * (slotIdx / (visibleSlots - 1));
+      const toY = (v: number) =>
+        isMobile
+          ? height * 0.74 - (v / 100) * height * 0.46
+          : height * 0.9 - (v / 100) * height * 0.78;
 
       const isLiveMode = !reducedMotion && p >= 0.92;
       if (isLiveMode && !wasLive) {
@@ -475,12 +483,13 @@ export function HeroShowcase({
 
         const bgAlphaFactor = 1 - 0.68 * smoothstep(0.8, 0.92, p);
         const maxIdx = Math.min(STORY_BARS - 1, Math.floor(reveal));
+        const viewStart = isMobile ? Math.max(0, maxIdx - (visibleSlots - 2)) : 0;
         let activePrice = STORY_CANDLES[0].c;
         let activeColor = candleUp;
 
         ctx.save();
         ctx.globalAlpha = 0.92 * bgAlphaFactor;
-        for (let i = 0; i <= maxIdx; i += 1) {
+        for (let i = viewStart; i <= maxIdx; i += 1) {
           const bar = STORY_CANDLES[i];
           const isTip = i === maxIdx;
           const part = isTip ? clamp(reveal - i) : 1;
@@ -517,7 +526,7 @@ export function HeroShowcase({
           const col = curClose >= bar.o ? candleUp : candleDown;
 
           drawSharpCandle(
-            toX(i),
+            toX(i - viewStart),
             candleW,
             toY(bar.o),
             toY(curClose),
@@ -525,7 +534,7 @@ export function HeroShowcase({
             toY(curLow),
             col,
           );
-          if (i === maxIdx) {
+          if (isTip) {
             activePrice = curClose;
             activeColor = col;
           }
@@ -536,13 +545,13 @@ export function HeroShowcase({
 
         const mCtx = markerCtx ?? ctx;
         const isNarrow = width < 640;
-        const safeTop = isNarrow ? height * 0.47 : height * 0.43;
-        const safeBottom = height - (isNarrow ? 66 : 56);
+        const safeTop = isNarrow ? height * 0.34 : height * 0.43;
+        const safeBottom = height - (isNarrow ? 90 : 56);
 
         for (let mIdx = 0; mIdx < CHART_CALLOUTS.length; mIdx += 1) {
           const callout = CHART_CALLOUTS[mIdx];
           const i = Math.round(callout.t * (STORY_BARS - 1));
-          if (reveal < i || p < callout.minP) continue;
+          if (reveal < i || i < viewStart || p < callout.minP) continue;
 
           const pAppear = callout.minP > 0 ? clamp((p - callout.minP) / 0.045) : 1;
           const appear = clamp((reveal - i) / 2.2) * pAppear;
@@ -556,7 +565,7 @@ export function HeroShowcase({
           if (fadeOut <= 0.01) continue;
 
           const bar = STORY_CANDLES[i];
-          const x = toX(i);
+          const x = toX(i - viewStart);
           const candleRefY = callout.below ? toY(bar.l) : toY(bar.h);
           const anchorY = callout.below ? candleRefY + 6 : candleRefY - 6;
           const stem = isNarrow ? callout.mobileStem : callout.stem;
@@ -707,7 +716,7 @@ export function HeroShowcase({
       const secLeft = Math.max(0, Math.ceil((LIVE_CANDLE_MS - (elapsed % LIVE_CANDLE_MS)) / 1000));
       const countdown = `00:0${secLeft}`;
 
-      const slice = liveQueue.slice(-(STORY_BARS - 1));
+      const slice = liveQueue.slice(-(visibleSlots - 1));
 
       ctx.save();
       ctx.globalAlpha = 0.3;
