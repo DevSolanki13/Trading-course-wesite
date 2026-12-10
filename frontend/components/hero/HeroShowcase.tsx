@@ -35,6 +35,26 @@ const smoothstep = (edge0: number, edge1: number, x: number) => {
 const windowFade = (a: number, b: number, c: number, d: number, p: number) =>
   smoothstep(a, b, p) * (1 - smoothstep(c, d, p));
 
+const parseRgb = (color: string): [number, number, number] => {
+  const s = color.trim();
+  if (s.startsWith("#")) {
+    const hex = s.length === 4 ? `${s[1]}${s[1]}${s[2]}${s[2]}${s[3]}${s[3]}` : s.slice(1, 7);
+    const n = Number.parseInt(hex, 16);
+    if (!Number.isNaN(n)) return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  const match = s.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+  if (match) return [Number(match[1]), Number(match[2]), Number(match[3])];
+  return [59, 130, 246];
+};
+
+const mixColor = (from: string, to: string, t: number): string => {
+  if (t <= 0) return from;
+  if (t >= 1) return to;
+  const [r1, g1, b1] = parseRgb(from);
+  const [r2, g2, b2] = parseRgb(to);
+  return `rgb(${Math.round(r1 + (r2 - r1) * t)}, ${Math.round(g1 + (g2 - g1) * t)}, ${Math.round(b1 + (b2 - b1) * t)})`;
+};
+
 function buildStoryBars(): OhlcBar[] {
   let seed = 29;
   const rand = () => {
@@ -168,12 +188,6 @@ const TICK_STEPS = [
   0, -0.22, -0.36, -0.15, 0.16, 0.44, 0.31, 0.64, 0.95, 1.18, 0.86, 1.09, 0.92, 1.06, 0.98, 1.0,
 ];
 
-// Multi-wave real-market candle rhythm: pullbacks down, consolidations, and upward swings
-const LIVE_DELTAS = [
-  -3.4, -4.8, 1.9, -5.2, -3.6, 2.1, -4.1, 1.2, 3.8, 4.9, -2.3, 5.4, 4.2, -1.6, 3.9, -2.9, -5.1,
-  -3.4, 2.2, -4.6, -2.8, 3.1, 5.2, 4.4, -2.1, 4.7, 3.8, -1.9, 4.3, -3.2, -4.4, 2.6,
-];
-
 export function HeroShowcase({
   children,
   className = "",
@@ -289,9 +303,30 @@ export function HeroShowcase({
     let liveActiveDelta = STORY_CANDLES[STORY_BARS - 1].c - STORY_CANDLES[STORY_BARS - 2].c;
     let liveActiveHigh = liveActiveOpen;
     let liveActiveLow = liveActiveOpen;
+    let liveTrendDir: 1 | -1 = -1;
+    let liveTargetLevel = 20;
+    let liveRegimeLeft = 22;
     let liveStartMs = 0;
     let liveLastCycle = 0;
     let wasLive = false;
+
+    const pickNextLiveDelta = (price: number) => {
+      const hitTarget =
+        (liveTrendDir === -1 && price <= liveTargetLevel) ||
+        (liveTrendDir === 1 && price >= liveTargetLevel);
+      if (hitTarget || liveRegimeLeft <= 0) {
+        liveTrendDir = liveTrendDir === 1 ? -1 : 1;
+        liveTargetLevel = liveTrendDir === -1 ? 14 + Math.random() * 18 : 68 + Math.random() * 22;
+        liveRegimeLeft = 18 + Math.floor(Math.random() * 10);
+      } else {
+        liveRegimeLeft -= 1;
+      }
+
+      const isPullback = Math.random() < 0.28;
+      const mag = isPullback ? 1.8 + Math.random() * 3.0 : 4.2 + Math.random() * 5.6;
+      const dir = isPullback ? -liveTrendDir : liveTrendDir;
+      return dir * mag;
+    };
 
     const getPalette = () => {
       const styles = window.getComputedStyle(stage);
@@ -305,10 +340,12 @@ export function HeroShowcase({
       const profitTag = down;
       const profitText = isLight ? "#ea580c" : "#fb923c";
       const bear = isLight ? "#dc2626" : "#ef4444";
+      const storyUp = isLight ? "#059669" : "#10b981";
       const lossText = isLight ? "#dc2626" : "#f87171";
       const pillBg = isLight ? "#ffffff" : "#16191e";
       return {
         up,
+        storyUp,
         buyTag,
         buyText,
         profitTag,
@@ -394,8 +431,11 @@ export function HeroShowcase({
 
     const drawCandles = (p: number, now: number) => {
       if (!ctx) return;
-      const { up, buyTag, buyText, profitTag, profitText, down, bear, lossText, pillBg } =
+      const { up, storyUp, buyTag, buyText, profitTag, profitText, down, bear, lossText, pillBg } =
         getPalette();
+      const brandMix = reducedMotion ? 1 : smoothstep(0.78, 0.92, p);
+      const candleUp = mixColor(storyUp, up, brandMix);
+      const candleDown = mixColor(bear, down, brandMix);
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
@@ -424,6 +464,9 @@ export function HeroShowcase({
         liveActiveDelta = STORY_CANDLES[STORY_BARS - 1].c - STORY_CANDLES[STORY_BARS - 2].c;
         liveActiveHigh = liveActiveOpen;
         liveActiveLow = liveActiveOpen;
+        liveTrendDir = -1;
+        liveTargetLevel = 20;
+        liveRegimeLeft = 22;
       }
 
       if (!isLiveMode) {
@@ -433,7 +476,7 @@ export function HeroShowcase({
         const bgAlphaFactor = 1 - 0.68 * smoothstep(0.8, 0.92, p);
         const maxIdx = Math.min(STORY_BARS - 1, Math.floor(reveal));
         let activePrice = STORY_CANDLES[0].c;
-        let activeColor = up;
+        let activeColor = candleUp;
 
         ctx.save();
         ctx.globalAlpha = 0.92 * bgAlphaFactor;
@@ -471,7 +514,7 @@ export function HeroShowcase({
               curLow = bar.l;
             }
           }
-          const col = curClose >= bar.o ? up : bar.bear ? bear : down;
+          const col = curClose >= bar.o ? candleUp : candleDown;
 
           drawSharpCandle(
             toX(i),
@@ -633,7 +676,7 @@ export function HeroShowcase({
       const phase = (elapsed % LIVE_CANDLE_MS) / LIVE_CANDLE_MS;
 
       while (cycle > liveLastCycle) {
-        const finalClose = clamp(liveActiveOpen + liveActiveDelta, 44, 97);
+        const finalClose = clamp(liveActiveOpen + liveActiveDelta, 12, 93);
         liveQueue.push({
           o: liveActiveOpen,
           c: finalClose,
@@ -644,8 +687,7 @@ export function HeroShowcase({
 
         liveActiveOpen = finalClose;
         liveStepIdx += 1;
-        const meanPull = liveActiveOpen > 90 ? -2.8 : liveActiveOpen < 58 ? 2.8 : 0;
-        liveActiveDelta = LIVE_DELTAS[liveStepIdx % LIVE_DELTAS.length] + meanPull;
+        liveActiveDelta = pickNextLiveDelta(liveActiveOpen);
         liveActiveHigh = liveActiveOpen;
         liveActiveLow = liveActiveOpen;
         liveLastCycle += 1;
@@ -659,7 +701,7 @@ export function HeroShowcase({
         TICK_STEPS[tickSlot] + (TICK_STEPS[tickNext] - TICK_STEPS[tickSlot]) * tickFrac;
       const wickJitter =
         ((liveStepIdx * 7 + tickSlot * 3) % 5 === 0 ? -0.45 : 0.32) * (1 - phase * 0.4);
-      const liveClose = clamp(liveActiveOpen + liveActiveDelta * tickVal + wickJitter, 40, 98);
+      const liveClose = clamp(liveActiveOpen + liveActiveDelta * tickVal + wickJitter, 10, 95);
       liveActiveHigh = Math.max(liveActiveHigh, liveActiveOpen, liveClose);
       liveActiveLow = Math.min(liveActiveLow, liveActiveOpen, liveClose);
       const secLeft = Math.max(0, Math.ceil((LIVE_CANDLE_MS - (elapsed % LIVE_CANDLE_MS)) / 1000));
@@ -678,13 +720,13 @@ export function HeroShowcase({
           toY(b.c),
           toY(b.h),
           toY(b.l),
-          b.c >= b.o ? up : b.bear ? bear : down,
+          b.c >= b.o ? candleUp : candleDown,
         );
       }
 
       const activeX = toX(slice.length);
       const activeY = toY(liveClose);
-      const activeColor = liveClose >= liveActiveOpen ? up : down;
+      const activeColor = liveClose >= liveActiveOpen ? candleUp : candleDown;
 
       drawSharpCandle(
         activeX,

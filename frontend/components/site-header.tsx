@@ -179,6 +179,14 @@ export function SiteHeader() {
       <a className="skip-link" href="#main-content">
         Skip to content
       </a>
+      {isLanding && (
+        <div
+          className={`hero-floating-theme-wrap ${heroIntroDone ? "is-hidden" : ""}`}
+          aria-hidden={heroIntroDone}
+        >
+          <ThemeToggle className="icon-button theme-toggle hero-floating-theme-toggle" size={18} />
+        </div>
+      )}
       <header
         className={`site-header ${isLanding ? "site-header-landing" : ""} ${isCheckout ? "site-header-checkout" : ""} ${scrolled ? "is-scrolled" : ""} ${heroIntroDone ? "is-ready" : ""}`}
       >
