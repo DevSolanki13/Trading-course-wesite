@@ -55,7 +55,7 @@ const nextConfig: NextConfig = {
           {
             key: "Permissions-Policy",
             value:
-              'camera=(), microphone=(), geolocation=(), display-capture=(), picture-in-picture=(), encrypted-media=(self "https://player.vdocipher.com"), fullscreen=(self "https://player.vdocipher.com")',
+              'camera=(), microphone=(), geolocation=(), display-capture=(), picture-in-picture=(self "https://iframe.mediadelivery.net"), encrypted-media=(self "https://player.vdocipher.com" "https://iframe.mediadelivery.net"), fullscreen=(self "https://player.vdocipher.com" "https://iframe.mediadelivery.net")',
           },
         ],
       },

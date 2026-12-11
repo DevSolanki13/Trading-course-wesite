@@ -16,6 +16,26 @@ export type AdminLesson = {
   lesson_resources: { id: string; title: string; content: string; position: number }[];
 };
 export type AdminModule = { id: string; title: string; position: number; lessons: AdminLesson[] };
+export type AdminCourseVideoItem = {
+  lessonId: string;
+  lessonTitle: string;
+  moduleTitle: string;
+  published: boolean;
+  videoId: string;
+  provider: "bunny" | "vdocipher" | null;
+  status: string;
+  duration: number;
+};
+
+export type AdminCourseVideoSummary = {
+  total: number;
+  ready: number;
+  processing: number;
+  failed: number;
+  missing: number;
+  items: AdminCourseVideoItem[];
+};
+
 export type AdminCourse = {
   id: string;
   slug: string;
@@ -37,6 +57,7 @@ export type AdminCourse = {
   updated_at: string;
   created_at?: string;
   modules: AdminModule[];
+  videoSummary?: AdminCourseVideoSummary;
 };
 export type StudentRow = {
   id: string;

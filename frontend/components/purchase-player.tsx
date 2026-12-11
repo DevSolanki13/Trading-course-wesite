@@ -390,8 +390,24 @@ export function PurchasePlayer({
             ref={playerContainerRef}
             className={`vlp-player-container ${isPlaying ? "is-playing" : ""}`}
           >
-            {/* DRM / VdoCipher Player */}
-            {lesson.vdoCipher ? (
+            {/* Bunny Stream Player */}
+            {lesson.bunny?.embedUrl ? (
+              <iframe
+                title={lesson.title}
+                src={lesson.bunny.embedUrl}
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  left: 0,
+                  width: "100%",
+                  height: "100%",
+                  border: 0,
+                }}
+                allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+                allowFullScreen
+                referrerPolicy="strict-origin-when-cross-origin"
+              />
+            ) : lesson.vdoCipher ? (
               <>
                 <iframe
                   ref={vdoIframeRef}
