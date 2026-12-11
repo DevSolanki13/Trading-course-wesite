@@ -208,7 +208,7 @@ describe("LessonEditor mid-upload cancellation and CourseEditor module deletion"
     fireEvent.click(screen.getByRole("tab", { name: /upload video/i }));
     fireEvent.click(screen.getByRole("button", { name: /delete existing video/i }));
     await waitFor(() => {
-      const videoIdInput = screen.getByLabelText(/vdocipher video id/i) as HTMLInputElement;
+      const videoIdInput = screen.getByLabelText(/bunny\.net video id/i) as HTMLInputElement;
       expect(videoIdInput.value).toBe("");
     });
 
@@ -231,7 +231,7 @@ describe("LessonEditor mid-upload cancellation and CourseEditor module deletion"
       );
     });
 
-    const videoIdInput = screen.getByLabelText(/vdocipher video id/i) as HTMLInputElement;
+    const videoIdInput = screen.getByLabelText(/bunny\.net video id/i) as HTMLInputElement;
     expect(videoIdInput.value).toBe("");
   });
 

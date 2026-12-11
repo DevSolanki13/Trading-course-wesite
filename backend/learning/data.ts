@@ -72,7 +72,7 @@ export function courseView(row: Row, account: LearningAccount | null): CourseVie
       id: m.id,
       title: m.title,
       lessons: m.lessons
-        .filter((l) => l.published)
+        .filter((l) => l.published && l.duration_seconds > 0)
         .sort((a, b) => a.position - b.position)
         .map((l) => {
           const p = account?.progress.find((p) => p.lesson_id === l.id);

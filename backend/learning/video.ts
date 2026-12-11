@@ -2,6 +2,8 @@ import "server-only";
 import { requireEnv } from "../config/env";
 import { AuthError } from "../auth/http";
 import { appOrigin } from "../auth/http";
+import { bunnyConfigured, bunnyPlaybackEmbed, isBunnyVideoId } from "../video/bunny";
+
 export async function playbackCredentials(
   videoId: string,
   watermark: string,
@@ -9,6 +11,16 @@ export async function playbackCredentials(
 ) {
   if (!/^[a-zA-Z0-9_-]{8,128}$/.test(videoId))
     throw new AuthError(503, "This lesson video is not configured.");
+  if (isBunnyVideoId(videoId)) {
+    if (!bunnyConfigured()) {
+      throw new AuthError(
+        503,
+        "Protected playback is temporarily unavailable. Please retry.",
+        "VIDEO_UNAVAILABLE",
+      );
+    }
+    return { bunny: { embedUrl: bunnyPlaybackEmbed(videoId, accessExpiresAt) } };
+  }
   try {
     const response = await fetch(
       `https://dev.vdocipher.com/api/videos/${encodeURIComponent(videoId)}/otp`,

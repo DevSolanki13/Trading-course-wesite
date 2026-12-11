@@ -85,11 +85,11 @@ export const legalPages = {
       },
       {
         title: "Service providers",
-        body: "Accounts and course records are hosted on our self-managed PostgreSQL database. Course payments are processed via UPI or Razorpay; transactional emails are delivered via Resend or configured SMTP; Google OAuth is used for optional Google sign-in; and VdoCipher streams protected course videos.",
+        body: "Accounts and course records are hosted on our self-managed PostgreSQL database. Course payments are processed via UPI or Razorpay; transactional emails are delivered via Resend or configured SMTP; Google OAuth is used for optional Google sign-in; and Bunny.net streams protected course videos.",
       },
       {
         title: "Video protection",
-        body: "When an authenticated learner watches a lesson, their account email is sent to VdoCipher to display a moving personalised watermark. Guests viewing free preview lessons receive a public-preview watermark. VdoCipher processes the browser and playback metadata required for protected streaming.",
+        body: "When an authenticated learner watches a lesson, signed time-limited playback tokens are issued through Bunny.net to protect course videos against unauthorized sharing. Guests viewing free preview lessons receive a scoped preview stream. Bunny.net processes the browser and playback metadata required for protected streaming.",
       },
       {
         title: "Your choices and contact",

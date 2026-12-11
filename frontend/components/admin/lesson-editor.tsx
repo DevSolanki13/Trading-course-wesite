@@ -219,6 +219,7 @@ export function LessonEditor({
   const [processingSeconds, setProcessingSeconds] = useState(0);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [videoMode, setVideoMode] = useState<"upload" | "id">("upload");
+  const [provider, setProvider] = useState<"bunny" | "vdocipher">("bunny");
   const [dragging, setDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const videoIdInputRef = useRef<HTMLInputElement | null>(null);
@@ -237,7 +238,7 @@ export function LessonEditor({
   const onLessonPreviewChangeRef = useRef(onLessonPreviewChange);
   const onRegisterLessonSaveRef = useRef(onRegisterLessonSave);
   const hasUnsavedChangesRef = useRef<() => boolean>(() => false);
-  const videoPending = uploading || processing;
+  const videoPending = uploading;
 
   useEffect(() => {
     onVideoBusyChangeRef.current = onVideoBusyChange;
@@ -362,17 +363,17 @@ export function LessonEditor({
         if (normalized === "ready") {
           setProcessing(false);
           pollTimerRef.current = null;
-          toast.success("Video processed and ready in VdoCipher.");
+          toast.success("Video processed and ready in Bunny.net.");
           return;
         }
         if (normalized.includes("fail") || normalized.includes("error")) {
           setProcessing(false);
           pollTimerRef.current = null;
-          setError(`VdoCipher processing failed (${d.status}).`);
+          setError(`Bunny.net processing failed (${d.status}).`);
           return;
         }
       } catch {
-        // Keep polling briefly while VdoCipher indexes the newly uploaded video.
+        // Keep polling briefly while Bunny.net indexes the newly uploaded video.
       }
       pollTimerRef.current = window.setTimeout(() => {
         void poll();
@@ -407,18 +408,18 @@ export function LessonEditor({
           pollTimerRef.current = null;
         }
         setProcessing(false);
-        toast.success("Video uploaded and ready in VdoCipher.");
+        toast.success("Video uploaded and ready in Bunny.net.");
       } else if (normalized.includes("fail") || normalized.includes("error")) {
         if (pollTimerRef.current !== null) {
           window.clearTimeout(pollTimerRef.current);
           pollTimerRef.current = null;
         }
         setProcessing(false);
-        const msg = `VdoCipher processing failed (${d.status}).`;
+        const msg = `Bunny.net processing failed (${d.status}).`;
         setError(msg);
         toast.error(msg);
       } else {
-        toast.info(`Video status: ${d.status || "Queued"} — still processing in VdoCipher.`);
+        toast.info(`Video status: ${d.status || "Queued"} — still processing in Bunny.net.`);
       }
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Video status unavailable.";
@@ -524,7 +525,7 @@ export function LessonEditor({
     if (!videoId) return;
     if (
       !window.confirm(
-        "Delete the existing video from this lesson and VdoCipher? You can upload a new video afterwards.",
+        "Delete the existing video from this lesson and Bunny.net? You can upload a new video afterwards.",
       )
     ) {
       return;
@@ -556,7 +557,7 @@ export function LessonEditor({
       try {
         await adminApi("video-delete", { videoId: targetVideoId });
       } catch {
-        // Ignore if shared by another lesson or already deleted on VdoCipher.
+        // Ignore if shared by another lesson or already deleted on Bunny.net.
       }
       activeCandidateIdRef.current = "";
       preUploadRef.current = { videoId: "", status: "", duration: 0 };
@@ -602,57 +603,159 @@ export function LessonEditor({
     if (meta.frameDataUrl) setFrameUrl(meta.frameDataUrl);
     try {
       const d = await adminApi<{
+        provider?: "bunny" | "vdocipher";
         videoId: string;
         uploadLink: string;
-        fields: Record<string, string>;
-      }>("video-upload", { title: file.name.slice(0, 180) });
+        fields?: Record<string, string>;
+        libraryId?: string;
+        expirationTime?: number;
+        signature?: string;
+      }>("video-upload", { title: file.name.slice(0, 180), provider });
       if (uploadCancelledRef.current) {
         void adminApi("video-delete", { videoId: d.videoId }).catch(() => {});
         return;
       }
       activeCandidateIdRef.current = d.videoId;
       setVideoId(d.videoId);
-      const form = new FormData();
-      for (const [k, v] of Object.entries(d.fields)) form.append(k, v);
-      if (!("success_action_status" in d.fields)) form.append("success_action_status", "201");
-      if (!("success_action_redirect" in d.fields)) form.append("success_action_redirect", "");
-      form.append("file", file);
-      await new Promise<void>((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        xhrRef.current = xhr;
-        xhr.open("POST", d.uploadLink);
-        xhr.upload.onprogress = (e) => {
-          if (e.lengthComputable) setUploadProgress(Math.round((e.loaded / e.total) * 100));
-        };
-        xhr.onload = () => {
-          xhrRef.current = null;
-          if (xhr.status >= 200 && xhr.status < 300) {
-            resolve();
-            return;
+      if (d.provider === "bunny" && d.libraryId && d.signature && d.expirationTime) {
+        const encodeMeta = (value: string) => {
+          const bytes = new TextEncoder().encode(value);
+          let bin = "";
+          for (let idx = 0; idx < bytes.length; idx += 1) {
+            bin += String.fromCharCode(bytes[idx]);
           }
-          const s3Match = xhr.responseText.match(/<Message>([^<]+)<\/Message>/i);
-          const detail = s3Match?.[1]?.trim();
-          reject(
-            new Error(
-              detail
-                ? `Video upload failed (${xhr.status}: ${detail}).`
-                : `Video upload failed (${xhr.status}). Retry or upload through VdoCipher's dashboard.`,
-            ),
+          return btoa(bin);
+        };
+        const tusHeaders = {
+          "Tus-Resumable": "1.0.0",
+          AuthorizationSignature: d.signature,
+          AuthorizationExpire: String(d.expirationTime),
+          VideoId: d.videoId,
+          LibraryId: d.libraryId,
+        };
+        const uploadUrl = await new Promise<string>((resolve, reject) => {
+          const xhr = new XMLHttpRequest();
+          xhrRef.current = xhr;
+          xhr.open("POST", d.uploadLink);
+          for (const [k, v] of Object.entries(tusHeaders)) xhr.setRequestHeader(k, v);
+          xhr.setRequestHeader("Upload-Length", String(file.size));
+          xhr.setRequestHeader(
+            "Upload-Metadata",
+            `title ${encodeMeta(file.name.slice(0, 180))},filetype ${encodeMeta(file.type || "video/mp4")}`,
           );
-        };
-        xhr.onerror = () => {
-          xhrRef.current = null;
-          reject(new Error("The upload connection failed."));
-        };
-        xhr.onabort = () => {
-          xhrRef.current = null;
-          reject(new DOMException("Upload cancelled", "AbortError"));
-        };
-        xhr.send(form);
-      });
+          xhr.onload = () => {
+            xhrRef.current = null;
+            if (xhr.status >= 200 && xhr.status < 300) {
+              const loc = xhr.getResponseHeader("Location")?.trim();
+              try {
+                resolve(loc ? new URL(loc, d.uploadLink).toString() : d.uploadLink);
+              } catch {
+                resolve(d.uploadLink);
+              }
+              return;
+            }
+            reject(new Error(`Bunny upload init failed (${xhr.status}).`));
+          };
+          xhr.onerror = () => {
+            xhrRef.current = null;
+            reject(new Error("The upload connection failed."));
+          };
+          xhr.onabort = () => {
+            xhrRef.current = null;
+            reject(new DOMException("Upload cancelled", "AbortError"));
+          };
+          xhr.send();
+        });
+        const chunkSize = 32 * 1024 * 1024;
+        let offset = 0;
+        while (offset < file.size) {
+          if (uploadCancelledRef.current) {
+            throw new DOMException("Upload cancelled", "AbortError");
+          }
+          const end = Math.min(offset + chunkSize, file.size);
+          const chunk = file.slice(offset, end);
+          const baseOffset = offset;
+          offset = await new Promise<number>((resolve, reject) => {
+            const xhr = new XMLHttpRequest();
+            xhrRef.current = xhr;
+            xhr.open("PATCH", uploadUrl);
+            for (const [k, v] of Object.entries(tusHeaders)) xhr.setRequestHeader(k, v);
+            xhr.setRequestHeader("Upload-Offset", String(baseOffset));
+            xhr.setRequestHeader("Content-Type", "application/offset+octet-stream");
+            xhr.upload.onprogress = (e) => {
+              if (e.lengthComputable && file.size > 0) {
+                setUploadProgress(
+                  Math.min(100, Math.round(((baseOffset + e.loaded) / file.size) * 100)),
+                );
+              }
+            };
+            xhr.onload = () => {
+              xhrRef.current = null;
+              if (xhr.status >= 200 && xhr.status < 300) {
+                const nextOffset = Number(xhr.getResponseHeader("Upload-Offset"));
+                resolve(Number.isFinite(nextOffset) && nextOffset > baseOffset ? nextOffset : end);
+                return;
+              }
+              reject(new Error(`Bunny video upload failed (${xhr.status}).`));
+            };
+            xhr.onerror = () => {
+              xhrRef.current = null;
+              reject(new Error("The upload connection failed."));
+            };
+            xhr.onabort = () => {
+              xhrRef.current = null;
+              reject(new DOMException("Upload cancelled", "AbortError"));
+            };
+            xhr.send(chunk);
+          });
+        }
+      } else {
+        const fields = d.fields ?? {};
+        const form = new FormData();
+        for (const [k, v] of Object.entries(fields)) form.append(k, v);
+        if (!("success_action_status" in fields)) form.append("success_action_status", "201");
+        if (!("success_action_redirect" in fields)) form.append("success_action_redirect", "");
+        form.append("file", file);
+        await new Promise<void>((resolve, reject) => {
+          const xhr = new XMLHttpRequest();
+          xhrRef.current = xhr;
+          xhr.open("POST", d.uploadLink);
+          xhr.upload.onprogress = (e) => {
+            if (e.lengthComputable) setUploadProgress(Math.round((e.loaded / e.total) * 100));
+          };
+          xhr.onload = () => {
+            xhrRef.current = null;
+            if (xhr.status >= 200 && xhr.status < 300) {
+              resolve();
+              return;
+            }
+            const s3Match = xhr.responseText.match(/<Message>([^<]+)<\/Message>/i);
+            const detail = s3Match?.[1]?.trim();
+            reject(
+              new Error(
+                detail
+                  ? `Video upload failed (${xhr.status}: ${detail}).`
+                  : `Video upload failed (${xhr.status}). Retry or upload through Bunny.net's dashboard.`,
+              ),
+            );
+          };
+          xhr.onerror = () => {
+            xhrRef.current = null;
+            reject(new Error("The upload connection failed."));
+          };
+          xhr.onabort = () => {
+            xhrRef.current = null;
+            reject(new DOMException("Upload cancelled", "AbortError"));
+          };
+          xhr.send(form);
+        });
+      }
       if (uploadCancelledRef.current) return;
       setStatus("Queued");
       setUploading(false);
+      toast.success(
+        "Upload complete! You can save and publish now — it will go live automatically once processing finishes.",
+      );
       startProcessingPoll(d.videoId);
     } catch (e) {
       if (uploadCancelledRef.current || (e instanceof DOMException && e.name === "AbortError")) {
@@ -746,7 +849,7 @@ export function LessonEditor({
               <div>
                 <strong>
                   {status.toLowerCase() === "ready"
-                    ? "Video ready in VdoCipher"
+                    ? "Video ready in Bunny.net"
                     : `Video attached (${status || "Pending verification"})`}
                 </strong>
                 <small>
@@ -782,152 +885,173 @@ export function LessonEditor({
           </button>
         </div>
         {videoMode === "upload" && (
-          <div
-            className={`admin-upload-zone ${dragging ? "is-dragging" : ""} ${videoPending ? "is-busy" : ""}`}
-            role="button"
-            tabIndex={videoPending || hasExistingVideo ? -1 : 0}
-            aria-label="Drag a video here or browse files to upload to VdoCipher"
-            onClick={() => {
-              if (!videoPending && !hasExistingVideo) fileInputRef.current?.click();
-            }}
-            onKeyDown={(e) => {
-              if (!videoPending && !hasExistingVideo && (e.key === "Enter" || e.key === " ")) {
-                e.preventDefault();
-                fileInputRef.current?.click();
-              }
-            }}
-            onDragEnter={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              if (!videoPending && !hasExistingVideo) setDragging(true);
-            }}
-            onDragOver={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              if (!videoPending && !hasExistingVideo) setDragging(true);
-            }}
-            onDragLeave={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              setDragging(false);
-            }}
-            onDrop={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              setDragging(false);
-              if (videoPending) return;
-              if (hasExistingVideo) {
-                toast.error("Delete the existing video first before uploading a new one.");
-                return;
-              }
-              const droppedFile = e.dataTransfer.files?.[0];
-              void upload(droppedFile);
-            }}
-          >
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="video/*"
-              disabled={videoPending || hasExistingVideo}
-              className="sr-only"
-              onChange={(e) => {
-                const selectedFile = e.target.files?.[0];
-                void upload(selectedFile);
-                e.target.value = "";
+          <>
+            <div className="admin-provider-toggle" role="group" aria-label="Video upload provider">
+              <span className="admin-provider-label">Upload provider:</span>
+              <button
+                type="button"
+                className={provider === "bunny" ? "is-active" : ""}
+                disabled={uploading || hasExistingVideo}
+                onClick={() => setProvider("bunny")}
+              >
+                Bunny.net
+              </button>
+              <button
+                type="button"
+                className={provider === "vdocipher" ? "is-active" : ""}
+                disabled={uploading || hasExistingVideo}
+                onClick={() => setProvider("vdocipher")}
+              >
+                VdoCipher
+              </button>
+            </div>
+            <div
+              className={`admin-upload-zone ${dragging ? "is-dragging" : ""} ${videoPending ? "is-busy" : ""}`}
+              role="button"
+              tabIndex={videoPending || hasExistingVideo ? -1 : 0}
+              aria-label="Drag a video here or browse files to upload to Bunny.net"
+              onClick={() => {
+                if (!videoPending && !hasExistingVideo) fileInputRef.current?.click();
               }}
-            />
-            {videoPending ? (
-              <CircleNotch size={28} className="auth-spinner" />
-            ) : status.toLowerCase() === "ready" && videoId ? (
-              <svg
-                className="admin-upload-tick"
-                viewBox="0 0 36 36"
-                width="36"
-                height="36"
-                aria-hidden="true"
-              >
-                <circle className="admin-upload-tick-circle" cx="18" cy="18" r="16" fill="none" />
-                <path
-                  className="admin-upload-tick-check"
-                  fill="none"
-                  d="M11 18.5l4.8 4.8L25 13.5"
-                />
-              </svg>
-            ) : (
-              <UploadSimple size={28} />
-            )}
-            <strong>
+              onKeyDown={(e) => {
+                if (!videoPending && !hasExistingVideo && (e.key === "Enter" || e.key === " ")) {
+                  e.preventDefault();
+                  fileInputRef.current?.click();
+                }
+              }}
+              onDragEnter={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (!videoPending && !hasExistingVideo) setDragging(true);
+              }}
+              onDragOver={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (!videoPending && !hasExistingVideo) setDragging(true);
+              }}
+              onDragLeave={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setDragging(false);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setDragging(false);
+                if (videoPending) return;
+                if (hasExistingVideo) {
+                  toast.error("Delete the existing video first before uploading a new one.");
+                  return;
+                }
+                const droppedFile = e.dataTransfer.files?.[0];
+                void upload(droppedFile);
+              }}
+            >
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="video/*"
+                disabled={videoPending || hasExistingVideo}
+                className="sr-only"
+                onChange={(e) => {
+                  const selectedFile = e.target.files?.[0];
+                  void upload(selectedFile);
+                  e.target.value = "";
+                }}
+              />
               {uploading ? (
-                uploadProgress > 0 ? (
-                  `Step 1/2: Uploading file… ${uploadProgress}%`
-                ) : (
-                  "Step 1/2: Preparing video upload…"
-                )
-              ) : processing ? (
-                `Step 2/2: Processing in VdoCipher… (${status || "Queued"})`
+                <CircleNotch size={28} className="auth-spinner" />
               ) : status.toLowerCase() === "ready" && videoId ? (
-                "Video ready in VdoCipher — ready to save"
-              ) : hasExistingVideo ? (
-                "Video attached to this lesson"
+                <svg
+                  className="admin-upload-tick"
+                  viewBox="0 0 36 36"
+                  width="36"
+                  height="36"
+                  aria-hidden="true"
+                >
+                  <circle className="admin-upload-tick-circle" cx="18" cy="18" r="16" fill="none" />
+                  <path
+                    className="admin-upload-tick-check"
+                    fill="none"
+                    d="M11 18.5l4.8 4.8L25 13.5"
+                  />
+                </svg>
               ) : (
-                <>
-                  Drag a video here, or <span>browse files</span>
-                </>
+                <UploadSimple size={28} />
               )}
-            </strong>
-            {uploading && (
-              <div className="admin-upload-progress" aria-hidden="true">
-                <div
-                  className="admin-upload-progress-fill"
-                  style={{ width: `${uploadProgress}%` }}
-                />
-              </div>
-            )}
-            {processing && (
-              <div className="admin-upload-progress is-indeterminate" aria-hidden="true">
-                <div className="admin-upload-progress-fill" />
-              </div>
-            )}
-            {videoPending && (
-              <button
-                type="button"
-                className="button button-secondary admin-upload-cancel-btn"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  void cancelUpload();
-                }}
-              >
-                {uploading ? "Cancel upload" : "Cancel processing"}
-              </button>
-            )}
-            {hasExistingVideo && (
-              <button
-                type="button"
-                className="button button-secondary admin-upload-cancel-btn"
-                disabled={busy}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  void deleteExistingVideo();
-                }}
-              >
-                Delete existing video
-              </button>
-            )}
-            <small>
-              {uploading
-                ? "Uploading file to VdoCipher storage. Processing begins automatically at 100%."
-                : processing
-                  ? `Live status: ${status || "Queued"} · ${processingSeconds}s elapsed — waiting before saving lesson or module.`
-                  : hasExistingVideo
-                    ? "Only 1 video per lesson. Delete the existing video first to upload a new one."
-                    : "Video uploads directly to VdoCipher for DRM & watermarked playback."}
-            </small>
-          </div>
+              <strong>
+                {uploading ? (
+                  uploadProgress > 0 ? (
+                    `Step 1/2: Uploading file… ${uploadProgress}%`
+                  ) : (
+                    "Step 1/2: Preparing video upload…"
+                  )
+                ) : processing ? (
+                  `Step 2/2: Processing in Bunny.net… (${status || "Queued"})`
+                ) : status.toLowerCase() === "ready" && videoId ? (
+                  "Video ready in Bunny.net — ready to save"
+                ) : hasExistingVideo ? (
+                  "Video attached to this lesson"
+                ) : (
+                  <>
+                    Drag a video here, or <span>browse files</span>
+                  </>
+                )}
+              </strong>
+              {uploading && (
+                <div className="admin-upload-progress" aria-hidden="true">
+                  <div
+                    className="admin-upload-progress-fill"
+                    style={{ width: `${uploadProgress}%` }}
+                  />
+                </div>
+              )}
+              {processing && (
+                <div className="admin-upload-progress is-indeterminate" aria-hidden="true">
+                  <div className="admin-upload-progress-fill" />
+                </div>
+              )}
+              {(uploading || processing) && (
+                <button
+                  type="button"
+                  className="button button-secondary admin-upload-cancel-btn"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void cancelUpload();
+                  }}
+                >
+                  {uploading ? "Cancel upload" : "Cancel processing"}
+                </button>
+              )}
+              {hasExistingVideo && (
+                <button
+                  type="button"
+                  className="button button-secondary admin-upload-cancel-btn"
+                  disabled={busy}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void deleteExistingVideo();
+                  }}
+                >
+                  Delete existing video
+                </button>
+              )}
+              <small>
+                {uploading
+                  ? `Uploading file to ${provider === "bunny" ? "Bunny.net" : "VdoCipher"} storage. You can save immediately once upload hits 100%.`
+                  : processing
+                    ? `Live status: ${status || "Queued"} · ${processingSeconds}s elapsed — you can save & publish now; it goes live automatically once ready.`
+                    : hasExistingVideo
+                      ? "Only 1 video per lesson. Delete the existing video first to upload a new one."
+                      : `Video uploads directly to ${provider === "bunny" ? "Bunny.net" : "VdoCipher"} for protected adaptive streaming.`}
+              </small>
+            </div>
+          </>
         )}
       </div>
       <div className="admin-form-grid">
         <label>
-          VdoCipher video ID
+          Bunny.net video ID
           <input
             ref={videoIdInputRef}
             value={videoId}
@@ -986,8 +1110,10 @@ export function LessonEditor({
       )}
       {status && (
         <p className="admin-help">
-          Provider: {status} · {duration} seconds. A lesson can publish only after the provider
-          confirms it is ready.
+          Status: {status} · {duration} seconds.{" "}
+          {status.toLowerCase() === "ready"
+            ? "Video is ready for students."
+            : "You can save and publish this lesson now — it stays hidden from students and goes live automatically once processing finishes."}
         </p>
       )}
       {error && (
@@ -1072,11 +1198,11 @@ export function LessonEditor({
         be replaced; add a new lesson instead. Unpublish a course before removing its final
         published lesson.
       </p>
-      <button className="button button-primary" disabled={pending || busy || videoPending}>
+      <button className="button button-primary" disabled={pending || busy || uploading}>
         {uploading
           ? `Uploading video (${uploadProgress}%)…`
           : processing
-            ? `Processing in VdoCipher (${status || "Queued"})…`
+            ? `Save lesson (${status || "Processing"} in background)`
             : "Save lesson"}
       </button>
     </form>

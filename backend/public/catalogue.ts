@@ -185,7 +185,7 @@ async function loadPublicCatalog() {
       .map((m) => ({
         title: m.title,
         lessons: m.lessons
-          .filter((l) => l.published)
+          .filter((l) => l.published && l.duration_seconds > 0)
           .sort((a, b) => a.position - b.position)
           .map((l) => ({
             title: l.title,
@@ -197,7 +197,7 @@ async function loadPublicCatalog() {
     const lessons = modules.flatMap((m) => m.lessons);
     const seconds = [...raw.modules]
       .flatMap((m) => m.lessons)
-      .filter((l) => l.published)
+      .filter((l) => l.published && l.duration_seconds > 0)
       .reduce((n, l) => n + l.duration_seconds, 0);
     return {
       id: raw.id,

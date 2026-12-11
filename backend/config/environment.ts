@@ -36,8 +36,15 @@ export function isHttpsUrl(value: string | undefined): boolean {
 }
 
 export function checkConfiguration(service: Service, env: Environment): ConfigurationCheck {
-  const missing: string[] = required[service].filter((key) => !configuredValue(env[key]));
+  let missing: string[] = required[service].filter((key) => !configuredValue(env[key]));
   const invalid: string[] = [];
+  if (service === "video") {
+    const hasBunny =
+      configuredValue(env.BUNNY_STREAM_LIBRARY_ID) && configuredValue(env.BUNNY_STREAM_API_KEY);
+    if (hasBunny) {
+      missing = [];
+    }
+  }
   if (service === "google") {
     const hasDirectGoogle =
       configuredValue(env.GOOGLE_CLIENT_ID) && configuredValue(env.GOOGLE_CLIENT_SECRET);

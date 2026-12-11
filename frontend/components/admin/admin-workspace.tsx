@@ -3,9 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { BullMark } from "../bull-mark";
 import { ThemeToggle } from "../theme-toggle";
-import { clearAdminApiCache } from "../../lib/admin-api";
+import { adminApi, clearAdminApiCache } from "../../lib/admin-api";
+import type { AdminCourse } from "../../../shared/admin";
 
 const panelLoaders = {
   courses: () => import("./course-manager"),
@@ -53,6 +55,8 @@ import {
   ArrowUUpLeft,
   Gear,
   CaretDown,
+  CaretLeft,
+  CaretRight,
   Ticket,
   ClipboardText,
   UserCircle,
@@ -101,6 +105,27 @@ export function AdminWorkspace() {
   const [logoutError, setLogoutError] = useState("");
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    if (typeof window !== "undefined") {
+      try {
+        return localStorage.getItem("indianxtrade_admin_sidebar_collapsed") === "1";
+      } catch {
+        return false;
+      }
+    }
+    return false;
+  });
+  const toggleSidebar = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("indianxtrade_admin_sidebar_collapsed", next ? "1" : "0");
+      } catch {
+        // Storage is optional
+      }
+      return next;
+    });
+  };
   const drawerRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const wasOpenRef = useRef(false);
@@ -288,6 +313,81 @@ export function AdminWorkspace() {
       live = false;
     };
   }, [router]);
+
+  const prevProcessingRef = useRef<Map<string, Map<string, string>>>(new Map());
+  useEffect(() => {
+    if (!user || user.role === "support") return;
+    let active = true;
+    let timer: number | null = null;
+
+    async function pollVideoProgress() {
+      try {
+        const res = await adminApi<{ items?: AdminCourse[] }>("courses?sync=1", undefined, {
+          fresh: true,
+        });
+        if (!active || !Array.isArray(res?.items)) return;
+
+        const nextProcessing = new Map<string, Map<string, string>>();
+        let anyProcessing = false;
+
+        for (const c of res.items) {
+          const summary = c.videoSummary;
+          if (!summary) continue;
+
+          const currentProc = new Map<string, string>();
+          for (const item of summary.items) {
+            const st = item.status.toLowerCase();
+            if (st && st !== "ready" && !st.includes("fail") && st !== "error") {
+              currentProc.set(item.lessonId, item.lessonTitle);
+              anyProcessing = true;
+            }
+          }
+          if (currentProc.size > 0) {
+            nextProcessing.set(c.id, currentProc);
+          }
+
+          const prevProc = prevProcessingRef.current.get(c.id);
+          if (prevProc && prevProc.size > 0) {
+            const finishedTitles: string[] = [];
+            for (const [lessonId, lessonTitle] of prevProc.entries()) {
+              const nowItem = summary.items.find((x) => x.lessonId === lessonId);
+              if (nowItem && nowItem.status.toLowerCase() === "ready") {
+                finishedTitles.push(lessonTitle);
+              }
+            }
+            if (finishedTitles.length > 0) {
+              if (currentProc.size === 0) {
+                toast.success(
+                  c.status === "published"
+                    ? `All ${summary.total} videos ready — "${c.title}" is now live!`
+                    : `All ${summary.total} videos ready in "${c.title}".`,
+                );
+              } else {
+                toast.success(
+                  `Video ready: "${finishedTitles[0]}" (${summary.ready}/${summary.total} ready in "${c.title}")`,
+                );
+              }
+            }
+          }
+        }
+
+        prevProcessingRef.current = nextProcessing;
+        if (anyProcessing && active) {
+          timer = window.setTimeout(() => {
+            void pollVideoProgress();
+          }, 9000);
+        }
+      } catch {
+        // Ignore transient background poll errors
+      }
+    }
+
+    void pollVideoProgress();
+    return () => {
+      active = false;
+      if (timer !== null) window.clearTimeout(timer);
+    };
+  }, [user, view]);
   if (error)
     return (
       <main id="main-content" className="container admin-page">
@@ -320,6 +420,7 @@ export function AdminWorkspace() {
         type="button"
         className={view === id ? "is-active" : ""}
         aria-current={view === id ? "page" : undefined}
+        title={sidebarCollapsed ? label : undefined}
         onMouseEnter={() => preloadView(id)}
         onFocus={() => preloadView(id)}
         onClick={(e) => {
@@ -335,7 +436,10 @@ export function AdminWorkspace() {
       </button>
     ));
   return (
-    <main id="main-content" className="admin-page">
+    <main
+      id="main-content"
+      className={`admin-page ${sidebarCollapsed ? "is-sidebar-collapsed" : ""}`}
+    >
       {/* Mobile drawer backdrop */}
       <div
         className={`admin-drawer-overlay ${drawerOpen ? "is-open" : ""}`}
@@ -433,9 +537,21 @@ export function AdminWorkspace() {
 
       {/* Desktop sidebar */}
       <aside className="admin-sidebar" aria-label="Admin sections" inert={drawerOpen}>
-        <Link href="/?preview=1" className="admin-brand" aria-label="indianXtrade storefront">
-          <BullMark className="admin-brand-mark" height={30} />
-        </Link>
+        <div className="admin-sidebar-top">
+          <Link href="/?preview=1" className="admin-brand" aria-label="indianXtrade storefront">
+            <BullMark className="admin-brand-mark" height={30} />
+          </Link>
+          <button
+            type="button"
+            className="admin-sidebar-toggle"
+            aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!sidebarCollapsed}
+            title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            onClick={toggleSidebar}
+          >
+            {sidebarCollapsed ? <CaretRight size={16} /> : <CaretLeft size={16} />}
+          </button>
+        </div>
         <div
           className="student-workspace-switcher"
           role="status"
@@ -463,8 +579,8 @@ export function AdminWorkspace() {
           {renderNavItems(manageItems)}
         </div>
         <div className="admin-sidebar-bottom">
-          <Link href="/?preview=1">
-            <ArrowUUpLeft size={18} /> View storefront
+          <Link href="/?preview=1" title={sidebarCollapsed ? "View storefront" : undefined}>
+            <ArrowUUpLeft size={18} /> <span>View storefront</span>
           </Link>
           <div className="admin-user-menu-container" ref={profileMenuRef}>
             <button
@@ -575,9 +691,11 @@ export function AdminWorkspace() {
             type="button"
             className="admin-signout"
             disabled={loggingOut}
+            title={sidebarCollapsed ? "Sign out" : undefined}
             onClick={() => void logout()}
           >
-            {loggingOut ? "Signing out…" : "Sign out"}
+            <SignOut size={16} />
+            <span>{loggingOut ? "Signing out…" : "Sign out"}</span>
           </button>
         </div>
       </aside>

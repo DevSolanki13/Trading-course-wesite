@@ -68,6 +68,9 @@ export type PurchaseLessonContent = PurchaseLesson & {
     otp: string;
     playbackInfo: string;
   } | null;
+  bunny?: {
+    embedUrl: string;
+  } | null;
   resources?: Array<{
     id: string;
     title: string;

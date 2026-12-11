@@ -14,6 +14,11 @@ body:has(.admin-page) .site-footer {
   display: grid;
   grid-template-columns: 280px minmax(0, 1fr);
   background: var(--background);
+  transition: grid-template-columns 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.admin-page.admin-page.is-sidebar-collapsed {
+  grid-template-columns: 76px minmax(0, 1fr);
 }
 
 .admin-page .button-primary {
@@ -51,6 +56,128 @@ body:has(.admin-page) .site-footer {
   display: none;
   width: 0;
   height: 0;
+}
+
+.admin-sidebar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.admin-sidebar-top .admin-brand {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 0;
+  justify-content: flex-start;
+  padding: 6px 8px;
+}
+
+.admin-page > .admin-sidebar .admin-sidebar-toggle {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+  border-radius: 8px;
+  justify-content: center;
+  background: color-mix(in srgb, var(--foreground) 4%, transparent);
+  color: var(--muted);
+}
+
+.admin-page > .admin-sidebar .admin-sidebar-toggle:hover {
+  color: var(--foreground);
+  border-color: color-mix(in srgb, var(--foreground) 24%, transparent);
+  background: var(--raised);
+}
+
+.admin-page > .admin-sidebar .admin-sidebar-toggle:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.admin-page > .admin-sidebar .admin-sidebar-toggle:focus-visible {
+  border-color: var(--brand);
+}
+
+.admin-page.is-sidebar-collapsed > .admin-sidebar {
+  padding: 16px 10px;
+  gap: 10px;
+  align-items: center;
+}
+
+.admin-page.is-sidebar-collapsed .admin-sidebar-top {
+  justify-content: center;
+  width: 100%;
+  margin-bottom: 4px;
+}
+
+.admin-page.is-sidebar-collapsed .admin-brand,
+.admin-page.is-sidebar-collapsed .student-workspace-switcher,
+.admin-page.is-sidebar-collapsed .admin-nav-label,
+.admin-page.is-sidebar-collapsed .admin-nav-group button span,
+.admin-page.is-sidebar-collapsed .admin-nav-group button .student-nav-badge,
+.admin-page.is-sidebar-collapsed .admin-sidebar-bottom a span,
+.admin-page.is-sidebar-collapsed .admin-signout span,
+.admin-page.is-sidebar-collapsed .admin-user-menu > span:not(.admin-avatar),
+.admin-page.is-sidebar-collapsed .admin-user-menu > svg {
+  display: none;
+}
+
+.admin-page.is-sidebar-collapsed .admin-nav-group {
+  width: 100%;
+  justify-items: center;
+  gap: 4px;
+}
+
+.admin-page.is-sidebar-collapsed .admin-nav-group + .admin-nav-group {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.admin-page.is-sidebar-collapsed > .admin-sidebar .admin-nav-group button,
+.admin-page.is-sidebar-collapsed > .admin-sidebar > .admin-sidebar-bottom a,
+.admin-page.is-sidebar-collapsed .admin-signout {
+  width: 42px;
+  min-height: 38px;
+  padding: 8px;
+  justify-content: center;
+  border-left-width: 0;
+  border-radius: 10px;
+}
+
+.admin-page.is-sidebar-collapsed > .admin-sidebar .admin-nav-group button.is-active,
+.admin-page.is-sidebar-collapsed > .admin-sidebar .admin-nav-group button[aria-current="page"] {
+  background: color-mix(in srgb, var(--brand) 14%, transparent);
+  color: var(--brand);
+}
+
+.admin-page.is-sidebar-collapsed .admin-sidebar-bottom {
+  width: 100%;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.admin-page.is-sidebar-collapsed .admin-user-menu-container {
+  width: auto;
+  display: flex;
+  justify-content: center;
+}
+
+.admin-page.is-sidebar-collapsed .admin-user-menu {
+  width: 44px;
+  padding: 4px;
+  justify-content: center;
+}
+
+.admin-page.is-sidebar-collapsed .admin-editor-footer {
+  left: 76px;
 }
 
 .admin-brand {
@@ -1196,7 +1323,7 @@ body:has(.admin-page) .site-footer {
 
 .admin-editor-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 390px;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
   gap: 20px;
   align-items: start;
 }
@@ -1821,7 +1948,7 @@ body:has(.admin-page) .site-footer {
   gap: 12px;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1240px) {
   .admin-editor-grid {
     grid-template-columns: 1fr;
   }
@@ -1829,7 +1956,9 @@ body:has(.admin-page) .site-footer {
   .admin-course-preview {
     position: static;
   }
+}
 
+@media (max-width: 900px) {
   .admin-editor-footer {
     left: 0;
     padding: 12px 20px;
@@ -1848,6 +1977,7 @@ body:has(.admin-page) .site-footer {
 
 .admin-module-head {
   margin-bottom: 14px;
+  flex-wrap: wrap;
 }
 
 .admin-module-head input {
@@ -3063,7 +3193,7 @@ tr.is-expanded {
 }
 
 @media (min-width: 1920px) {
-  .admin-page.admin-page {
+  .admin-page.admin-page:not(.is-sidebar-collapsed) {
     grid-template-columns: 300px minmax(0, 1fr);
   }
 

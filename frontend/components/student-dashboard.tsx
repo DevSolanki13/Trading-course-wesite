@@ -12,11 +12,14 @@ import {
   Receipt,
   UserCircle,
   CaretDown,
+  CaretLeft,
+  CaretRight,
   PlayCircle,
   Clock,
   GraduationCap,
   ArrowsDownUp,
   ChatsCircle,
+  SignOut,
 } from "@phosphor-icons/react";
 import { BullMark } from "./bull-mark";
 import { CourseArtwork } from "./course-artwork";
@@ -86,6 +89,27 @@ export function StudentDashboard({
   const [exploreQuery, setExploreQuery] = useState("");
   const [exploreLevel, setExploreLevel] = useState("all");
   const [loggingOut, setLoggingOut] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    if (typeof window !== "undefined") {
+      try {
+        return localStorage.getItem("indianxtrade_student_sidebar_collapsed") === "1";
+      } catch {
+        return false;
+      }
+    }
+    return false;
+  });
+  const toggleSidebar = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("indianxtrade_student_sidebar_collapsed", next ? "1" : "0");
+      } catch {
+        // Storage is optional
+      }
+      return next;
+    });
+  };
 
   const [communityUnread, setCommunityUnread] = useState<number>(initialCommunityUnread);
 
@@ -394,14 +418,30 @@ export function StudentDashboard({
   }, [currentActiveLessonId, lessonFetchTrigger]);
 
   return (
-    <main id="main-content" className="admin-page student-dashboard-page" inert={!interactive}>
+    <main
+      id="main-content"
+      className={`admin-page student-dashboard-page ${sidebarCollapsed ? "is-sidebar-collapsed" : ""}`}
+      inert={!interactive}
+    >
       {/* =========================================================================
           LEFT SIDEBAR (Identical to Admin Workspace)
           ========================================================================= */}
       <aside className="admin-sidebar" aria-label="Student dashboard navigation">
-        <Link href="/" className="admin-brand" aria-label="indianXtrade storefront">
-          <BullMark className="admin-brand-mark" height={30} />
-        </Link>
+        <div className="admin-sidebar-top">
+          <Link href="/" className="admin-brand" aria-label="indianXtrade storefront">
+            <BullMark className="admin-brand-mark" height={30} />
+          </Link>
+          <button
+            type="button"
+            className="admin-sidebar-toggle"
+            aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!sidebarCollapsed}
+            title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            onClick={toggleSidebar}
+          >
+            {sidebarCollapsed ? <CaretRight size={16} /> : <CaretLeft size={16} />}
+          </button>
+        </div>
 
         {/* Workspace pill */}
         <div
@@ -427,6 +467,7 @@ export function StudentDashboard({
             role="tab"
             aria-selected={view === "courses"}
             className={view === "courses" ? "is-active" : ""}
+            title={sidebarCollapsed ? "My courses" : undefined}
             onClick={(e) => handleSelectView("courses", e)}
             aria-current={view === "courses" ? "page" : undefined}
           >
@@ -441,6 +482,7 @@ export function StudentDashboard({
             role="tab"
             aria-selected={view === "community"}
             className={view === "community" ? "is-active" : ""}
+            title={sidebarCollapsed ? "Community" : undefined}
             onClick={(e) => handleSelectView("community", e)}
             aria-current={view === "community" ? "page" : undefined}
           >
@@ -466,6 +508,7 @@ export function StudentDashboard({
             role="tab"
             aria-selected={view === "explore"}
             className={view === "explore" ? "is-active" : ""}
+            title={sidebarCollapsed ? "Explore courses" : undefined}
             onClick={(e) => handleSelectView("explore", e)}
             aria-current={view === "explore" ? "page" : undefined}
           >
@@ -482,6 +525,7 @@ export function StudentDashboard({
             role="tab"
             aria-selected={view === "billing"}
             className={view === "billing" ? "is-active" : ""}
+            title={sidebarCollapsed ? "Billing & receipts" : undefined}
             onClick={(e) => handleSelectView("billing", e)}
             aria-current={view === "billing" ? "page" : undefined}
           >
@@ -494,6 +538,7 @@ export function StudentDashboard({
             role="tab"
             aria-selected={view === "account"}
             className={view === "account" ? "is-active" : ""}
+            title={sidebarCollapsed ? "Profile & settings" : undefined}
             onClick={(e) => handleSelectView("account", e)}
             aria-current={view === "account" ? "page" : undefined}
           >
@@ -507,6 +552,7 @@ export function StudentDashboard({
           <button
             type="button"
             className="admin-user-menu"
+            title={sidebarCollapsed ? user.name || "Profile & settings" : undefined}
             onClick={(e) => handleSelectView("account", e)}
             aria-label="Open profile settings"
           >
@@ -523,9 +569,11 @@ export function StudentDashboard({
             type="button"
             className="admin-signout"
             disabled={loggingOut}
+            title={sidebarCollapsed ? "Sign out" : undefined}
             onClick={() => void logout()}
           >
-            {loggingOut ? "Signing out…" : "Sign out"}
+            <SignOut size={16} />
+            <span>{loggingOut ? "Signing out…" : "Sign out"}</span>
           </button>
         </div>
       </aside>

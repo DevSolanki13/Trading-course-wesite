@@ -8,7 +8,9 @@ import { AuthError, body, failure, json, sameOrigin } from "../auth/http";
 import { operationSchemas, type AdminAction } from "../admin/validation";
 import { databaseError, getCourse, orderQuery, overview } from "../admin/data";
 import { pageNumber, csvRows } from "../admin/policy";
-import { deleteVideos, videoStatus, videoUpload } from "../admin/video";
+import { availableVideoProviders, deleteVideos, videoStatus, videoUpload } from "../admin/video";
+import { bunnyConfigured, isBunnyVideoId } from "../video/bunny";
+import type { AdminCourseVideoItem, AdminCourseVideoSummary } from "../../shared/admin";
 import { requireEnv } from "../config/env";
 import { configuredValue } from "../config/environment";
 import { cookies } from "next/headers";
@@ -272,10 +274,23 @@ async function localAdminOperation(
     }
     await db.query("delete from lesson_assets where lesson_id=$1", [id]);
     if (data.videoId) {
+      const providerStatus =
+        typeof data.provider_status === "string" && data.provider_status
+          ? data.provider_status
+          : "ready";
+      const verifiedDuration =
+        typeof data.verified_duration === "number" ? data.verified_duration : data.duration_seconds;
       await db.query(
         `insert into lesson_assets(lesson_id,provider_video_id,notes,provider_status,verified_at,verified_duration)
-         values($1,$2,$3,'ready',now(),$4)`,
-        [id, data.videoId, data.notes, data.duration_seconds],
+         values($1,$2,$3,$4,$5,$6)`,
+        [
+          id,
+          data.videoId,
+          data.notes,
+          providerStatus,
+          providerStatus.toLowerCase() === "ready" ? new Date().toISOString() : null,
+          verifiedDuration,
+        ],
       );
     }
     await db.query("delete from lesson_resources where lesson_id=$1", [id]);
@@ -457,6 +472,99 @@ async function localAdminOperation(
 }
 const uuid = z.string().uuid();
 const parse = validationParser({ fallback: "Check the fields." });
+async function prepareLessonSaveData(data: Record<string, unknown>) {
+  if (data.videoId) {
+    const videoId = String(data.videoId);
+    if (bunnyConfigured() || configuredValue("VDOCIPHER_API_SECRET")) {
+      try {
+        const status = await videoStatus(videoId);
+        const normalized = String(status.status || "").toLowerCase();
+        const isReady = normalized === "ready";
+        data.provider_status = isReady ? "ready" : status.status || "Queued";
+        data.verified_duration = status.duration;
+        data.duration_seconds = isReady && status.duration > 0 ? status.duration : 0;
+      } catch {
+        data.provider_status = "Queued";
+        data.verified_duration = 0;
+        data.duration_seconds = 0;
+      }
+    } else {
+      data.provider_status = "ready";
+      data.verified_duration = Number(data.duration_seconds ?? 0);
+    }
+  } else if (data.published) {
+    throw new AuthError(400, "Add a video before publishing this lesson.");
+  }
+}
+
+function summarizeCourseVideos(
+  modules: Array<{
+    title?: string;
+    position?: number;
+    lessons?: Array<{
+      id: string;
+      title: string;
+      position?: number;
+      duration_seconds?: number;
+      published?: boolean;
+      lesson_assets?: {
+        provider_video_id?: string | null;
+        provider_status?: string | null;
+      } | null;
+    }>;
+  }>,
+): AdminCourseVideoSummary {
+  const items: AdminCourseVideoItem[] = [];
+  let ready = 0;
+  let processing = 0;
+  let failed = 0;
+  let missing = 0;
+
+  const sortedMods = [...(modules ?? [])].sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+  for (const mod of sortedMods) {
+    const sortedLessons = [...(mod.lessons ?? [])].sort(
+      (a, b) => (a.position ?? 0) - (b.position ?? 0),
+    );
+    for (const lesson of sortedLessons) {
+      const videoId = lesson.lesson_assets?.provider_video_id?.trim() ?? "";
+      const rawStatus = lesson.lesson_assets?.provider_status?.trim() ?? "";
+      const lower = rawStatus.toLowerCase();
+      let state = "No video";
+      if (!videoId) {
+        missing += 1;
+      } else if (lower === "ready" || (!rawStatus && (lesson.duration_seconds ?? 0) > 0)) {
+        ready += 1;
+        state = "Ready";
+      } else if (lower.includes("fail") || lower.includes("error")) {
+        failed += 1;
+        state = "Failed";
+      } else {
+        processing += 1;
+        state = "Processing";
+      }
+      items.push({
+        lessonId: lesson.id,
+        lessonTitle: lesson.title,
+        moduleTitle: mod.title ?? "Module",
+        published: Boolean(lesson.published),
+        videoId,
+        provider: videoId ? (isBunnyVideoId(videoId) ? "bunny" : "vdocipher") : null,
+        status: state,
+        duration: lesson.duration_seconds ?? 0,
+      });
+    }
+  }
+
+  return {
+    total: items.length,
+    ready,
+    processing,
+    failed,
+    missing,
+    items,
+  };
+}
+
 export async function adminRequest(request: Request) {
   try {
     const url = new URL(request.url);
@@ -573,10 +681,103 @@ export async function adminRequest(request: Request) {
       }
       if (request.method === "GET" && action === "courses") {
         const db = await localDatabase();
-        const courses = await db.query(
-          'select id,title,slug,status,price_paise,sale_price_paise,access_period,access_unit,thumbnail_url,thumbnail_url as "thumbnailUrl",artwork,created_at,updated_at,coalesce(version, 1) as version from courses order by updated_at desc limit 200',
-        );
-        return json({ items: courses.rows });
+        const [coursesRes, modRes, lessonRes] = await Promise.all([
+          db.query<Record<string, unknown>>(
+            'select id,title,slug,status,price_paise,sale_price_paise,access_period,access_unit,thumbnail_url,thumbnail_url as "thumbnailUrl",artwork,created_at,updated_at,coalesce(version, 1) as version from courses order by updated_at desc limit 200',
+          ),
+          db.query<{ id: string; course_id: string; title: string; position: number }>(
+            "select id,course_id,title,position from modules order by position asc",
+          ),
+          db.query<{
+            id: string;
+            module_id: string;
+            title: string;
+            position: number;
+            duration_seconds: number;
+            published: boolean;
+            provider_video_id: string | null;
+            provider_status: string | null;
+          }>(
+            "select l.id,l.module_id,l.title,l.position,l.duration_seconds,l.published,la.provider_video_id,la.provider_status from lessons l left join lesson_assets la on la.lesson_id=l.id order by l.position asc",
+          ),
+        ]);
+
+        const pendingSync = lessonRes.rows.filter((row) => {
+          const vid = row.provider_video_id?.trim() ?? "";
+          const st = (row.provider_status ?? "").toLowerCase();
+          return (
+            vid.length > 0 &&
+            st !== "ready" &&
+            (st.length > 0 || row.duration_seconds <= 0) &&
+            !st.includes("fail") &&
+            !st.includes("error") &&
+            (bunnyConfigured() || configuredValue("VDOCIPHER_API_SECRET"))
+          );
+        });
+        if (pendingSync.length > 0) {
+          let syncedAny = false;
+          await Promise.allSettled(
+            pendingSync.slice(0, 6).map(async (row) => {
+              const st = await videoStatus(row.provider_video_id!);
+              const norm = String(st.status || "").toLowerCase();
+              const isReady = norm === "ready";
+              const nextStatus = isReady ? "ready" : st.status || "Queued";
+              if (nextStatus !== row.provider_status || (isReady && st.duration > 0)) {
+                row.provider_status = nextStatus;
+                if (isReady && st.duration > 0) row.duration_seconds = st.duration;
+                await db.query(
+                  "update lesson_assets set provider_status=$2,verified_at=$3,verified_duration=$4 where lesson_id=$1",
+                  [row.id, nextStatus, isReady ? new Date().toISOString() : null, st.duration],
+                );
+                if (isReady && st.duration > 0) {
+                  await db.query("update lessons set duration_seconds=$2 where id=$1", [
+                    row.id,
+                    st.duration,
+                  ]);
+                }
+                syncedAny = true;
+              }
+            }),
+          );
+          if (syncedAny) invalidatePublicCatalog("lesson_save");
+        }
+
+        const lessonsByModule = new Map<string, typeof lessonRes.rows>();
+        for (const l of lessonRes.rows) {
+          const list = lessonsByModule.get(l.module_id) ?? [];
+          list.push(l);
+          lessonsByModule.set(l.module_id, list);
+        }
+        const modsByCourse = new Map<string, typeof modRes.rows>();
+        for (const m of modRes.rows) {
+          const list = modsByCourse.get(m.course_id) ?? [];
+          list.push(m);
+          modsByCourse.set(m.course_id, list);
+        }
+        const items = coursesRes.rows.map((course) => {
+          const mods = (modsByCourse.get(String(course.id)) ?? []).map((m) => ({
+            title: m.title,
+            position: m.position,
+            lessons: (lessonsByModule.get(m.id) ?? []).map((l) => ({
+              id: l.id,
+              title: l.title,
+              position: l.position,
+              duration_seconds: l.duration_seconds,
+              published: l.published,
+              lesson_assets: l.provider_video_id
+                ? {
+                    provider_video_id: l.provider_video_id,
+                    provider_status: l.provider_status,
+                  }
+                : null,
+            })),
+          }));
+          return {
+            ...course,
+            videoSummary: summarizeCourseVideos(mods),
+          };
+        });
+        return json({ items, videoProviders: availableVideoProviders() });
       }
       if (request.method === "GET" && action === "overview") {
         const db = await localDatabase();
@@ -620,7 +821,7 @@ export async function adminRequest(request: Request) {
           z.object({ videoId: z.string().regex(/^[A-Za-z0-9_-]{8,128}$/) }).strict(),
           await body(request),
         );
-        if (configuredValue("VDOCIPHER_API_SECRET")) {
+        if (bunnyConfigured() || configuredValue("VDOCIPHER_API_SECRET")) {
           return json(await videoStatus(input.videoId));
         }
         return json({ videoId: input.videoId, status: "ready", duration: 60 });
@@ -628,13 +829,18 @@ export async function adminRequest(request: Request) {
       if (
         request.method === "POST" &&
         action === "video-upload" &&
-        configuredValue("VDOCIPHER_API_SECRET")
+        (bunnyConfigured() || configuredValue("VDOCIPHER_API_SECRET"))
       ) {
         const input = parse(
-          z.object({ title: z.string().trim().min(2).max(180) }).strict(),
+          z
+            .object({
+              title: z.string().trim().min(2).max(180),
+              provider: z.enum(["bunny", "vdocipher"]).optional(),
+            })
+            .strict(),
           await body(request),
         );
-        return json(await videoUpload(input.title));
+        return json(await videoUpload(input.title, input.provider));
       }
       if (request.method === "POST" && action === "video-delete") {
         const input = parse(
@@ -698,6 +904,9 @@ export async function adminRequest(request: Request) {
             ...(cleanup.warning ? { videoCleanupWarning: cleanup.warning } : {}),
           });
         }
+        if (envelope.action === "lesson_save") {
+          await prepareLessonSaveData(data);
+        }
         const result = await (
           await localDatabase()
         ).transaction((tx) => localAdminOperation(tx, envelope.action, data));
@@ -738,15 +947,139 @@ export async function adminRequest(request: Request) {
         const r = await context.admin
           .from("courses")
           .select(
-            "id,title,slug,status,price_paise,sale_price_paise,access_period,access_unit,thumbnail_url,artwork,created_at,updated_at,version",
+            "id,title,slug,status,price_paise,sale_price_paise,access_period,access_unit,thumbnail_url,artwork,created_at,updated_at,version,modules(id,title,position,lessons(id,title,position,duration_seconds,published,lesson_assets(provider_video_id,provider_status)))",
           )
           .order("updated_at", { ascending: false })
           .limit(200);
         databaseError(r.error);
-        return json({ items: r.data });
+        const rawCourses = (r.data ?? []) as unknown as Array<
+          Record<string, unknown> & {
+            modules?: Array<{
+              title?: string;
+              position?: number;
+              lessons?: Array<{
+                id: string;
+                title: string;
+                position?: number;
+                duration_seconds?: number;
+                published?: boolean;
+                lesson_assets?: {
+                  provider_video_id?: string | null;
+                  provider_status?: string | null;
+                } | null;
+              }>;
+            }>;
+          }
+        >;
+        const pendingLessons = rawCourses.flatMap((c) =>
+          (c.modules ?? []).flatMap((m) =>
+            (m.lessons ?? []).filter((l) => {
+              const vid = l.lesson_assets?.provider_video_id?.trim() ?? "";
+              const st = (l.lesson_assets?.provider_status ?? "").toLowerCase();
+              return (
+                vid.length > 0 &&
+                st !== "ready" &&
+                (st.length > 0 || (l.duration_seconds ?? 0) <= 0) &&
+                !st.includes("fail") &&
+                !st.includes("error") &&
+                (bunnyConfigured() || configuredValue("VDOCIPHER_API_SECRET"))
+              );
+            }),
+          ),
+        );
+        if (pendingLessons.length > 0) {
+          let syncedAny = false;
+          await Promise.allSettled(
+            pendingLessons.slice(0, 6).map(async (l) => {
+              const vid = l.lesson_assets!.provider_video_id!;
+              const st = await videoStatus(vid);
+              const norm = String(st.status || "").toLowerCase();
+              const isReady = norm === "ready";
+              const nextStatus = isReady ? "ready" : st.status || "Queued";
+              if (nextStatus !== l.lesson_assets?.provider_status || (isReady && st.duration > 0)) {
+                l.lesson_assets!.provider_status = nextStatus;
+                if (isReady && st.duration > 0) l.duration_seconds = st.duration;
+                await context.admin
+                  .from("lesson_assets")
+                  .update({
+                    provider_status: nextStatus,
+                    verified_at: isReady ? new Date().toISOString() : null,
+                    verified_duration: st.duration,
+                  })
+                  .eq("lesson_id", l.id);
+                if (isReady && st.duration > 0) {
+                  await context.admin
+                    .from("lessons")
+                    .update({ duration_seconds: st.duration })
+                    .eq("id", l.id);
+                }
+                syncedAny = true;
+              }
+            }),
+          );
+          if (syncedAny) invalidatePublicCatalog("lesson_save");
+        }
+        const items = rawCourses.map((c) => {
+          const { modules, ...rest } = c;
+          return {
+            ...rest,
+            videoSummary: summarizeCourseVideos(modules ?? []),
+          };
+        });
+        return json({ items, videoProviders: availableVideoProviders() });
       }
-      if (action === "course")
-        return json({ course: await getCourse(context, parse(uuid, url.searchParams.get("id"))) });
+      if (action === "course") {
+        const course = await getCourse(context, parse(uuid, url.searchParams.get("id")));
+        const pending = course.modules.flatMap((m) =>
+          m.lessons.filter((l) => {
+            const vid = l.lesson_assets?.provider_video_id?.trim() ?? "";
+            const st = (l.lesson_assets?.provider_status ?? "").toLowerCase();
+            return (
+              vid.length > 0 &&
+              st !== "ready" &&
+              !st.includes("fail") &&
+              !st.includes("error") &&
+              (bunnyConfigured() || configuredValue("VDOCIPHER_API_SECRET"))
+            );
+          }),
+        );
+        if (pending.length > 0) {
+          let syncedAny = false;
+          await Promise.allSettled(
+            pending.slice(0, 6).map(async (l) => {
+              const st = await videoStatus(l.lesson_assets!.provider_video_id);
+              const norm = String(st.status || "").toLowerCase();
+              const isReady = norm === "ready";
+              const nextStatus = isReady ? "ready" : st.status || "Queued";
+              if (nextStatus !== l.lesson_assets?.provider_status || (isReady && st.duration > 0)) {
+                l.lesson_assets!.provider_status = nextStatus;
+                l.lesson_assets!.verified_duration = st.duration;
+                if (isReady) {
+                  l.lesson_assets!.verified_at = new Date().toISOString();
+                  if (st.duration > 0) l.duration_seconds = st.duration;
+                }
+                await context.admin
+                  .from("lesson_assets")
+                  .update({
+                    provider_status: nextStatus,
+                    verified_at: isReady ? new Date().toISOString() : null,
+                    verified_duration: st.duration,
+                  })
+                  .eq("lesson_id", l.id);
+                if (isReady && st.duration > 0) {
+                  await context.admin
+                    .from("lessons")
+                    .update({ duration_seconds: st.duration })
+                    .eq("id", l.id);
+                }
+                syncedAny = true;
+              }
+            }),
+          );
+          if (syncedAny) invalidatePublicCatalog("lesson_save");
+        }
+        return json({ course });
+      }
       if (action === "course-learners") {
         const id = parse(uuid, url.searchParams.get("courseId"));
         const result = await context.admin.rpc("admin_course_learners", {
@@ -1082,10 +1415,15 @@ export async function adminRequest(request: Request) {
     }
     if (action === "video-upload") {
       const input = parse(
-        z.object({ title: z.string().trim().min(2).max(180) }).strict(),
+        z
+          .object({
+            title: z.string().trim().min(2).max(180),
+            provider: z.enum(["bunny", "vdocipher"]).optional(),
+          })
+          .strict(),
         await body(request),
       );
-      const upload = await videoUpload(input.title);
+      const upload = await videoUpload(input.title, input.provider);
       await audit(context, "video_upload_prepared", upload.videoId);
       return json(upload);
     }
@@ -1194,21 +1532,9 @@ export async function adminRequest(request: Request) {
       if (!target.data || target.data.role !== "student" || target.data.blocked)
         throw new AuthError(403, "Support can grant access to active students only.", "FORBIDDEN");
     }
-    if (envelope.action === "lesson_save" && data.videoId) {
-      const status = await videoStatus(String(data.videoId));
-      data.provider_status = status.status;
-      data.verified_duration = status.duration;
-      if (
-        data.published &&
-        (status.status !== "ready" || status.duration !== data.duration_seconds)
-      )
-        throw new AuthError(
-          400,
-          "The video must be ready and its duration must match before publishing.",
-        );
+    if (envelope.action === "lesson_save") {
+      await prepareLessonSaveData(data);
     }
-    if (envelope.action === "lesson_save" && data.published && !data.videoId)
-      throw new AuthError(400, "Add a ready video before publishing this lesson.");
     if (envelope.action === "lesson_save" && data.published === false && data.id) {
       const course = await getCourse(context, String(data.courseId));
       if (course.version !== data.version)

@@ -31,6 +31,7 @@ type Summary = Pick<
   | "version"
   | "updated_at"
   | "created_at"
+  | "videoSummary"
 >;
 export function CourseManager() {
   const [items, setItems] = useState<Summary[]>([]);
@@ -43,20 +44,22 @@ export function CourseManager() {
   const [openingId, setOpeningId] = useState<string | null>(null);
   const [editorTab, setEditorTab] = useState<"details" | "curriculum">("details");
   const [confirmingDelete, setConfirmingDelete] = useState<Summary | null>(null);
-  async function list(fresh = false) {
-    setLoading(true);
-    setError("");
+  async function list(fresh = false, silent = false) {
+    if (!silent) {
+      setLoading(true);
+      setError("");
+    }
     try {
       const d = await adminApi<{ items: Summary[] }>(
-        "courses",
+        fresh ? "courses?sync=1" : "courses",
         undefined,
         fresh ? { fresh: true } : undefined,
       );
       setItems(d.items);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load courses.");
+      if (!silent) setError(e instanceof Error ? e.message : "Failed to load courses.");
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }
   useEffect(() => {
@@ -99,6 +102,15 @@ export function CourseManager() {
     await loadCourse(id);
     await list(true);
   }
+  const [expandedVideoCourses, setExpandedVideoCourses] = useState<Record<string, boolean>>({});
+  const hasProcessingCourses = items.some((c) => (c.videoSummary?.processing ?? 0) > 0);
+  useEffect(() => {
+    if (!hasProcessingCourses || course || creating || learnersCourseId) return;
+    const timer = window.setInterval(() => {
+      void list(true, true);
+    }, 8000);
+    return () => window.clearInterval(timer);
+  }, [hasProcessingCourses, course, creating, learnersCourseId]);
   async function executeDelete(c: Summary) {
     setDeletingId(c.id);
     setError("");
@@ -250,7 +262,18 @@ export function CourseManager() {
                       </button>
                       <div className="admin-course-card-info">
                         <div className="admin-course-card-title-row">
-                          <span className={`admin-badge status-${c.status}`}>{c.status}</span>
+                          {c.videoSummary && c.videoSummary.processing > 0 ? (
+                            <span className="admin-badge admin-badge-processing">
+                              Processing · {c.videoSummary.ready}/{c.videoSummary.total} ready
+                            </span>
+                          ) : c.videoSummary && c.videoSummary.total > 0 ? (
+                            <span className={`admin-badge status-${c.status}`}>
+                              {c.status} · {c.videoSummary.total}{" "}
+                              {c.videoSummary.total === 1 ? "video" : "videos"}
+                            </span>
+                          ) : (
+                            <span className={`admin-badge status-${c.status}`}>{c.status}</span>
+                          )}
                           <button
                             type="button"
                             disabled={isBusyOpening}
@@ -336,6 +359,88 @@ export function CourseManager() {
                         <span>{isDeleting ? "Deleting…" : "Delete"}</span>
                       </button>
                     </div>
+                    {c.videoSummary && c.videoSummary.total > 0 && (
+                      <div
+                        className="admin-course-video-panel"
+                        style={{ borderTop: "1px solid var(--line)" }}
+                      >
+                        <div
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "8px",
+                            flexWrap: "wrap",
+                          }}
+                        >
+                          {c.videoSummary.failed > 0 && (
+                            <span className="admin-badge admin-badge-failed">
+                              Failed ({c.videoSummary.failed})
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            className="admin-course-video-toggle"
+                            aria-expanded={Boolean(expandedVideoCourses[c.id])}
+                            onClick={() =>
+                              setExpandedVideoCourses((prev) => ({
+                                ...prev,
+                                [c.id]: !prev[c.id],
+                              }))
+                            }
+                          >
+                            <span>
+                              {c.videoSummary.ready} ready
+                              {c.videoSummary.processing > 0
+                                ? ` · ${c.videoSummary.processing} processing`
+                                : ""}
+                              {c.videoSummary.failed > 0
+                                ? ` · ${c.videoSummary.failed} failed`
+                                : ""}
+                            </span>
+                            <span>
+                              {expandedVideoCourses[c.id] ? "Hide videos ▲" : "Show videos ▼"}
+                            </span>
+                          </button>
+                        </div>
+                        {expandedVideoCourses[c.id] && (
+                          <div style={{ display: "grid", gap: "6px" }}>
+                            {c.videoSummary.items.map((v) => {
+                              const statusLower = v.status.toLowerCase();
+                              const badgeClass =
+                                statusLower === "ready"
+                                  ? "admin-badge-ready"
+                                  : statusLower.includes("fail") || statusLower === "error"
+                                    ? "admin-badge-failed"
+                                    : "admin-badge-processing";
+                              const providerLabel =
+                                v.provider === "bunny"
+                                  ? "Bunny.net"
+                                  : v.provider === "vdocipher"
+                                    ? "VdoCipher"
+                                    : "Video";
+                              return (
+                                <div className="admin-course-video-row" key={v.lessonId}>
+                                  <div className="admin-course-video-info">
+                                    <strong>{v.lessonTitle}</strong>
+                                    <small>
+                                      {v.moduleTitle} · {providerLabel} ·{" "}
+                                      {v.published ? "Published" : "Draft"}
+                                    </small>
+                                  </div>
+                                  <span className={`admin-badge ${badgeClass}`}>
+                                    {statusLower === "ready"
+                                      ? "Ready"
+                                      : statusLower.includes("fail") || statusLower === "error"
+                                        ? "Failed"
+                                        : v.status || "Processing"}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </article>
                 );
               })}

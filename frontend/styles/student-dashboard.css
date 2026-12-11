@@ -1540,8 +1540,17 @@ body:has(.student-dashboard-page) .site-footer {
 
 /* Keep the workspace shell in one column once bottom navigation takes over. */
 @media (max-width: 900px) {
-  .admin-page.student-dashboard-page {
+  .admin-page.student-dashboard-page,
+  .admin-page.student-dashboard-page.is-sidebar-collapsed {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .student-dashboard-page .admin-sidebar-toggle {
+    display: none;
+  }
+
+  .admin-page.student-dashboard-page.is-sidebar-collapsed .admin-brand {
+    display: flex;
   }
 
   .student-dashboard-page > .admin-sidebar {

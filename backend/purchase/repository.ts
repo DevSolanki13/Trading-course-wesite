@@ -95,18 +95,34 @@ export async function purchaseRpc<T>(name: string, args: Record<string, unknown>
   if (result.error) throw mapPurchaseDbError(result.error);
   return result.data as T;
 }
-export const purchaseCatalog = (userId: string | null = null) =>
-  purchaseRpc<PurchaseCourse[]>("purchase_read", {
+function filterReadyLessons(course: PurchaseCourse): PurchaseCourse {
+  const modules = course.modules.map((m) => ({
+    ...m,
+    lessons: m.lessons.filter((l) => l.duration > 0),
+  }));
+  const allLessons = modules.flatMap((m) => m.lessons);
+  const progress = allLessons.length
+    ? Math.round((allLessons.filter((l) => l.completed).length / allLessons.length) * 100)
+    : 0;
+  return { ...course, modules, progress };
+}
+
+export const purchaseCatalog = async (userId: string | null = null) => {
+  const courses = await purchaseRpc<PurchaseCourse[]>("purchase_read", {
     p_action: "catalog",
     p_user: userId,
     p_ref: null,
   });
-export const purchaseCourse = (ref: string, userId: string | null = null) =>
-  purchaseRpc<PurchaseCourse | null>("purchase_read", {
+  return courses.map(filterReadyLessons);
+};
+export const purchaseCourse = async (ref: string, userId: string | null = null) => {
+  const course = await purchaseRpc<PurchaseCourse | null>("purchase_read", {
     p_action: "course",
     p_user: userId,
     p_ref: ref,
   });
+  return course ? filterReadyLessons(course) : null;
+};
 export const purchaseQuoteCoupon = (course: string, code: string, userId: string) =>
   purchaseRpc<{ base: number; discount: number; total: number }>("purchase_quote_coupon", {
     p_user: userId,
@@ -154,18 +170,71 @@ export const purchaseLesson = async (id: string, userId: string | null) => {
     p_user: userId,
     p_ref: id,
   });
-  if (localDemoEnabled()) {
-    try {
-      const { localDatabase } = await import("../local/database.ts");
-      const db = await localDatabase();
-      const asset = (
-        await db.query<{ provider_video_id: string | null }>(
-          "select provider_video_id from lesson_assets where lesson_id = $1",
-          [id],
-        )
-      ).rows[0];
-      if (asset?.provider_video_id) {
-        content.providerVideoId = asset.provider_video_id;
+  if (!content || content.duration <= 0) {
+    throw new Error("Lesson video is still processing.");
+  }
+  try {
+    let providerVideoId = content.providerVideoId ?? null;
+    if (!providerVideoId) {
+      if (localDemoEnabled()) {
+        const { localDatabase } = await import("../local/database.ts");
+        const db = await localDatabase();
+        const asset = (
+          await db.query<{ provider_video_id: string | null }>(
+            "select provider_video_id from lesson_assets where lesson_id = $1",
+            [id],
+          )
+        ).rows[0];
+        providerVideoId = asset?.provider_video_id ?? null;
+      } else {
+        const { createPgAdminClient } = await import("../database/postgres");
+        const { data: asset } = await createPgAdminClient()
+          .from("lesson_assets")
+          .select("provider_video_id")
+          .eq("lesson_id", id)
+          .maybeSingle();
+        providerVideoId =
+          typeof asset?.provider_video_id === "string" ? asset.provider_video_id : null;
+      }
+    }
+    if (providerVideoId) {
+      content.providerVideoId = providerVideoId;
+      const isBunnyUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        providerVideoId.trim(),
+      );
+      if (isBunnyUuid) {
+        let libraryId = process.env.BUNNY_STREAM_LIBRARY_ID?.trim() ?? "";
+        let tokenKey = process.env.BUNNY_STREAM_TOKEN_KEY?.trim() ?? "";
+        if (!libraryId) {
+          const { existsSync, readFileSync } = await import("node:fs");
+          if (existsSync(".env.local")) {
+            const raw = readFileSync(".env.local", "utf8");
+            const libMatch = raw.match(/BUNNY_STREAM_LIBRARY_ID=(.+)/);
+            if (libMatch) libraryId = libMatch[1].trim().replace(/^['"]|['"]$/g, "");
+            const tokMatch = raw.match(/BUNNY_STREAM_TOKEN_KEY=(.+)/);
+            if (tokMatch && !tokenKey) tokenKey = tokMatch[1].trim().replace(/^['"]|['"]$/g, "");
+          }
+        }
+        if (libraryId) {
+          const baseUrl = `https://iframe.mediadelivery.net/embed/${encodeURIComponent(libraryId)}/${encodeURIComponent(providerVideoId.trim())}`;
+          if (tokenKey) {
+            const { createHash } = await import("node:crypto");
+            const expires = Math.floor(Date.now() / 1000) + 14400;
+            const token = createHash("sha256")
+              .update(`${tokenKey}${providerVideoId.trim()}${expires}`)
+              .digest("hex");
+            content.bunny = {
+              embedUrl: `${baseUrl}?token=${token}&expires=${expires}&autoplay=false&preload=true`,
+            };
+          } else {
+            content.bunny = {
+              embedUrl: `${baseUrl}?autoplay=false&preload=true`,
+            };
+          }
+          return content;
+        }
+      }
+      if (localDemoEnabled()) {
         let secret = process.env.VDOCIPHER_API_SECRET;
         if (!secret) {
           const { existsSync, readFileSync } = await import("node:fs");
@@ -177,7 +246,7 @@ export const purchaseLesson = async (id: string, userId: string | null) => {
         }
         if (secret) {
           const res = await fetch(
-            `https://dev.vdocipher.com/api/videos/${encodeURIComponent(asset.provider_video_id)}/otp`,
+            `https://dev.vdocipher.com/api/videos/${encodeURIComponent(providerVideoId)}/otp`,
             {
               method: "POST",
               headers: {
@@ -212,9 +281,9 @@ export const purchaseLesson = async (id: string, userId: string | null) => {
           }
         }
       }
-    } catch {
-      // Continue with existing content if provider lookup fails
     }
+  } catch {
+    // Continue with existing content if provider lookup fails
   }
   return content;
 };

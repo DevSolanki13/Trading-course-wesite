@@ -125,16 +125,54 @@ describe("LessonList & LessonEditor video status", () => {
     );
 
     // Persistent card is visible immediately above the tabs
-    expect(screen.getByText("Video ready in VdoCipher")).toBeInTheDocument();
+    expect(screen.getByText("Video ready in Bunny.net")).toBeInTheDocument();
     expect(screen.getByText(/ID: vid12345678 · 95s · Saved/)).toBeInTheDocument();
 
     // Upload tab is default so the green tick in the dropzone is also visible
-    expect(screen.getByText("Video ready in VdoCipher — ready to save")).toBeInTheDocument();
+    expect(screen.getByText("Video ready in Bunny.net — ready to save")).toBeInTheDocument();
 
     // Controlled published checkbox toggles cleanly
     const publishBox = screen.getByLabelText("Publish this lesson") as HTMLInputElement;
     expect(publishBox.checked).toBe(false);
     fireEvent.click(publishBox);
     expect(publishBox.checked).toBe(true);
+  });
+
+  it("renders dual-provider upload toggle and allows saving a Queued lesson", () => {
+    const queuedLesson = {
+      id: "l-queued",
+      title: "Queued Lesson",
+      position: 0,
+      duration_seconds: 0,
+      is_preview: false,
+      published: true,
+      lesson_assets: {
+        provider_video_id: "11111111-2222-4333-8444-555555555555",
+        provider_status: "Queued",
+        notes: "",
+        verified_at: null,
+        verified_duration: 0,
+      },
+      lesson_resources: [],
+    } as never;
+
+    render(
+      <LessonEditor
+        course={baseCourse}
+        moduleId="mod-1"
+        lesson={queuedLesson}
+        open={true}
+        pending={false}
+        run={vi.fn(async () => true)}
+      />,
+    );
+
+    const bunnyBtn = screen.getByRole("button", { name: "Bunny.net" });
+    const vdoBtn = screen.getByRole("button", { name: "VdoCipher" });
+    expect(bunnyBtn).toHaveClass("is-active");
+    expect(vdoBtn).not.toHaveClass("is-active");
+
+    const saveBtn = screen.getByRole("button", { name: "Save lesson" });
+    expect(saveBtn).toBeEnabled();
   });
 });

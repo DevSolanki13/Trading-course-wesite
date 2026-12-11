@@ -2,6 +2,13 @@ import "server-only";
 import { requireEnv } from "../config/env";
 import { configuredValue } from "../config/environment";
 import { AuthError } from "../auth/http";
+import {
+  bunnyConfigured,
+  bunnyCreateVideo,
+  bunnyDeleteVideo,
+  bunnyVideoStatus,
+  isBunnyVideoId,
+} from "../video/bunny";
 async function provider(path: string, method = "GET") {
   let r: Response;
   try {
@@ -30,7 +37,19 @@ async function provider(path: string, method = "GET") {
   }
   return await r.json();
 }
+export type VideoProvider = "bunny" | "vdocipher";
+
+export function availableVideoProviders() {
+  return {
+    bunny: bunnyConfigured(),
+    vdocipher: configuredValue(process.env.VDOCIPHER_API_SECRET),
+  };
+}
+
 export async function videoStatus(id: string) {
+  if (isBunnyVideoId(id) && bunnyConfigured()) {
+    return await bunnyVideoStatus(id);
+  }
   const d = await provider(`videos/${encodeURIComponent(id)}`);
   const posters = Array.isArray(d.posters)
     ? (d.posters as Array<{ width?: unknown; posterUrl?: unknown }>)
@@ -43,7 +62,20 @@ export async function videoStatus(id: string) {
     posterUrl: (posters[0]?.posterUrl as string | undefined) ?? null,
   };
 }
-export async function videoUpload(title: string) {
+export async function videoUpload(title: string, preferredProvider?: VideoProvider) {
+  if (preferredProvider === "bunny") {
+    if (!bunnyConfigured()) {
+      throw new AuthError(503, "Bunny.net Stream is not configured.");
+    }
+    return await bunnyCreateVideo(title);
+  }
+  if (preferredProvider === "vdocipher") {
+    if (!configuredValue(process.env.VDOCIPHER_API_SECRET)) {
+      throw new AuthError(503, "VdoCipher is not configured.");
+    }
+  } else if (bunnyConfigured()) {
+    return await bunnyCreateVideo(title);
+  }
   const d = await provider(`videos?title=${encodeURIComponent(title)}`, "PUT");
   const p = d.clientPayload as Record<string, string> | undefined;
   let safe = false;
@@ -73,23 +105,46 @@ export async function deleteVideos(videoIds: string[]) {
   const uniqueIds = Array.from(
     new Set(videoIds.map((id) => id.trim()).filter((id) => id.length > 0 && id !== DEMO_VIDEO_ID)),
   );
-  if (uniqueIds.length === 0 || !configuredValue("VDOCIPHER_API_SECRET")) {
+  if (uniqueIds.length === 0) {
     return { deletedCount: 0, failedCount: 0, warning: null as string | null };
   }
+  const bunnyIds = uniqueIds.filter((id) => isBunnyVideoId(id));
+  const vdoIds = uniqueIds.filter((id) => !isBunnyVideoId(id));
   let deletedCount = 0;
   let failedCount = 0;
   let lastWarning: string | null = null;
-  for (let i = 0; i < uniqueIds.length; i += VDOCIPHER_DELETE_BATCH_SIZE) {
-    const chunk = uniqueIds.slice(i, i + VDOCIPHER_DELETE_BATCH_SIZE);
-    try {
-      await provider(`videos?videos=${chunk.map(encodeURIComponent).join(",")}`, "DELETE");
-      deletedCount += chunk.length;
-    } catch (e) {
-      failedCount += chunk.length;
-      lastWarning =
-        e instanceof Error ? e.message : "One or more videos could not be deleted from VdoCipher.";
+
+  if (bunnyIds.length > 0 && bunnyConfigured()) {
+    for (const bunnyId of bunnyIds) {
+      try {
+        await bunnyDeleteVideo(bunnyId);
+        deletedCount += 1;
+      } catch (e) {
+        failedCount += 1;
+        lastWarning =
+          e instanceof Error
+            ? e.message
+            : "One or more videos could not be deleted from Bunny Stream.";
+      }
     }
   }
+
+  if (vdoIds.length > 0 && configuredValue("VDOCIPHER_API_SECRET")) {
+    for (let i = 0; i < vdoIds.length; i += VDOCIPHER_DELETE_BATCH_SIZE) {
+      const chunk = vdoIds.slice(i, i + VDOCIPHER_DELETE_BATCH_SIZE);
+      try {
+        await provider(`videos?videos=${chunk.map(encodeURIComponent).join(",")}`, "DELETE");
+        deletedCount += chunk.length;
+      } catch (e) {
+        failedCount += chunk.length;
+        lastWarning =
+          e instanceof Error
+            ? e.message
+            : "One or more videos could not be deleted from VdoCipher.";
+      }
+    }
+  }
+
   return {
     deletedCount,
     failedCount,
