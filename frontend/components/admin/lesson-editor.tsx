@@ -1051,7 +1051,7 @@ export function LessonEditor({
       </div>
       <div className="admin-form-grid">
         <label>
-          Bunny.net video ID
+          Video ID (Bunny.net or VdoCipher)
           <input
             ref={videoIdInputRef}
             value={videoId}

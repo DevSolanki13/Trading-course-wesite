@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+and merge feat / bunny - vdocipher - async - video into mainimport { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CourseEditor } from "../frontend/components/admin/course-editor";
 import { LessonEditor } from "../frontend/components/admin/lesson-editor";
@@ -142,7 +142,7 @@ describe("LessonEditor mid-upload cancellation and CourseEditor module deletion"
       onabort: (() => void) | null = null;
       status = 0;
       responseText = "";
-      open() {}
+      open() { }
       send() {
         xhrSent = true;
       }
@@ -208,7 +208,9 @@ describe("LessonEditor mid-upload cancellation and CourseEditor module deletion"
     fireEvent.click(screen.getByRole("tab", { name: /upload video/i }));
     fireEvent.click(screen.getByRole("button", { name: /delete existing video/i }));
     await waitFor(() => {
-      const videoIdInput = screen.getByLabelText(/bunny\.net video id/i) as HTMLInputElement;
+      const videoIdInput = screen.getByLabelText(
+        /video id \(bunny\.net or vdocipher\)/i,
+      ) as HTMLInputElement;
       expect(videoIdInput.value).toBe("");
     });
 
@@ -231,7 +233,9 @@ describe("LessonEditor mid-upload cancellation and CourseEditor module deletion"
       );
     });
 
-    const videoIdInput = screen.getByLabelText(/bunny\.net video id/i) as HTMLInputElement;
+    const videoIdInput = screen.getByLabelText(
+      /video id \(bunny\.net or vdocipher\)/i,
+    ) as HTMLInputElement;
     expect(videoIdInput.value).toBe("");
   });
 
@@ -247,8 +251,8 @@ describe("LessonEditor mid-upload cancellation and CourseEditor module deletion"
       <CourseEditor
         course={makeCourse()}
         tab="curriculum"
-        onSaved={async () => {}}
-        onBack={() => {}}
+        onSaved={async () => { }}
+        onBack={() => { }}
       />,
     );
 
@@ -276,8 +280,8 @@ describe("LessonEditor mid-upload cancellation and CourseEditor module deletion"
       <CourseEditor
         course={makeCourse()}
         tab="curriculum"
-        onSaved={async () => {}}
-        onBack={() => {}}
+        onSaved={async () => { }}
+        onBack={() => { }}
       />,
     );
 
